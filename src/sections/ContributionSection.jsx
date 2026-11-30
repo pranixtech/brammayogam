@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getContributions, subscribeToContributions } from '../services/contributionsApi'
 import { useLanguage } from '../i18n/useLanguage'
-import { DonationPayment } from '../components/payments/DonationPayment'
 
 export function ContributionSection() {
   const { t } = useLanguage()
@@ -101,7 +100,6 @@ export function ContributionSection() {
           )}
 
           <div className="contribution-card__actions">
-            <DonationPayment />
             <a
               className="contribution-card__gallery-link"
               href="/photos?category=annathanam#photo-panel-annathanam"
