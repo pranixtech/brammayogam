@@ -15,10 +15,14 @@
 .submission-page__card { padding: clamp(26px, 4vw, 54px); border: 1px solid var(--color-line); background: #fffdf8; box-shadow: 0 22px 70px rgba(73, 42, 24, 0.08); }
 .submission-page__card h2 { margin: 0; color: var(--color-ink); font-family: var(--font-display); font-size: clamp(28px, 2.6vw, 38px); font-weight: 400; }
 .submission-page__card > p { margin: 12px 0 32px; color: var(--color-muted); font-size: 13px; line-height: 1.6; }
+.submission-page__card > .submission-page__payment-note { margin-top: -22px; padding: 11px 14px; border-left: 3px solid var(--color-saffron); background: rgba(221, 153, 52, 0.09); color: var(--color-ink); }
 .submission-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; }
 .submission-form label:not(.submission-form__consent) { display: grid; gap: 10px; color: var(--color-ink); font-size: 12px; font-weight: 700; letter-spacing: 0.045em; }
 .submission-form label small { color: var(--color-muted); font-weight: 500; letter-spacing: 0; }
 .submission-form__full { grid-column: 1 / -1; }
+.submission-form__fee-note { display: flex; padding: 14px 17px; border: 1px solid rgba(221, 153, 52, 0.35); border-radius: 6px; align-items: center; justify-content: space-between; background: #fbf1df; color: var(--color-ink); font-size: 13px; line-height: 1.5; gap: 8px 18px; flex-wrap: wrap; }
+.submission-form__fee-note strong { color: var(--color-wine); font-size: 18px; }
+.submission-form__fee-note span:last-child:not(:first-child) { color: #7c3425; font-weight: 700; }
 .submission-form input:not([type='checkbox']),
 .submission-form select,
 .submission-form textarea { width: 100%; min-width: 0; min-height: 50px; padding: 12px 15px; border: 1px solid rgba(120, 91, 63, 0.27); border-radius: 3px; outline: 0; background: #fff; color: var(--color-ink); font: 15px var(--font-body); }
@@ -40,6 +44,10 @@
 .registration-payment__heading .section-kicker { margin-bottom: 8px; }
 .registration-payment__heading h3 { margin: 0; color: var(--color-wine); font-family: var(--font-display); font-size: clamp(24px, 3vw, 34px); font-weight: 500; line-height: 1.2; }
 .registration-payment__heading > p:last-child { margin: 10px 0 0; color: var(--color-muted); font-size: 13px; font-weight: 400; letter-spacing: 0; line-height: 1.65; }
+.registration-payment__fee { display: flex; padding: 16px 18px; border: 1px solid rgba(221, 153, 52, 0.4); border-radius: 7px; align-items: center; background: #fffdf8; color: var(--color-ink); gap: 8px 16px; flex-wrap: wrap; }
+.registration-payment__fee > span { font-size: 13px; font-weight: 700; }
+.registration-payment__fee > strong { color: var(--color-wine); font-size: 23px; }
+.registration-payment__fee > small { width: 100%; color: #7c3425; font-size: 12px; font-weight: 700; }
 .registration-payment__tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 5px; border: 1px solid var(--color-line); border-radius: 8px; background: #f4eadb; gap: 5px; }
 .registration-payment__tabs button { min-height: 48px; padding: 8px 12px; border: 0; border-radius: 5px; background: transparent; color: var(--color-muted); cursor: pointer; font-size: 12px; font-weight: 800; }
 .registration-payment__tabs button.is-active { background: #fffdf8; color: var(--color-wine); box-shadow: 0 7px 24px rgba(73, 42, 24, 0.12); }
@@ -109,6 +117,9 @@
 .class-selector__preview-label span { font-size: 15px; line-height: 1; }
 .class-selector__details { display: grid; min-height: 126px; padding: 18px; align-content: space-between; gap: 16px; }
 .class-selector__details h3 { margin: 0; color: var(--color-ink); font-size: 18px; font-weight: 700; line-height: 1.35; }
+.class-selector__fee { display: grid; gap: 5px; color: var(--color-muted); font-size: 12px; }
+.class-selector__fee strong { margin-left: 5px; color: var(--color-wine); font-size: 18px; }
+.class-selector__fee small { color: #7c3425; font-size: 11px; font-weight: 700; line-height: 1.4; }
 .class-selector__select { min-height: 42px; padding: 0 16px; border: 1px solid var(--color-saffron); border-radius: 5px; background: transparent; color: var(--color-wine); cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
 .class-selector__select:hover, .class-selector__card.is-selected .class-selector__select { background: var(--color-saffron); color: #fff; }
 .class-selector__media:focus-visible, .class-selector__select:focus-visible { outline: 3px solid var(--color-ink); outline-offset: -3px; }
@@ -121,6 +132,7 @@
 .class-preview-modal__media img { display: block; width: 100%; max-width: 820px; max-height: calc(100svh - 190px); object-fit: contain; }
 .class-preview-modal__footer { display: flex; padding: 18px 22px; align-items: center; justify-content: space-between; gap: 22px; }
 .class-preview-modal__footer p { margin: 0 0 4px; color: var(--color-saffron); font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.class-preview-modal__footer .class-preview-modal__fee { margin-top: 10px; color: var(--color-wine); font-size: 12px; letter-spacing: normal; line-height: 1.5; text-transform: none; }
 .class-preview-modal__footer h2 { margin: 0; color: var(--color-ink); font-size: 20px; }
 .class-preview-modal__footer > button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 5px; background: var(--color-saffron); color: #fff; cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: 0.07em; white-space: nowrap; text-transform: uppercase; }
 
@@ -197,6 +209,8 @@
 .admin-payment-status { display: inline-flex; min-height: 25px; padding: 0 9px; border-radius: 999px; align-items: center; font-size: 9px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; }
 .admin-payment-status--pending { background: #fff0cf; color: #8a5b00; }
 .admin-payment-status--verified { background: #e2f3e5; color: #256a35; }
+.admin-payment-status--registered { background: #fff0cf; color: #8a5b00; }
+.admin-payment-status--approved { background: #e2f3e5; color: #256a35; }
 .admin-payment-status--none { background: #eee9e4; color: #74665d; }
 .admin-registration-table__verify { min-height: 36px; padding: 0 13px; border: 0; border-radius: 3px; background: #2f7a40; color: #fff; cursor: pointer; font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
 .admin-registration-table__verify:disabled { cursor: wait; opacity: 0.55; }

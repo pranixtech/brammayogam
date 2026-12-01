@@ -4,7 +4,6 @@ import path from 'node:path'
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import multer from 'multer'
-import sharp from 'sharp'
 import { config } from '../config.js'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
@@ -13,7 +12,6 @@ import { notifyNewRegistration } from '../realtime.js'
 
 const router = Router()
 const PAGE_SIZE = 20
-const allowedPaymentImages = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const feedbackMediaTypes = {
   'video/mp4': { type: 'video', extension: '.mp4' },
   'video/webm': { type: 'video', extension: '.webm' },
@@ -26,15 +24,6 @@ const feedbackMediaTypes = {
   'audio/amr': { type: 'audio', extension: '.amr' },
   'audio/x-amr': { type: 'audio', extension: '.amr' },
 }
-
-const paymentScreenshotUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: config.maxUploadBytes, files: 1 },
-  fileFilter: (_request, file, callback) => {
-    const allowed = allowedPaymentImages.has(file.mimetype)
-    callback(allowed ? null : new Error('Upload the payment screenshot as a JPG, PNG or WebP image.'), allowed)
-  },
-})
 
 const feedbackMediaUpload = multer({
   storage: multer.diskStorage({
@@ -175,76 +164,54 @@ async function validFeedbackMedia(file) {
   }
 }
 
-router.post('/registrations', authenticateUser, submissionLimiter, paymentScreenshotUpload.single('paymentScreenshot'), async (request, response, next) => {
-  const accountResult = await pool.query('SELECT full_name, email, phone FROM user_accounts WHERE id = $1', [request.user.id]).catch(next)
-  if (!accountResult) return
-  const account = accountResult.rows[0]
-  if (!account) return response.status(401).json({ message: 'User account not found. Please log in again.' })
-  const fullName = account.full_name
-  const email = account.email
-  const phone = account.phone ? `+${account.phone}` : ''
-  const city = textField(request.body?.city, 80)
-  const country = String(request.body?.country ?? '').trim().toUpperCase()
-  const message = textField(request.body?.message ?? '', 100)
-  const requestedClassId = request.body?.classId ? Number(request.body.classId) : null
-  const paymentMethod = String(request.body?.paymentMethod ?? '').trim().toUpperCase()
-  const paymentScreenshot = request.file
+router.post('/registrations', authenticateUser, submissionLimiter, async (request, response, next) => {
+  try {
+    const accountResult = await pool.query('SELECT full_name, email, phone FROM user_accounts WHERE id = $1', [request.user.id])
+    const account = accountResult.rows[0]
+    if (!account) return response.status(401).json({ message: 'User account not found. Please log in again.' })
 
-  if (!fullName || !email || !phone || !city || !message || !/^[A-Z]{2}$/.test(country)) {
-    return response.status(400).json({ message: 'Complete the required fields and keep the purpose under 100 characters.' })
-  }
-  if (!validEmail(email)) return response.status(400).json({ message: 'Enter a valid email address.' })
-  if (!validPhone(phone)) return response.status(400).json({ message: 'Enter a valid phone or WhatsApp number.' })
-  if (requestedClassId !== null && (!Number.isSafeInteger(requestedClassId) || requestedClassId <= 0)) {
-    return response.status(400).json({ message: 'Choose a valid upcoming class.' })
-  }
-  if (request.body?.consent !== true) {
-    if (request.body?.consent !== 'true') {
+    const fullName = account.full_name
+    const email = account.email || textField(request.body?.email, 254)
+    const phone = account.phone ? `+${account.phone}` : textField(request.body?.phone, 30)
+    const city = textField(request.body?.city, 80)
+    const country = String(request.body?.country ?? '').trim().toUpperCase()
+    const message = textField(request.body?.message ?? '', 100)
+    const requestedClassId = request.body?.classId ? Number(request.body.classId) : null
+
+    if (!fullName || !email || !phone || !city || !message || !/^[A-Z]{2}$/.test(country)) {
+      return response.status(400).json({ message: 'Complete the required fields and keep the purpose under 100 characters.' })
+    }
+    if (!validEmail(email)) return response.status(400).json({ message: 'Enter a valid email address.' })
+    if (!validPhone(phone)) return response.status(400).json({ message: 'Enter a valid phone or WhatsApp number.' })
+    if (requestedClassId !== null && (!Number.isSafeInteger(requestedClassId) || requestedClassId <= 0)) {
+      return response.status(400).json({ message: 'Choose a valid upcoming class.' })
+    }
+    if (request.body?.consent !== true) {
       return response.status(400).json({ message: 'Please agree to be contacted about online classes.' })
     }
-  }
-  if (!['UPI', 'BANK_TRANSFER'].includes(paymentMethod)) {
-    return response.status(400).json({ message: 'Choose UPI or Bank Transfer as the payment method.' })
-  }
-  if (!paymentScreenshot) {
-    return response.status(400).json({ message: 'Upload your payment screenshot before submitting the registration.' })
-  }
 
-  const paymentScreenshotFileName = `${crypto.randomUUID()}.webp`
-  const paymentScreenshotPath = path.join(config.registrationPaymentDirectory, paymentScreenshotFileName)
-
-  try {
-    await sharp(paymentScreenshot.buffer, { failOn: 'error', limitInputPixels: 40_000_000 })
-      .rotate()
-      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 84 })
-      .toFile(paymentScreenshotPath)
-  } catch {
-    return response.status(400).json({ message: 'The payment screenshot could not be read. Upload a valid JPG, PNG or WebP image.' })
-  }
-
-  try {
     let classTitle = ''
+    let feeAmount = null
+    let nonRefundable = false
     if (requestedClassId !== null) {
-      const classResult = await pool.query('SELECT title FROM upcoming_classes WHERE id = $1', [requestedClassId])
-      if (!classResult.rows[0]) {
-        await fs.unlink(paymentScreenshotPath).catch(() => undefined)
-        return response.status(400).json({ message: 'The selected class is no longer available.' })
-      }
+      const classResult = await pool.query('SELECT title, fee_amount, non_refundable FROM upcoming_classes WHERE id = $1', [requestedClassId])
+      if (!classResult.rows[0]) return response.status(400).json({ message: 'The selected class is no longer available.' })
       classTitle = classResult.rows[0].title
+      feeAmount = classResult.rows[0].fee_amount
+      nonRefundable = classResult.rows[0].non_refundable
     }
+
     const { rows } = await pool.query(
       `INSERT INTO class_registrations
-        (full_name, email, phone, city, country, message, class_id, class_title, payment_method, payment_screenshot_file_name, payment_status, user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'PENDING', $11)
+        (full_name, email, phone, city, country, message, class_id, class_title, fee_amount, non_refundable, payment_method, payment_screenshot_file_name, payment_status, user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, '', '', 'REGISTERED', $11)
        RETURNING id, full_name AS "fullName", class_title AS "classTitle",
          payment_status AS "paymentStatus", created_at AS "createdAt"`,
-      [fullName, email, phone, city, country, message, requestedClassId, classTitle, paymentMethod, paymentScreenshotFileName, request.user.id],
+      [fullName, email, phone, city, country, message, requestedClassId, classTitle, feeAmount, nonRefundable, request.user.id],
     )
     notifyNewRegistration(rows[0])
-    return response.status(201).json({ message: 'Registration and payment proof received. Our team will verify the payment and contact you.' })
+    return response.status(201).json({ message: 'Registration received. Our team will contact you shortly.' })
   } catch (error) {
-    await fs.unlink(paymentScreenshotPath).catch(() => undefined)
     return next(error)
   }
 })
@@ -297,8 +264,8 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
   if (!sortColumns[sortBy] || !['asc', 'desc'].includes(sortDirection)) {
     return response.status(400).json({ message: 'Choose a valid table sort.' })
   }
-  if (paymentStatus && !['PENDING', 'VERIFIED'].includes(paymentStatus)) {
-    return response.status(400).json({ message: 'Choose a valid payment status.' })
+  if (paymentStatus && !['REGISTERED', 'APPROVED', 'PENDING', 'VERIFIED'].includes(paymentStatus)) {
+    return response.status(400).json({ message: 'Choose a valid registration status.' })
   }
 
   try {
@@ -339,7 +306,8 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
     const [items, count] = await Promise.all([
       pool.query(
         `SELECT id, user_id AS "userId", full_name AS "fullName", email, phone, city, country, message,
-          class_id AS "classId", class_title AS "classTitle", payment_method AS "paymentMethod",
+          class_id AS "classId", class_title AS "classTitle", fee_amount AS "feeAmount",
+          non_refundable AS "nonRefundable", payment_method AS "paymentMethod",
           payment_status AS "paymentStatus", payment_screenshot_file_name <> '' AS "hasPaymentScreenshot",
           payment_verified_by AS "paymentVerifiedBy", payment_verified_at AS "paymentVerifiedAt",
           payment_status_updated_by AS "paymentStatusUpdatedBy", payment_status_updated_at AS "paymentStatusUpdatedAt",
@@ -392,6 +360,26 @@ router.put('/admin/registrations/share-template', authenticateAdmin, async (requ
   }
 })
 
+router.patch('/admin/registrations/:id/approve', authenticateAdmin, async (request, response, next) => {
+  const id = feedbackId(request.params.id)
+  if (!id) return response.status(400).json({ message: 'Choose a valid registration.' })
+
+  try {
+    const { rows } = await pool.query(
+      `UPDATE class_registrations
+       SET payment_status = 'APPROVED', payment_status_updated_by = $1, payment_status_updated_at = NOW()
+       WHERE id = $2 AND payment_status = 'REGISTERED' AND payment_screenshot_file_name = ''
+       RETURNING id, payment_status AS "paymentStatus",
+         payment_status_updated_by AS "paymentStatusUpdatedBy", payment_status_updated_at AS "paymentStatusUpdatedAt"`,
+      [request.admin.username, id],
+    )
+    if (!rows[0]) return response.status(409).json({ message: 'Only a received registration without a payment proof can be approved.' })
+    return response.json({ registration: rows[0] })
+  } catch (error) {
+    return next(error)
+  }
+})
+
 router.patch('/admin/registrations/:id/verify-payment', authenticateAdmin, async (request, response, next) => {
   const id = feedbackId(request.params.id)
   if (!id) return response.status(400).json({ message: 'Choose a valid registration.' })
@@ -433,9 +421,13 @@ router.patch('/admin/registrations/:id/undo-verification', authenticateAdmin, pr
 
     const { rows } = await pool.query(
       `UPDATE class_registrations
-       SET payment_status = 'PENDING', payment_verified_by = NULL, payment_verified_at = NULL,
+       SET payment_status = CASE WHEN payment_status = 'APPROVED' THEN 'REGISTERED' ELSE 'PENDING' END,
+         payment_verified_by = NULL, payment_verified_at = NULL,
          payment_status_updated_by = $1, payment_status_updated_at = NOW()
-       WHERE id = $2 AND payment_status = 'VERIFIED' AND payment_screenshot_file_name <> ''
+       WHERE id = $2 AND (
+         (payment_status = 'VERIFIED' AND payment_screenshot_file_name <> '') OR
+         (payment_status = 'APPROVED' AND payment_screenshot_file_name = '')
+       )
        RETURNING id, payment_status AS "paymentStatus",
          payment_verified_by AS "paymentVerifiedBy", payment_verified_at AS "paymentVerifiedAt",
          payment_status_updated_by AS "paymentStatusUpdatedBy", payment_status_updated_at AS "paymentStatusUpdatedAt"`,
@@ -444,7 +436,7 @@ router.patch('/admin/registrations/:id/undo-verification', authenticateAdmin, pr
     if (!rows[0]) {
       const existing = await pool.query('SELECT payment_status FROM class_registrations WHERE id = $1', [id])
       if (!existing.rows[0]) return response.status(404).json({ message: 'Registration not found.' })
-      return response.status(409).json({ message: 'Only a verified payment can be returned to pending.' })
+      return response.status(409).json({ message: 'Only an approved registration or verified payment can be undone.' })
     }
     return response.json({ registration: rows[0] })
   } catch (error) {

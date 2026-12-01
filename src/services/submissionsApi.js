@@ -1,14 +1,10 @@
 import { request } from './apiClient'
 
 export function submitRegistration(details) {
-  const formData = new FormData()
-  Object.entries(details).forEach(([key, value]) => {
-    if (value === null || value === undefined) return
-    formData.append(key, value instanceof File ? value : String(value))
-  })
   return request('/api/registrations', {
     method: 'POST',
-    body: formData,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(details),
   })
 }
 
@@ -29,6 +25,10 @@ export function getAdminRegistrations({ page, search = '', paymentStatus = '', d
 
 export function verifyRegistrationPayment(id) {
   return request(`/api/admin/registrations/${encodeURIComponent(id)}/verify-payment`, { method: 'PATCH' })
+}
+
+export function approveRegistration(id) {
+  return request(`/api/admin/registrations/${encodeURIComponent(id)}/approve`, { method: 'PATCH' })
 }
 
 export function getRegistrationShareTemplate(signal) {

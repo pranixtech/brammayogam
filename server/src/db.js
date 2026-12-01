@@ -86,6 +86,8 @@ export async function initializeDatabase() {
       id BIGSERIAL PRIMARY KEY,
       title TEXT NOT NULL,
       meeting_url TEXT NOT NULL DEFAULT '',
+      fee_amount NUMERIC(10, 2) CHECK (fee_amount > 0),
+      non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
       file_name TEXT NOT NULL UNIQUE,
       original_name TEXT NOT NULL,
       file_size BIGINT NOT NULL,
@@ -202,6 +204,8 @@ export async function initializeDatabase() {
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS class_title TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS city TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT '';
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_screenshot_file_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_verified_by TEXT;
@@ -335,6 +339,12 @@ export async function initializeDatabase() {
     ALTER TABLE user_otp_challenges ALTER COLUMN phone DROP NOT NULL;
     ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS delivery_channel TEXT NOT NULL DEFAULT 'WHATSAPP';
     ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS meeting_url TEXT NOT NULL DEFAULT '';
+    ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2) CHECK (fee_amount > 0);
+    ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
+    UPDATE upcoming_classes
+       SET fee_amount = 999.00, non_refundable = TRUE
+     WHERE fee_amount IS NULL
+       AND lower(btrim(title)) IN ('5 days class', '5 days classes');
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS meeting_url TEXT NOT NULL DEFAULT '';
     CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_email_lower_unique_idx
       ON user_accounts (lower(email)) WHERE email IS NOT NULL;

@@ -90,15 +90,18 @@ export function UserDashboardPage() {
               <article className="user-dashboard__card" key={registration.id}>
                 <div className="user-dashboard__card-top">
                   <span>Registration #{registration.id}</span>
-                  <b className={registration.paymentStatus === 'VERIFIED' ? 'is-verified' : 'is-pending'}>{registration.paymentStatus === 'VERIFIED' ? 'Payment verified' : 'Payment pending'}</b>
+                  <b className={['VERIFIED', 'APPROVED'].includes(registration.paymentStatus) ? 'is-verified' : 'is-pending'}>
+                    {registration.paymentStatus === 'APPROVED' ? 'Registration approved' : registration.paymentStatus === 'REGISTERED' ? 'Registration received' : registration.paymentStatus === 'VERIFIED' ? 'Payment verified' : 'Payment pending'}
+                  </b>
                 </div>
                 <h3>{registration.classTitle || 'Online class registration'}</h3>
-                <p>Submitted {formatDate(registration.createdAt)} · {registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : 'UPI'}</p>
-                {registration.paymentStatus === 'VERIFIED' ? (
+                <p>Submitted {formatDate(registration.createdAt)}{registration.paymentMethod ? ` · ${registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : 'UPI'}` : ' · No payment collected at registration'}</p>
+                {registration.feeAmount != null && <p>Class fee: ₹{Number(registration.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}{registration.nonRefundable && ' · Non-refundable'}</p>}
+                {['VERIFIED', 'APPROVED'].includes(registration.paymentStatus) ? (
                   registration.meetingUrl
                     ? <MeetingLink url={registration.meetingUrl} label="class meeting" />
-                    : <small>Your registration is verified. The meeting link will be shared by the team shortly.</small>
-                ) : <small>Meeting access will appear here after the payment is verified by our team.</small>}
+                    : <small>Your registration is approved. The meeting link will be shared by the team shortly.</small>
+                ) : <small>Meeting access will appear here after the team approves your registration.</small>}
               </article>
             ))}
           </div>

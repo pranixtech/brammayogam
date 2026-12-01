@@ -16,8 +16,9 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
 
     const classes = await pool.query(
         `SELECT cr.id, cr.class_title AS "classTitle", cr.payment_status AS "paymentStatus",
-          cr.payment_method AS "paymentMethod", cr.created_at AS "createdAt",
-          CASE WHEN cr.payment_status = 'VERIFIED' THEN COALESCE(uc.meeting_url, '') ELSE '' END AS "meetingUrl"
+          cr.payment_method AS "paymentMethod", cr.fee_amount AS "feeAmount",
+          cr.non_refundable AS "nonRefundable", cr.created_at AS "createdAt",
+          CASE WHEN cr.payment_status IN ('VERIFIED', 'APPROVED') THEN COALESCE(uc.meeting_url, '') ELSE '' END AS "meetingUrl"
          FROM class_registrations cr
          LEFT JOIN upcoming_classes uc ON uc.id = cr.class_id
          WHERE cr.user_id = $1

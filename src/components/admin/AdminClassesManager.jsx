@@ -3,6 +3,7 @@ import {
   deleteUpcomingClass,
   getAdminUpcomingClasses,
   notifyUpcomingClassesUpdated,
+  updateUpcomingClassFees,
   updateUpcomingClassMeetingLink,
   uploadUpcomingClass,
 } from '../../services/classesApi'
@@ -11,7 +12,10 @@ export function AdminClassesManager() {
   const [classes, setClasses] = useState([])
   const [title, setTitle] = useState('')
   const [meetingUrl, setMeetingUrl] = useState('')
+  const [feeAmount, setFeeAmount] = useState('')
+  const [nonRefundable, setNonRefundable] = useState(false)
   const [meetingLinks, setMeetingLinks] = useState({})
+  const [feeSettings, setFeeSettings] = useState({})
   const [file, setFile] = useState(null)
   const [message, setMessage] = useState({ type: '', text: '' })
   const [isLoading, setIsLoading] = useState(true)
@@ -25,6 +29,10 @@ export function AdminClassesManager() {
       .then((payload) => {
         setClasses(payload.classes)
         setMeetingLinks(Object.fromEntries(payload.classes.map((item) => [item.id, item.meetingUrl || ''])))
+        setFeeSettings(Object.fromEntries(payload.classes.map((item) => [item.id, {
+          feeAmount: item.feeAmount == null ? '' : String(item.feeAmount),
+          nonRefundable: item.nonRefundable,
+        }])))
       })
       .catch((error) => {
         if (error.name !== 'AbortError') setMessage({ type: 'error', text: error.message })
@@ -43,10 +51,12 @@ export function AdminClassesManager() {
 
   const handleUpload = async (event) => {
     event.preventDefault()
-    if (!file || !title.trim() || classes.length >= 10) return
+    if (!file || !title.trim() || !feeAmount || classes.length >= 10) return
     const formData = new FormData()
     formData.append('title', title.trim())
     formData.append('meetingUrl', meetingUrl.trim())
+    formData.append('feeAmount', feeAmount)
+    formData.append('nonRefundable', String(nonRefundable))
     formData.append('image', file)
     setIsUploading(true)
     setMessage({ type: '', text: '' })
@@ -54,8 +64,14 @@ export function AdminClassesManager() {
       const { upcomingClass } = await uploadUpcomingClass(formData)
       setClasses((current) => [upcomingClass, ...current])
       setMeetingLinks((current) => ({ ...current, [upcomingClass.id]: upcomingClass.meetingUrl || '' }))
+      setFeeSettings((current) => ({ ...current, [upcomingClass.id]: {
+        feeAmount: String(upcomingClass.feeAmount),
+        nonRefundable: upcomingClass.nonRefundable,
+      } }))
       setTitle('')
       setMeetingUrl('')
+      setFeeAmount('')
+      setNonRefundable(false)
       setFile(null)
       if (fileInput.current) fileInput.current.value = ''
       notifyUpcomingClassesUpdated()
@@ -74,6 +90,23 @@ export function AdminClassesManager() {
       setClasses((current) => current.map((entry) => entry.id === item.id ? upcomingClass : entry))
       setMeetingLinks((current) => ({ ...current, [item.id]: upcomingClass.meetingUrl || '' }))
       setMessage({ type: 'success', text: `Meeting link saved for ${item.title}.` })
+    } catch (error) {
+      setMessage({ type: 'error', text: error.message })
+    }
+  }
+
+  const saveFees = async (item) => {
+    const settings = feeSettings[item.id]
+    setMessage({ type: '', text: '' })
+    try {
+      const { upcomingClass } = await updateUpcomingClassFees(item.id, settings?.feeAmount, settings?.nonRefundable)
+      setClasses((current) => current.map((entry) => entry.id === item.id ? upcomingClass : entry))
+      setFeeSettings((current) => ({ ...current, [item.id]: {
+        feeAmount: String(upcomingClass.feeAmount),
+        nonRefundable: upcomingClass.nonRefundable,
+      } }))
+      notifyUpcomingClassesUpdated()
+      setMessage({ type: 'success', text: `Fee details saved for ${item.title}.` })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
     }
@@ -113,6 +146,14 @@ export function AdminClassesManager() {
             <span>Zoom / Google Meet link <small>(optional)</small></span>
             <input value={meetingUrl} inputMode="url" placeholder="https://meet.google.com/..." onChange={(event) => setMeetingUrl(event.target.value)} />
           </label>
+          <label className="admin-activities__field">
+            <span>Class fee (₹)</span>
+            <input type="number" min="1" max="500000" step="0.01" value={feeAmount} required placeholder="999" onChange={(event) => setFeeAmount(event.target.value)} />
+          </label>
+          <label className="admin-classes__refund-option">
+            <input type="checkbox" checked={nonRefundable} onChange={(event) => setNonRefundable(event.target.checked)} />
+            <span>Non-refundable fee</span>
+          </label>
           <label className="admin-activities__field admin-activities__file">
             <span>Class image</span>
             <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
@@ -128,7 +169,7 @@ export function AdminClassesManager() {
             </figcaption>
           </figure>
         )}
-        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || limitReached || !file || !title.trim()}>
+        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || limitReached || !file || !title.trim() || !feeAmount}>
           {isUploading ? 'Uploading…' : 'Add class'}
         </button>
       </form>
@@ -144,6 +185,21 @@ export function AdminClassesManager() {
                 <img src={item.image} alt="" loading="lazy" />
                 <div>
                   <strong>{item.title}</strong>
+                  <p className="admin-classes__fee-summary">
+                    {item.feeAmount == null ? 'Fee not set' : `₹${item.feeAmount.toLocaleString('en-IN')}`}
+                    {item.nonRefundable && ' · Non-refundable'}
+                  </p>
+                  <label className="admin-classes__meeting-link">
+                    <span>Class fee (₹)</span>
+                    <input type="number" min="1" max="500000" step="0.01" value={feeSettings[item.id]?.feeAmount ?? ''} onChange={(event) => setFeeSettings((current) => ({ ...current, [item.id]: { ...current[item.id], feeAmount: event.target.value } }))} />
+                  </label>
+                  <label className="admin-classes__refund-option">
+                    <input type="checkbox" checked={feeSettings[item.id]?.nonRefundable ?? false} onChange={(event) => setFeeSettings((current) => ({ ...current, [item.id]: { ...current[item.id], nonRefundable: event.target.checked } }))} />
+                    <span>Non-refundable fee</span>
+                  </label>
+                  <div className="admin-classes__actions">
+                    <button type="button" onClick={() => saveFees(item)}>Save fee details</button>
+                  </div>
                   <label className="admin-classes__meeting-link">
                     <span>Zoom / Google Meet link</span>
                     <input value={meetingLinks[item.id] ?? ''} placeholder="Not set" onChange={(event) => setMeetingLinks((current) => ({ ...current, [item.id]: event.target.value }))} />

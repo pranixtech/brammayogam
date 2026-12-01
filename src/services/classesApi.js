@@ -27,6 +27,14 @@ export function updateUpcomingClassMeetingLink(id, meetingUrl) {
   })
 }
 
+export function updateUpcomingClassFees(id, feeAmount, nonRefundable) {
+  return request(`/api/admin/upcoming-classes/${encodeURIComponent(id)}/fees`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feeAmount, nonRefundable }),
+  })
+}
+
 export function notifyUpcomingClassesUpdated() {
   window.dispatchEvent(new Event(UPDATED_EVENT))
   try {

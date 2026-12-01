@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import 'react-quill-new/dist/quill.snow.css'
 import { getCountryName } from '../../data/countries'
 import {
+  approveRegistration,
   deleteAdminRegistration,
   getAdminRegistrations,
   getRegistrationShareTemplate,
@@ -12,7 +13,7 @@ import {
 
 const PANEL = {
   title: 'Online class registrations',
-  description: 'Search registrations, review payment proof and maintain verification status.',
+  description: 'Search registrations, approve new entries, and review earlier payment proofs.',
   empty: 'No online class registrations match these filters.',
 }
 
@@ -236,6 +237,22 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
       setVerifyingId(null)
     }
   }
+  const approve = async (item) => {
+    if (!window.confirm(`Approve ${item.fullName}'s class registration and release the meeting link when available?`)) return
+    setVerifyingId(item.id)
+    setError('')
+    setMessage('')
+    try {
+      const { registration } = await approveRegistration(item.id)
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, ...registration } : entry))
+      setMessage(`${item.fullName}'s registration has been approved.`)
+      if (paymentStatus === 'REGISTERED') refresh()
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setVerifyingId(null)
+    }
+  }
   const openUndo = (item) => {
     setUndoItem(item)
     setUndoPassword('')
@@ -259,10 +276,12 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
       setItems((current) => current.map((entry) => (
         entry.id === undoItem.id ? { ...entry, ...registration } : entry
       )))
-      setMessage(`${undoItem.fullName}'s payment verification has been returned to pending.`)
+      setMessage(undoItem.paymentStatus === 'APPROVED'
+        ? `${undoItem.fullName}'s registration has been returned to Received.`
+        : `${undoItem.fullName}'s payment verification has been returned to Pending.`)
       setUndoItem(null)
       setUndoPassword('')
-      if (paymentStatus === 'VERIFIED') {
+      if (paymentStatus === 'VERIFIED' || paymentStatus === 'APPROVED') {
         setIsLoading(true)
         setRefreshKey((current) => current + 1)
       }
@@ -297,7 +316,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
       setTotal((current) => Math.max(0, current - 1))
       setDeleteItem(null)
       setDeletePassword('')
-      setMessage(`${deletedName}'s registration and payment proof have been deleted.`)
+      setMessage(`${deletedName}'s registration has been deleted.`)
       if (items.length === 1 && page > 1) setPage((current) => current - 1)
       else setRefreshKey((current) => current + 1)
     } catch (requestError) {
@@ -348,7 +367,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
       <section className="admin-whatsapp-template" aria-labelledby="registration-whatsapp-template-title">
         <div className="admin-whatsapp-template__heading">
           <div>
-            <p className="section-kicker">Verified registration message</p>
+            <p className="section-kicker">Registration message</p>
             <h3 id="registration-whatsapp-template-title">WhatsApp Template</h3>
           </div>
           <button className="admin-button admin-button--primary" type="button" disabled={isTemplateLoading || isTemplateSaving} onClick={saveShareTemplate}>
@@ -365,7 +384,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
             modules={TEMPLATE_MODULES}
             formats={TEMPLATE_FORMATS}
             readOnly={isTemplateLoading}
-            placeholder={isTemplateLoading ? 'Loading template…' : 'Create the WhatsApp message sent after verification.'}
+            placeholder={isTemplateLoading ? 'Loading template…' : 'Create the WhatsApp message sent after approval.'}
             onChange={setShareTemplate}
           />
         </Suspense>
@@ -374,14 +393,14 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
 
       <div className="admin-registration-filters">
         <form className="admin-registration-filters__search" role="search" onSubmit={applySearch}>
-          <label htmlFor="registration-search">Search by name or payment</label>
+          <label htmlFor="registration-search">Search registrations</label>
           <div>
-            <input id="registration-search" type="search" value={searchInput} maxLength="120" placeholder="Name, email, phone, class or payment" onChange={(event) => setSearchInput(event.target.value)} />
+            <input id="registration-search" type="search" value={searchInput} maxLength="120" placeholder="Name, email, phone, class or status" onChange={(event) => setSearchInput(event.target.value)} />
             <button type="submit">Search</button>
           </div>
         </form>
         <label className="admin-registration-filters__status">
-          <span>Payment status</span>
+          <span>Registration status</span>
           <select
             value={paymentStatus}
             onChange={(event) => {
@@ -391,8 +410,10 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
             }}
           >
             <option value="">All statuses</option>
-            <option value="PENDING">Pending</option>
-            <option value="VERIFIED">Verified</option>
+            <option value="REGISTERED">Received</option>
+            <option value="APPROVED">Approved</option>
+            <option value="PENDING">Payment pending (earlier registrations)</option>
+            <option value="VERIFIED">Payment verified (earlier registrations)</option>
           </select>
         </label>
         <label>
@@ -422,7 +443,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                 <th>Contact</th>
                 <th><button type="button" onClick={() => changeSort('classTitle')}>Class <span>{sortIndicator('classTitle')}</span></button></th>
                 <th>Location</th>
-                <th>Payment</th>
+                <th>Fee / payment</th>
                 <th>Proof</th>
                 <th><button type="button" onClick={() => changeSort('paymentStatus')}>Status <span>{sortIndicator('paymentStatus')}</span></button></th>
                 <th><button type="button" onClick={() => changeSort('createdAt')}>Submitted <span>{sortIndicator('createdAt')}</span></button></th>
@@ -437,23 +458,33 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                   <td><a href={`mailto:${item.email}`}>{item.email}</a><a href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}>{item.phone}</a></td>
                   <td>{item.classTitle || 'General enquiry'}</td>
                   <td>{item.city || '—'}<small>{getCountryName(item.country)}</small></td>
-                  <td>{item.paymentMethod || '—'}</td>
+                  <td>
+                    {item.paymentMethod || 'No payment collected'}
+                    {item.feeAmount != null && <small>Fee: ₹{Number(item.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</small>}
+                    {item.nonRefundable && <small>Non-refundable</small>}
+                  </td>
                   <td>{item.hasPaymentScreenshot ? <a href={`/api/admin/registrations/${encodeURIComponent(item.id)}/payment-screenshot`} target="_blank" rel="noreferrer">View proof</a> : '—'}</td>
                   <td>
-                    <span className={`admin-payment-status admin-payment-status--${(item.paymentStatus || 'none').toLowerCase()}`}>{item.paymentStatus || 'Not submitted'}</span>
+                    <span className={`admin-payment-status admin-payment-status--${(item.paymentStatus || 'none').toLowerCase()}`}>
+                      {item.paymentStatus === 'REGISTERED' ? 'Received' : item.paymentStatus === 'APPROVED' ? 'Approved' : item.paymentStatus || 'Not submitted'}
+                    </span>
                     {item.paymentStatusUpdatedAt && <small>{formatDate(item.paymentStatusUpdatedAt)} · {item.paymentStatusUpdatedBy}</small>}
                   </td>
                   <td><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></td>
                   <td>
                     <div className="admin-registration-table__actions">
-                      {item.paymentStatus === 'PENDING' && item.hasPaymentScreenshot ? (
+                      {item.paymentStatus === 'REGISTERED' ? (
+                        <button className="admin-registration-table__verify" type="button" disabled={verifyingId === item.id} onClick={() => approve(item)}>
+                          {verifyingId === item.id ? 'Approving…' : 'Approve registration'}
+                        </button>
+                      ) : item.paymentStatus === 'PENDING' && item.hasPaymentScreenshot ? (
                         <button className="admin-registration-table__verify" type="button" disabled={verifyingId === item.id} onClick={() => verifyPayment(item)}>
                           {verifyingId === item.id ? 'Verifying…' : 'Verify'}
                         </button>
-                      ) : item.paymentStatus === 'VERIFIED' ? (
+                      ) : ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) ? (
                         <>
                           <button className="admin-registration-table__share" type="button" onClick={() => shareOnWhatsApp(item)}>Share to WhatsApp</button>
-                          <button className="admin-registration-table__undo" type="button" onClick={() => openUndo(item)}>Undo verify</button>
+                          <button className="admin-registration-table__undo" type="button" onClick={() => openUndo(item)}>{item.paymentStatus === 'APPROVED' ? 'Undo approval' : 'Undo verify'}</button>
                         </>
                       ) : null}
                       <button className="admin-registration-table__delete" type="button" onClick={() => openDelete(item)}>Delete</button>
@@ -478,8 +509,8 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
         <div className="admin-verification-dialog" role="dialog" aria-modal="true" aria-labelledby="undo-verification-title" onMouseDown={(event) => { if (event.target === event.currentTarget) closeUndo() }}>
           <form className="admin-verification-dialog__card" onSubmit={undoVerification}>
             <p className="section-kicker">Protected action</p>
-            <h2 id="undo-verification-title">Undo payment verification?</h2>
-            <p>This will return <strong>{undoItem.fullName}</strong>&apos;s payment to Pending. Enter your current admin password to continue.</p>
+            <h2 id="undo-verification-title">{undoItem.paymentStatus === 'APPROVED' ? 'Undo registration approval?' : 'Undo payment verification?'}</h2>
+            <p>This will return <strong>{undoItem.fullName}</strong>&apos;s {undoItem.paymentStatus === 'APPROVED' ? 'registration to Received' : 'payment to Pending'}. Enter your current admin password to continue.</p>
             <label>
               <span>Admin password</span>
               <input type="password" value={undoPassword} maxLength="256" autoComplete="current-password" autoFocus required onChange={(event) => setUndoPassword(event.target.value)} />
@@ -498,7 +529,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
           <form className="admin-verification-dialog__card" onSubmit={deleteRegistration}>
             <p className="section-kicker">Protected action</p>
             <h2 id="delete-registration-title">Delete registration?</h2>
-            <p>This permanently deletes <strong>{deleteItem.fullName}</strong>&apos;s registration and payment proof. Enter your current admin password to continue.</p>
+            <p>This permanently deletes <strong>{deleteItem.fullName}</strong>&apos;s registration{deleteItem.hasPaymentScreenshot ? ' and payment proof' : ''}. Enter your current admin password to continue.</p>
             <label>
               <span>Admin password</span>
               <input type="password" value={deletePassword} maxLength="256" autoComplete="current-password" autoFocus required onChange={(event) => setDeletePassword(event.target.value)} />
