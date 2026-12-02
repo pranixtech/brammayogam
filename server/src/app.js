@@ -214,7 +214,12 @@ export async function createApp() {
       },
     },
   }))
-  app.use(express.json({ limit: '100kb' }))
+  app.use(express.json({
+    limit: '100kb',
+    verify: (request, _response, buffer) => {
+      if (request.originalUrl === '/api/razorpay/webhook') request.rawBody = Buffer.from(buffer)
+    },
+  }))
   app.use(cookieParser())
   app.use('/uploads/registration-payments', (_request, response) => response.status(404).end())
   app.use('/uploads', express.static(config.uploadDirectory, { immutable: true, maxAge: '30d', fallthrough: false }))

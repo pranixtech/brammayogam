@@ -1,17 +1,73 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
-import { submitRegistration } from '../services/submissionsApi'
+import { confirmRegistrationPayment, createRegistrationPaymentOrder } from '../services/submissionsApi'
 import { getUpcomingClasses, subscribeToUpcomingClasses } from '../services/classesApi'
 import { useLanguage } from '../i18n/useLanguage'
 import { getUserDashboard } from '../services/userDashboardApi'
 
 const EMPTY_FORM = { fullName: '', email: '', phone: '', city: '', country: '', message: '', classId: '', consent: false }
 const formatClassFee = (amount) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+let razorpayScriptPromise
+
+function loadRazorpayCheckout() {
+  if (window.Razorpay) return Promise.resolve()
+  if (razorpayScriptPromise) return razorpayScriptPromise
+  razorpayScriptPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-razorpay-checkout]')
+    if (existing) {
+      existing.addEventListener('load', resolve, { once: true })
+      existing.addEventListener('error', () => reject(new Error('Unable to load Razorpay Checkout. Check your connection and try again.')), { once: true })
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.async = true
+    script.dataset.razorpayCheckout = 'true'
+    script.addEventListener('load', resolve, { once: true })
+    script.addEventListener('error', () => {
+      razorpayScriptPromise = undefined
+      reject(new Error('Unable to load Razorpay Checkout. Check your connection and try again.'))
+    }, { once: true })
+    document.head.append(script)
+  })
+  return razorpayScriptPromise
+}
+
+function openRazorpayCheckout(order, description) {
+  return new Promise((resolve, reject) => {
+    let completed = false
+    const checkout = new window.Razorpay({
+      key: order.keyId,
+      amount: order.amount,
+      currency: order.currency,
+      name: order.organizationName,
+      description,
+      order_id: order.orderId,
+      prefill: order.prefill,
+      theme: { color: '#dd9934' },
+      handler: (payment) => {
+        completed = true
+        resolve(payment)
+      },
+      modal: {
+        ondismiss: () => {
+          if (!completed) reject(new Error('Payment was cancelled. Your registration has not been submitted.'))
+        },
+      },
+    })
+    checkout.on('payment.failed', (event) => {
+      completed = true
+      reject(new Error(event?.error?.description || 'Razorpay could not complete the payment. Please try again.'))
+    })
+    checkout.open()
+  })
+}
 
 export function RegistrationPage() {
   const { language, t } = useLanguage()
   const [form, setForm] = useState(EMPTY_FORM)
+  const [accountFullName, setAccountFullName] = useState('')
   const [accountPhone, setAccountPhone] = useState('')
   const [accountEmail, setAccountEmail] = useState('')
   const [status, setStatus] = useState({ type: '', text: '' })
@@ -19,6 +75,7 @@ export function RegistrationPage() {
   const [classes, setClasses] = useState([])
   const [classesError, setClassesError] = useState('')
   const [showSuccess, setShowSuccess] = useState(false)
+  const [paymentStep, setPaymentStep] = useState('')
   const [previewClass, setPreviewClass] = useState(null)
   const countryOptions = useMemo(() => getCountryOptions(language), [language])
   const selectedClass = classes.find((item) => item.id === form.classId)
@@ -26,6 +83,7 @@ export function RegistrationPage() {
   useEffect(() => {
     const controller = new AbortController()
     getUserDashboard(controller.signal).then(({ user }) => {
+      setAccountFullName(user.fullName || '')
       setAccountPhone(user.phone || '')
       setAccountEmail(user.email || '')
       setForm((current) => ({
@@ -48,6 +106,11 @@ export function RegistrationPage() {
       getUpcomingClasses(controller.signal)
         .then((payload) => {
           setClasses(payload.classes)
+          setForm((current) => {
+            const selectedClassStillExists = payload.classes.some((item) => item.id === current.classId)
+            if (selectedClassStillExists || payload.classes.length === 0) return current
+            return { ...current, classId: payload.classes[0].id }
+          })
           setClassesError('')
         })
         .catch((error) => {
@@ -102,13 +165,30 @@ export function RegistrationPage() {
       return
     }
 
+    if (!selectedClass?.feeAmount) {
+      setStatus({ type: 'error', text: t('forms.classFeeMissing') })
+      setIsSubmitting(false)
+      return
+    }
+
     try {
-      await submitRegistration(form)
+      setPaymentStep('opening')
+      await loadRazorpayCheckout()
+      const order = await createRegistrationPaymentOrder(form)
+      const payment = await openRazorpayCheckout(order, order.classTitle)
+      setPaymentStep('verifying')
+      await confirmRegistrationPayment({
+        pendingRegistrationId: order.pendingRegistrationId,
+        razorpayOrderId: payment.razorpay_order_id,
+        razorpayPaymentId: payment.razorpay_payment_id,
+        razorpaySignature: payment.razorpay_signature,
+      })
       setForm((current) => ({ ...EMPTY_FORM, fullName: current.fullName, email: current.email, phone: current.phone, city: current.city, country: current.country }))
       setShowSuccess(true)
     } catch (error) {
-      setStatus({ type: 'error', text: language === 'ta' ? t('forms.submitError') : error.message })
+      setStatus({ type: 'error', text: error.message })
     } finally {
+      setPaymentStep('')
       setIsSubmitting(false)
     }
   }
@@ -168,7 +248,7 @@ export function RegistrationPage() {
           <div className="submission-page__card">
             <h2>{t('forms.registrationForm')}</h2>
             <p>{t('forms.required')}</p>
-            <p className="submission-page__payment-note">{t('forms.registerWithoutPayment')}</p>
+            <p className="submission-page__payment-note">{t('forms.razorpayPaymentNote')}</p>
             <form className="submission-form" onSubmit={handleSubmit}>
             {selectedClass?.feeAmount != null && (
               <div className="submission-form__fee-note submission-form__full">
@@ -178,7 +258,7 @@ export function RegistrationPage() {
             )}
             <label>
               <span>{t('forms.fullName')}</span>
-              <input name="fullName" value={form.fullName} maxLength="120" autoComplete="name" required readOnly />
+              <input name="fullName" value={form.fullName} maxLength="120" autoComplete="name" required readOnly={Boolean(accountFullName)} onChange={updateField} />
             </label>
             <label>
               <span>{t('forms.email')} *</span>
@@ -222,8 +302,14 @@ export function RegistrationPage() {
               <span>{t('forms.consent')}</span>
             </label>
             {status.text && <p className={`submission-status submission-status--${status.type} submission-form__full`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
-            <button className="submission-form__submit submission-form__full" type="submit" disabled={isSubmitting || (classes.length > 0 && !form.classId)}>
-              {isSubmitting ? t('forms.sendingRegistration') : t('forms.submitRegistration')}
+            <button className="submission-form__submit submission-form__full" type="submit" disabled={isSubmitting}>
+              {paymentStep === 'opening'
+                ? t('forms.openingRazorpay')
+                : paymentStep === 'verifying'
+                  ? t('forms.verifyingPayment')
+                  : selectedClass?.feeAmount
+                    ? `${t('forms.payAndRegister')} ${formatClassFee(selectedClass.feeAmount)}`
+                    : t('forms.payAndRegister')}
             </button>
             </form>
           </div>
@@ -235,7 +321,7 @@ export function RegistrationPage() {
           <div className="registration-success__card">
             <span aria-hidden="true">✓</span>
             <h2 id="registration-success-title">{t('forms.thankYou')}</h2>
-            <p>{t('forms.registrationSuccess')}</p>
+            <p>{t('forms.razorpaySuccess')}</p>
             <button type="button" onClick={() => setShowSuccess(false)}>{t('forms.close')}</button>
           </div>
         </div>

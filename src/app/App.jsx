@@ -68,7 +68,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/bio" element={<BioPage />} />
           <Route path="/class" element={<ComingSoonPage titleKey="class" action={{ href: '/registration', labelKey: 'comingSoon.register' }} />} />
-          <Route path="/registration" element={<RequireUser><RegistrationPage /></RequireUser>} />
+          <Route path="/registration" element={<RegistrationPage />} />
           <Route path="/login" element={<UserAuthPage mode="login" />} />
           <Route path="/register" element={<UserAuthPage mode="register" />} />
           <Route path="/reset-password" element={<UserAuthPage mode="reset" />} />

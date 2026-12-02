@@ -27,6 +27,14 @@ export const config = {
   blackSmsWhatsAppRoute: numberFromEnvironment('BLACKSMS_WHATSAPP_ROUTE', 1),
   blackSmsEmailSenderId: process.env.BLACKSMS_EMAIL_SENDER_ID ?? '',
   blackSmsEmailTemplateId: numberFromEnvironment('BLACKSMS_EMAIL_TEMPLATE_ID', 0),
+  twilioAccountSid: process.env.TWILIO_ACCOUNT_SID ?? '',
+  twilioAuthToken: process.env.TWILIO_AUTH_TOKEN ?? '',
+  twilioWhatsAppFrom: process.env.TWILIO_WHATSAPP_FROM ?? '',
+  twilioWhatsAppContentSid: process.env.TWILIO_WHATSAPP_CONTENT_SID ?? '',
+  twilioWhatsAppOtpVariable: process.env.TWILIO_WHATSAPP_OTP_VARIABLE ?? '1',
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID ?? '',
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? '',
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? '',
 }
 
 export function assertProductionConfiguration() {

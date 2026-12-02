@@ -18,3 +18,19 @@ export function authenticateUser(request, response, next) {
     return response.status(401).json({ message: 'Your login session has expired.' })
   }
 }
+
+export function optionallyAuthenticateUser(request, _response, next) {
+  const token = request.cookies[USER_COOKIE_NAME]
+  if (!token) return next()
+
+  try {
+    request.user = jwt.verify(token, config.jwtSecret, {
+      algorithms: ['HS256'],
+      issuer: 'brahmam-foundation',
+      audience: 'brahmam-user',
+    })
+  } catch {
+    request.user = null
+  }
+  return next()
+}

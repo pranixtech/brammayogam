@@ -63,6 +63,38 @@ BLACKSMS_EMAIL_TEMPLATE_ID=0
 
 `BLACKSMS_EMAIL_SENDER_ID` is optional when BlackSMS is configured to auto-select its connected SMTP or Gmail sender. Never use a `VITE_` or `PUBLIC_` prefix for these values: they must remain server-only.
 
+### Twilio WhatsApp OTP
+
+Twilio is the primary WhatsApp OTP provider when all of these server-only values are configured. The existing BlackSMS WhatsApp configuration remains a fallback only when Twilio is not configured.
+
+```env
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=your-auth-token
+TWILIO_WHATSAPP_FROM=+14155238886
+TWILIO_WHATSAPP_CONTENT_SID=HXxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_WHATSAPP_OTP_VARIABLE=1
+```
+
+Create and approve an Authentication content template in Twilio Content Template Builder. The OTP placeholder in that template must match `TWILIO_WHATSAPP_OTP_VARIABLE` (normally `{{1}}`). The sender must be an approved WhatsApp sender; the Sandbox sender can be used locally only after the recipient joins the Sandbox. Do not expose the Auth Token through a `VITE_` or `PUBLIC_` variable.
+
+## Razorpay class payments
+
+Online class registration uses Razorpay Orders and Checkout. The API always reads the class fee from PostgreSQL, creates the order in paise, and creates the registration only after the Razorpay signature and paid order are verified. Add the following server-only values to `.env`:
+
+```env
+RAZORPAY_KEY_ID=rzp_test_or_live_key_id
+RAZORPAY_KEY_SECRET=your-key-secret
+RAZORPAY_WEBHOOK_SECRET=your-separate-webhook-secret
+```
+
+In the Razorpay dashboard, configure an `order.paid` webhook for:
+
+```text
+https://your-domain.example/api/razorpay/webhook
+```
+
+Use the same separate webhook secret in Razorpay and `RAZORPAY_WEBHOOK_SECRET`. Never expose either secret with a `VITE_` or `PUBLIC_` prefix. Test mode keys should be used until the full registration flow has been verified, then replaced with live keys in production.
+
 ## Production deployment
 
 Pushes to `main` automatically deploy through `.github/workflows/deploy-production.yml`.

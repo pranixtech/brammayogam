@@ -5,6 +5,11 @@ import jwt from 'jsonwebtoken'
 import { config } from '../config.js'
 import { pool } from '../db.js'
 import { USER_COOKIE_NAME } from '../middleware/authenticateUser.js'
+import {
+  sendTwilioWhatsAppOtp,
+  twilioWhatsAppHasConfiguration,
+  twilioWhatsAppIsConfigured,
+} from '../twilioWhatsApp.js'
 
 const router = Router()
 const OTP_TTL_MINUTES = 5
@@ -17,6 +22,10 @@ function isBlackSmsWhatsAppConfigured() {
 
 function isBlackSmsEmailConfigured() {
   return Boolean(config.blackSmsApiKey)
+}
+
+function isWhatsAppOtpConfigured() {
+  return twilioWhatsAppIsConfigured() || isBlackSmsWhatsAppConfigured()
 }
 
 const otpRequestLimiter = rateLimit({
@@ -93,7 +102,7 @@ function blackSmsRecipient(phone) {
   return phone.startsWith('91') && phone.length === 12 ? phone.slice(2) : null
 }
 
-async function sendOtpByWhatsApp(phone, otp) {
+async function sendOtpByBlackSmsWhatsApp(phone, otp) {
   if (!isBlackSmsWhatsAppConfigured()) {
     if (!isProduction) return { delivered: false }
     throw Object.assign(new Error('WhatsApp OTP delivery is not configured. Contact the site administrator.'), { statusCode: 503 })
@@ -134,6 +143,14 @@ async function sendOtpByWhatsApp(phone, otp) {
   } finally {
     clearTimeout(timeout)
   }
+}
+
+async function sendOtpByWhatsApp(phone, otp) {
+  if (twilioWhatsAppIsConfigured()) return sendTwilioWhatsAppOtp(phone, otp)
+  if (twilioWhatsAppHasConfiguration()) {
+    throw Object.assign(new Error('Twilio WhatsApp OTP configuration is incomplete. Contact the site administrator.'), { statusCode: 503 })
+  }
+  return sendOtpByBlackSmsWhatsApp(phone, otp)
 }
 
 async function sendOtpByEmail(email, otp) {
@@ -252,7 +269,7 @@ router.post('/auth/otp/request', otpRequestLimiter, async (request, response, ne
       destination: deliveryChannel === 'EMAIL' ? email : `+${accountPhone}`,
       expiresInSeconds: OTP_TTL_MINUTES * 60,
       deliveryChannel,
-      ...(!isProduction && ((deliveryChannel === 'WHATSAPP' && !isBlackSmsWhatsAppConfigured()) || (deliveryChannel === 'EMAIL' && !isBlackSmsEmailConfigured())) ? { devOtp: otp } : {}),
+      ...(!isProduction && ((deliveryChannel === 'WHATSAPP' && !isWhatsAppOtpConfigured()) || (deliveryChannel === 'EMAIL' && !isBlackSmsEmailConfigured())) ? { devOtp: otp } : {}),
     })
   } catch (error) {
     if (error.statusCode) return response.status(error.statusCode).json({ message: error.message })

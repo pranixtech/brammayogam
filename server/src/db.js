@@ -212,6 +212,13 @@ export async function initializeDatabase() {
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMPTZ;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_status_updated_by TEXT;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_status_updated_at TIMESTAMPTZ;
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT;
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS class_registrations_razorpay_order_unique_idx
+      ON class_registrations (razorpay_order_id) WHERE razorpay_order_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS class_registrations_razorpay_payment_unique_idx
+      ON class_registrations (razorpay_payment_id) WHERE razorpay_payment_id IS NOT NULL;
 
     CREATE INDEX IF NOT EXISTS class_registrations_payment_status_idx
       ON class_registrations (payment_status, created_at DESC);
@@ -299,6 +306,50 @@ export async function initializeDatabase() {
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
     CREATE INDEX IF NOT EXISTS class_registrations_user_created_idx ON class_registrations (user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS deeksha_submissions_user_created_idx ON deeksha_submissions (user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS class_registration_payment_orders (
+      id UUID PRIMARY KEY,
+      user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      city TEXT NOT NULL,
+      country TEXT NOT NULL,
+      message TEXT NOT NULL DEFAULT '',
+      class_id BIGINT NOT NULL REFERENCES upcoming_classes(id) ON DELETE RESTRICT,
+      class_title TEXT NOT NULL,
+      fee_amount NUMERIC(10, 2) NOT NULL CHECK (fee_amount > 0),
+      non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
+      amount_paise INTEGER NOT NULL CHECK (amount_paise >= 100),
+      currency TEXT NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
+      razorpay_order_id TEXT NOT NULL UNIQUE,
+      razorpay_payment_id TEXT UNIQUE,
+      status TEXT NOT NULL DEFAULT 'CREATED' CHECK (status IN ('CREATED', 'VERIFIED', 'FAILED')),
+      registration_id BIGINT UNIQUE REFERENCES class_registrations(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      verified_at TIMESTAMPTZ
+    );
+
+    CREATE INDEX IF NOT EXISTS class_registration_payment_orders_user_created_idx
+      ON class_registration_payment_orders (user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS class_registration_payment_orders_status_created_idx
+      ON class_registration_payment_orders (status, created_at DESC);
+    ALTER TABLE class_registration_payment_orders ALTER COLUMN user_id DROP NOT NULL;
+    DO $migration$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'class_registration_payment_orders_user_id_fkey'
+          AND confdeltype <> 'n'
+      ) THEN
+        ALTER TABLE class_registration_payment_orders
+          DROP CONSTRAINT class_registration_payment_orders_user_id_fkey;
+        ALTER TABLE class_registration_payment_orders
+          ADD CONSTRAINT class_registration_payment_orders_user_id_fkey
+          FOREIGN KEY (user_id) REFERENCES user_accounts(id) ON DELETE SET NULL;
+      END IF;
+    END
+    $migration$;
 
     CREATE TABLE IF NOT EXISTS user_otp_challenges (
       id UUID PRIMARY KEY,

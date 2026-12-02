@@ -462,6 +462,8 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                     {item.paymentMethod || 'No payment collected'}
                     {item.feeAmount != null && <small>Fee: ₹{Number(item.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</small>}
                     {item.nonRefundable && <small>Non-refundable</small>}
+                    {item.razorpayPaymentId && <small>Payment: {item.razorpayPaymentId}</small>}
+                    {item.razorpayOrderId && <small>Order: {item.razorpayOrderId}</small>}
                   </td>
                   <td>{item.hasPaymentScreenshot ? <a href={`/api/admin/registrations/${encodeURIComponent(item.id)}/payment-screenshot`} target="_blank" rel="noreferrer">View proof</a> : '—'}</td>
                   <td>
@@ -484,7 +486,9 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                       ) : ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) ? (
                         <>
                           <button className="admin-registration-table__share" type="button" onClick={() => shareOnWhatsApp(item)}>Share to WhatsApp</button>
-                          <button className="admin-registration-table__undo" type="button" onClick={() => openUndo(item)}>{item.paymentStatus === 'APPROVED' ? 'Undo approval' : 'Undo verify'}</button>
+                          {item.paymentMethod !== 'RAZORPAY' && (
+                            <button className="admin-registration-table__undo" type="button" onClick={() => openUndo(item)}>{item.paymentStatus === 'APPROVED' ? 'Undo approval' : 'Undo verify'}</button>
+                          )}
                         </>
                       ) : null}
                       <button className="admin-registration-table__delete" type="button" onClick={() => openDelete(item)}>Delete</button>

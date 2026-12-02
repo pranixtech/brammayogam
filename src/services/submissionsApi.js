@@ -1,7 +1,15 @@
 import { request } from './apiClient'
 
-export function submitRegistration(details) {
-  return request('/api/registrations', {
+export function createRegistrationPaymentOrder(details) {
+  return request('/api/registrations/payment-order', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(details),
+  })
+}
+
+export function confirmRegistrationPayment(details) {
+  return request('/api/registrations/payment-verify', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(details),

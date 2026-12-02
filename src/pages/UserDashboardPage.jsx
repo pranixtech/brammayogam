@@ -95,7 +95,7 @@ export function UserDashboardPage() {
                   </b>
                 </div>
                 <h3>{registration.classTitle || 'Online class registration'}</h3>
-                <p>Submitted {formatDate(registration.createdAt)}{registration.paymentMethod ? ` · ${registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : 'UPI'}` : ' · No payment collected at registration'}</p>
+                <p>Submitted {formatDate(registration.createdAt)}{registration.paymentMethod ? ` · ${registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : registration.paymentMethod === 'RAZORPAY' ? 'Razorpay' : 'UPI'}` : ' · No payment collected at registration'}</p>
                 {registration.feeAmount != null && <p>Class fee: ₹{Number(registration.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}{registration.nonRefundable && ' · Non-refundable'}</p>}
                 {['VERIFIED', 'APPROVED'].includes(registration.paymentStatus) ? (
                   registration.meetingUrl
