@@ -359,7 +359,7 @@ export async function initializeDatabase() {
       country TEXT,
       password_hash TEXT,
       password_salt TEXT,
-      delivery_channel TEXT NOT NULL DEFAULT 'WHATSAPP' CHECK (delivery_channel IN ('WHATSAPP', 'EMAIL')),
+      delivery_channel TEXT NOT NULL DEFAULT 'SMS' CHECK (delivery_channel IN ('SMS', 'EMAIL')),
       purpose TEXT NOT NULL CHECK (purpose IN ('LOGIN', 'REGISTER')),
       full_name TEXT NOT NULL DEFAULT '',
       otp_hash TEXT NOT NULL,
@@ -375,6 +375,8 @@ export async function initializeDatabase() {
       ON user_otp_challenges (expires_at);
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS email TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS whatsapp_number TEXT;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS firebase_uid TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS city TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS country TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS password_hash TEXT;
@@ -382,13 +384,23 @@ export async function initializeDatabase() {
     ALTER TABLE user_accounts ALTER COLUMN phone DROP NOT NULL;
     ALTER TABLE user_accounts ALTER COLUMN phone_verified_at DROP NOT NULL;
     ALTER TABLE user_accounts ALTER COLUMN phone_verified_at DROP DEFAULT;
+    UPDATE user_accounts
+       SET whatsapp_number = phone
+     WHERE whatsapp_number IS NULL
+       AND phone IS NOT NULL;
     ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS email TEXT;
     ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS city TEXT;
     ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS country TEXT;
     ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS password_hash TEXT;
     ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS password_salt TEXT;
     ALTER TABLE user_otp_challenges ALTER COLUMN phone DROP NOT NULL;
-    ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS delivery_channel TEXT NOT NULL DEFAULT 'WHATSAPP';
+    ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS delivery_channel TEXT NOT NULL DEFAULT 'SMS';
+    ALTER TABLE user_otp_challenges DROP CONSTRAINT IF EXISTS user_otp_challenges_delivery_channel_check;
+    UPDATE user_otp_challenges SET delivery_channel = 'SMS' WHERE delivery_channel = 'WHATSAPP';
+    ALTER TABLE user_otp_challenges ALTER COLUMN delivery_channel SET DEFAULT 'SMS';
+    ALTER TABLE user_otp_challenges
+      ADD CONSTRAINT user_otp_challenges_delivery_channel_check
+      CHECK (delivery_channel IN ('SMS', 'EMAIL'));
     ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS meeting_url TEXT NOT NULL DEFAULT '';
     ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2) CHECK (fee_amount > 0);
     ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
@@ -399,6 +411,8 @@ export async function initializeDatabase() {
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS meeting_url TEXT NOT NULL DEFAULT '';
     CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_email_lower_unique_idx
       ON user_accounts (lower(email)) WHERE email IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_firebase_uid_unique_idx
+      ON user_accounts (firebase_uid) WHERE firebase_uid IS NOT NULL;
 
     CREATE TABLE IF NOT EXISTS admin_credentials (
       username TEXT PRIMARY KEY,

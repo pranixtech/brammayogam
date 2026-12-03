@@ -1,18 +1,18 @@
 import { request } from './apiClient'
 
-export function requestUserOtp({ phone, purpose, fullName, email, city, country, password, verificationMethod }) {
+export function requestUserOtp({ phone, purpose, fullName, email, city, country, password }) {
   return request('/api/auth/otp/request', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone, purpose, fullName, email, city, country, password, verificationMethod }),
+    body: JSON.stringify({ phone, purpose, fullName, email, city, country, password }),
   })
 }
 
-export async function verifyUserOtp({ challengeId, otp }) {
+export async function verifyUserOtp({ challengeId, otp, whatsappNumber }) {
   const result = await request('/api/auth/otp/verify', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ challengeId, otp }),
+    body: JSON.stringify({ challengeId, otp, whatsappNumber }),
   })
   notifyAuthChanged()
   return result
@@ -20,6 +20,16 @@ export async function verifyUserOtp({ challengeId, otp }) {
 
 export function getUserSession() {
   return request('/api/auth/session', { cache: 'no-store' })
+}
+
+export async function completeFirebaseGoogleAuth({ idToken, mode, city, country, whatsappNumber }) {
+  const result = await request('/api/auth/firebase/google', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken, mode, city, country, whatsappNumber }),
+  })
+  notifyAuthChanged()
+  return result
 }
 
 function notifyAuthChanged() {

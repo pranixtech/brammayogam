@@ -7,7 +7,7 @@ const router = Router()
 router.get('/account/dashboard', authenticateUser, async (request, response, next) => {
   try {
     const { rows: accounts } = await pool.query(
-      `SELECT id, full_name AS "fullName", phone, email, city, country
+      `SELECT id, full_name AS "fullName", phone, whatsapp_number AS "whatsappNumber", email, city, country
        FROM user_accounts WHERE id = $1`,
       [request.user.id],
     )
@@ -47,7 +47,12 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
 
     response.set('Cache-Control', 'private, no-store')
     return response.json({
-      user: { ...account, id: String(account.id), phone: account.phone ? `+${account.phone}` : null },
+      user: {
+        ...account,
+        id: String(account.id),
+        phone: account.phone ? `+${account.phone}` : null,
+        whatsappNumber: account.whatsappNumber ? `+${account.whatsappNumber}` : null,
+      },
       classRegistrations: classes.rows.map((item) => ({ ...item, id: String(item.id) })),
       deekshaSubmissions: deeksha.rows.map((item) => ({ ...item, id: String(item.id) })),
     })

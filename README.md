@@ -51,31 +51,16 @@ The Annathanam section accepts direct UPI and bank-transfer donations without a 
 
 ## OTP configuration
 
-User registration uses a six-digit OTP. Indian WhatsApp numbers are delivered through BlackSMS WhatsApp OTP; users outside India use BlackSMS Email OTP. Add the following server-only values to `.env` before starting Docker:
+User registration uses a six-digit OTP delivered by normal SMS through BlackSMS for Indian mobile numbers. Foreign-user registration and Google login use Firebase Authentication with Google. Add the following server-side values to `.env` before starting Docker:
 
 ```env
 BLACKSMS_API_KEY=your-blacksms-api-key
-BLACKSMS_SENDER_ID=your-whatsapp-sender-id
-BLACKSMS_WHATSAPP_ROUTE=1
-BLACKSMS_EMAIL_SENDER_ID=
-BLACKSMS_EMAIL_TEMPLATE_ID=0
+BLACKSMS_SENDER_ID=your-sms-sender-id
+BLACKSMS_SMS_ROUTE=1
+FIREBASE_PROJECT_ID=brahmam-foundation
 ```
 
-`BLACKSMS_EMAIL_SENDER_ID` is optional when BlackSMS is configured to auto-select its connected SMTP or Gmail sender. Never use a `VITE_` or `PUBLIC_` prefix for these values: they must remain server-only.
-
-### Twilio WhatsApp OTP
-
-Twilio is the primary WhatsApp OTP provider when all of these server-only values are configured. The existing BlackSMS WhatsApp configuration remains a fallback only when Twilio is not configured.
-
-```env
-TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-TWILIO_AUTH_TOKEN=your-auth-token
-TWILIO_WHATSAPP_FROM=+14155238886
-TWILIO_WHATSAPP_CONTENT_SID=HXxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-TWILIO_WHATSAPP_OTP_VARIABLE=1
-```
-
-Create and approve an Authentication content template in Twilio Content Template Builder. The OTP placeholder in that template must match `TWILIO_WHATSAPP_OTP_VARIABLE` (normally `{{1}}`). The sender must be an approved WhatsApp sender; the Sandbox sender can be used locally only after the recipient joins the Sandbox. Do not expose the Auth Token through a `VITE_` or `PUBLIC_` variable.
+In Firebase Console, enable **Authentication → Sign-in method → Google**, and add `brahmamfoundation.in` under **Authentication → Settings → Authorized domains**. The Firebase web configuration is public project identification, while the API verifies every Firebase ID token using Google's public certificates before creating a local session. User account registration and password-reset verification use BlackSMS SMS exclusively for Indian accounts. Twilio settings, if present in an older environment file, are ignored by this authentication flow.
 
 ## Razorpay class payments
 

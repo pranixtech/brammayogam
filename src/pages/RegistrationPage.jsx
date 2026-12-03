@@ -84,13 +84,13 @@ export function RegistrationPage() {
     const controller = new AbortController()
     getUserDashboard(controller.signal).then(({ user }) => {
       setAccountFullName(user.fullName || '')
-      setAccountPhone(user.phone || '')
+      setAccountPhone(user.whatsappNumber || user.phone || '')
       setAccountEmail(user.email || '')
       setForm((current) => ({
         ...current,
         fullName: user.fullName,
         email: user.email || '',
-        phone: user.phone || '',
+        phone: user.whatsappNumber || user.phone || '',
         city: current.city || user.city || '',
         country: current.country || user.country || '',
       }))

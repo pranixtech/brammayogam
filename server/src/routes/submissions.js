@@ -178,7 +178,7 @@ function requestError(message, statusCode = 400) {
 async function registrationPaymentFields(request) {
   let account = null
   if (request.user?.id) {
-    const accountResult = await pool.query('SELECT full_name, email, phone FROM user_accounts WHERE id = $1', [request.user.id])
+    const accountResult = await pool.query('SELECT full_name, email, COALESCE(whatsapp_number, phone) AS phone FROM user_accounts WHERE id = $1', [request.user.id])
     account = accountResult.rows[0]
   }
 

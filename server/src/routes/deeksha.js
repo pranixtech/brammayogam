@@ -73,7 +73,7 @@ router.get('/deeksha-programs', async (_request, response, next) => {
 })
 
 router.post('/deeksha-submissions', authenticateUser, submissionLimiter, async (request, response, next) => {
-  const accountResult = await pool.query('SELECT full_name, email, phone FROM user_accounts WHERE id = $1', [request.user.id]).catch(next)
+  const accountResult = await pool.query('SELECT full_name, email, COALESCE(whatsapp_number, phone) AS phone FROM user_accounts WHERE id = $1', [request.user.id]).catch(next)
   if (!accountResult) return
   const account = accountResult.rows[0]
   if (!account) return response.status(401).json({ message: 'User account not found. Please log in again.' })

@@ -26,7 +26,7 @@ export function DeekshaPage() {
         ...current,
         fullName: user.fullName,
         email: user.email || '',
-        phone: user.phone || '',
+        phone: user.whatsappNumber || user.phone || '',
         city: current.city || user.city || '',
         country: current.country || user.country || '',
       }))

@@ -75,7 +75,7 @@ export function UserDashboardPage() {
 
       <section className="user-dashboard__profile" aria-label="Account details">
         <div><span>Email</span><strong>{user.email || '—'}</strong></div>
-        <div><span>WhatsApp</span><strong>{user.phone || '—'}</strong></div>
+        <div><span>WhatsApp</span><strong>{user.whatsappNumber || user.phone || '—'}</strong></div>
         <div><span>Location</span><strong>{[user.city, getCountryName(user.country)].filter(Boolean).join(', ') || '—'}</strong></div>
       </section>
 
