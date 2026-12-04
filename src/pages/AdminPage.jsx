@@ -43,6 +43,23 @@ const CATEGORIES = [
   { id: 'others', label: 'Others' },
 ]
 
+const MANAGER_TABS = [
+  { id: 'photos', label: 'Photos', group: 'Media', icon: '▦' },
+  { id: 'youtube', label: 'Gallery Videos', group: 'Media', icon: '▶' },
+  { id: 'home-videos', label: 'Home Videos', group: 'Media', icon: '◉' },
+  { id: 'guru-interviews', label: 'Guru’s Interviews', group: 'Media', icon: '◌' },
+  { id: 'quotes', label: 'Quotes', group: 'Content', icon: '“' },
+  { id: 'ads', label: 'Ads', group: 'Content', icon: '✦' },
+  { id: 'activities', label: 'Upcoming Activities', group: 'Content', icon: '◷' },
+  { id: 'contributions', label: 'Annathanam', group: 'Service', icon: '♡' },
+  { id: 'donations', label: 'Donations', group: 'Payments', icon: '₹' },
+  { id: 'bank-details', label: 'Bank Details', group: 'Payments', icon: '▣' },
+  { id: 'classes', label: 'Upcoming Classes', group: 'Programs', icon: '◇' },
+  { id: 'registrations', label: 'Registrations', group: 'Programs', icon: '✓' },
+  { id: 'deeksha', label: 'Deeksha', group: 'Programs', icon: 'ॐ' },
+  { id: 'feedback', label: 'Feedback', group: 'Community', icon: '♬' },
+]
+
 function LoginForm({ onLogin }) {
   const [form, setForm] = useState({ username: '', password: '' })
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
@@ -260,118 +277,22 @@ function AdminDashboard({ admin, onLogout }) {
         </div>
 
         <nav className="admin-main-tabs" aria-label="Site management">
-          <button
-            type="button"
-            className={activeManager === 'photos' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'photos'}
-            onClick={() => setActiveManager('photos')}
-          >
-            Photos
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'youtube' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'youtube'}
-            onClick={() => setActiveManager('youtube')}
-          >
-            Gallery Videos
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'home-videos' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'home-videos'}
-            onClick={() => setActiveManager('home-videos')}
-          >
-            Home Videos
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'guru-interviews' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'guru-interviews'}
-            onClick={() => setActiveManager('guru-interviews')}
-          >
-            Guru’s Interviews
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'quotes' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'quotes'}
-            onClick={() => setActiveManager('quotes')}
-          >
-            Quotes
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'ads' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'ads'}
-            onClick={() => setActiveManager('ads')}
-          >
-            Ads
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'activities' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'activities'}
-            onClick={() => setActiveManager('activities')}
-          >
-            Upcoming Activities
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'contributions' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'contributions'}
-            onClick={() => setActiveManager('contributions')}
-          >
-            Annathanam
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'donations' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'donations'}
-            onClick={() => setActiveManager('donations')}
-          >
-            Donations
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'bank-details' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'bank-details'}
-            onClick={() => setActiveManager('bank-details')}
-          >
-            Bank Details
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'classes' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'classes'}
-            onClick={() => setActiveManager('classes')}
-          >
-            Upcoming Classes
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'registrations' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'registrations'}
-            onClick={() => setActiveManager('registrations')}
-          >
-            Registrations
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'deeksha' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'deeksha'}
-            onClick={() => setActiveManager('deeksha')}
-          >
-            Deeksha
-          </button>
-          <button
-            type="button"
-            className={activeManager === 'feedback' ? 'is-active' : ''}
-            aria-pressed={activeManager === 'feedback'}
-            onClick={() => setActiveManager('feedback')}
-          >
-            Feedback
-          </button>
+          {MANAGER_TABS.map((tab) => (
+            <button
+              type="button"
+              className={activeManager === tab.id ? 'is-active' : ''}
+              aria-pressed={activeManager === tab.id}
+              key={tab.id}
+              onClick={() => setActiveManager(tab.id)}
+            >
+              <span className="admin-main-tabs__icon" aria-hidden="true">{tab.icon}</span>
+              <span className="admin-main-tabs__copy">
+                <small>{tab.group}</small>
+                <strong>{tab.label}</strong>
+              </span>
+              <span className="admin-main-tabs__arrow" aria-hidden="true">↗</span>
+            </button>
+          ))}
         </nav>
 
         {activeManager === 'photos' && <>
