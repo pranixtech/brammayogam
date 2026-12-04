@@ -10,6 +10,7 @@ import { finalizeDeekshaPayment } from '../deekshaPayments.js'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser } from '../middleware/authenticateUser.js'
+import { dispatchDeekshaPaymentWhatsAppConfirmation } from '../paymentWhatsApp.js'
 import {
   createRazorpayOrder,
   getRazorpayOrder,
@@ -297,6 +298,9 @@ router.post('/deeksha-submissions/payment-verify', authenticateUser, submissionL
     if (!pending) return response.status(404).json({ message: 'Deeksha payment request not found.' })
     if (String(pending.user_id) !== String(request.user.id)) return response.status(403).json({ message: 'This payment belongs to another account.' })
     if (pending.status === 'VERIFIED' && pending.submission_id) {
+      void dispatchDeekshaPaymentWhatsAppConfirmation(pending.submission_id).catch((error) => {
+        console.error(`Payment WhatsApp confirmation failed for Deeksha submission ${pending.submission_id}:`, error.message)
+      })
       return response.json({ submissionId: String(pending.submission_id), status: 'VERIFIED' })
     }
     if (pending.razorpay_order_id !== orderId || !validCheckoutSignature({ orderId, paymentId, signature })) {
@@ -313,6 +317,9 @@ router.post('/deeksha-submissions/payment-verify', authenticateUser, submissionL
       paymentId,
       verifiedBy: 'Razorpay',
       expectedUserId: request.user.id,
+    })
+    void dispatchDeekshaPaymentWhatsAppConfirmation(result.submissionId).catch((error) => {
+      console.error(`Payment WhatsApp confirmation failed for Deeksha submission ${result.submissionId}:`, error.message)
     })
     return response.status(result.created ? 201 : 200).json({ submissionId: result.submissionId, status: 'VERIFIED' })
   } catch (error) {
@@ -463,6 +470,10 @@ router.get('/admin/deeksha-submissions', authenticateAdmin, async (request, resp
         payment_method AS "paymentMethod", payment_status AS "paymentStatus",
         payment_verified_by AS "paymentVerifiedBy", payment_verified_at AS "paymentVerifiedAt",
         razorpay_order_id AS "razorpayOrderId", razorpay_payment_id AS "razorpayPaymentId",
+        whatsapp_confirmation_status AS "whatsappConfirmationStatus",
+        whatsapp_confirmation_attempts AS "whatsappConfirmationAttempts",
+        whatsapp_confirmation_error AS "whatsappConfirmationError",
+        whatsapp_confirmation_sent_at AS "whatsappConfirmationSentAt",
         created_at AS "createdAt"
        FROM deeksha_submissions ${whereClause}
        ORDER BY created_at DESC, id DESC LIMIT 500`,

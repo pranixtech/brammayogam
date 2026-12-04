@@ -47,10 +47,11 @@ export async function finalizeDeekshaPayment({ pendingId, orderId, paymentId, ve
       `INSERT INTO deeksha_submissions
         (full_name, email, phone, city, country, message, selected_programs, user_id,
          fee_amount, non_refundable, amount_paise, currency, payment_method, payment_status,
-         payment_verified_by, payment_verified_at, razorpay_order_id, razorpay_payment_id)
+         payment_verified_by, payment_verified_at, razorpay_order_id, razorpay_payment_id,
+         whatsapp_confirmation_status)
        VALUES
         ($1, $2, $3, $4, $5, $6, $7::jsonb, $8,
-         $9, $10, $11, $12, 'RAZORPAY', 'VERIFIED', $13, NOW(), $14, $15)
+         $9, $10, $11, $12, 'RAZORPAY', 'VERIFIED', $13, NOW(), $14, $15, 'PENDING')
        RETURNING id, created_at AS "createdAt"`,
       [
         pending.full_name,

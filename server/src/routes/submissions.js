@@ -18,7 +18,10 @@ import {
   validWebhookSignature,
 } from '../razorpay.js'
 import { notifyNewRegistration } from '../realtime.js'
-import { dispatchPaymentWhatsAppConfirmation } from '../paymentWhatsApp.js'
+import {
+  dispatchDeekshaPaymentWhatsAppConfirmation,
+  dispatchPaymentWhatsAppConfirmation,
+} from '../paymentWhatsApp.js'
 
 const router = Router()
 const PAGE_SIZE = 20
@@ -528,11 +531,14 @@ router.post('/razorpay/webhook', async (request, response, next) => {
     if (!deekshaPending || order.amount !== deekshaPending.amount_paise || order.currency !== deekshaPending.currency) {
       return response.status(200).json({ ok: true })
     }
-    await finalizeDeekshaPayment({
+    const result = await finalizeDeekshaPayment({
       pendingId: deekshaPending.id,
       orderId: order.id,
       paymentId: payment.id,
       verifiedBy: 'Razorpay webhook',
+    })
+    void dispatchDeekshaPaymentWhatsAppConfirmation(result.submissionId).catch((error) => {
+      console.error(`Payment WhatsApp confirmation failed for Deeksha submission ${result.submissionId}:`, error.message)
     })
     return response.status(200).json({ ok: true })
   } catch (error) {

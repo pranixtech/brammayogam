@@ -325,6 +325,18 @@ export async function initializeDatabase() {
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMPTZ;
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT;
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS whatsapp_confirmation_status TEXT NOT NULL DEFAULT 'NOT_REQUESTED'
+      CHECK (whatsapp_confirmation_status IN ('NOT_REQUESTED', 'PENDING', 'SENDING', 'SENT', 'FAILED'));
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS whatsapp_confirmation_attempts INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS whatsapp_confirmation_message_id TEXT;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS whatsapp_confirmation_error TEXT NOT NULL DEFAULT '';
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS whatsapp_confirmation_attempted_at TIMESTAMPTZ;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS whatsapp_confirmation_sent_at TIMESTAMPTZ;
+    UPDATE deeksha_submissions
+      SET whatsapp_confirmation_status = 'PENDING'
+      WHERE payment_method = 'RAZORPAY'
+        AND payment_status = 'VERIFIED'
+        AND whatsapp_confirmation_status = 'NOT_REQUESTED';
     CREATE INDEX IF NOT EXISTS class_registrations_user_created_idx ON class_registrations (user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS deeksha_submissions_user_created_idx ON deeksha_submissions (user_id, created_at DESC);
     CREATE UNIQUE INDEX IF NOT EXISTS deeksha_submissions_razorpay_order_unique_idx
@@ -333,6 +345,9 @@ export async function initializeDatabase() {
       ON deeksha_submissions (razorpay_payment_id) WHERE razorpay_payment_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS deeksha_submissions_payment_status_idx
       ON deeksha_submissions (payment_status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS deeksha_submissions_whatsapp_confirmation_idx
+      ON deeksha_submissions (whatsapp_confirmation_status, created_at)
+      WHERE whatsapp_confirmation_status IN ('PENDING', 'FAILED');
 
     CREATE TABLE IF NOT EXISTS deeksha_payment_orders (
       id UUID PRIMARY KEY,

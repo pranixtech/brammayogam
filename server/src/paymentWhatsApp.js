@@ -33,13 +33,13 @@ function fallbackRegistrationCode(registrationId) {
   return `BY${String(registrationId).padStart(4, '0')}`
 }
 
-async function permanentCustomerRegistrationCode(registration) {
-  if (!registration.user_id) return fallbackRegistrationCode(registration.id)
+async function permanentCustomerRegistrationCode(paymentRecord) {
+  if (!paymentRecord.user_id) return fallbackRegistrationCode(paymentRecord.id)
   const { rows } = await pool.query(
     'SELECT registration_code FROM user_accounts WHERE id = $1',
-    [registration.user_id],
+    [paymentRecord.user_id],
   )
-  return rows[0]?.registration_code || fallbackRegistrationCode(registration.id)
+  return rows[0]?.registration_code || fallbackRegistrationCode(paymentRecord.id)
 }
 
 export function paymentWhatsAppIsConfigured() {
@@ -50,22 +50,22 @@ export function paymentWhatsAppIsConfigured() {
   )
 }
 
-async function sendTemplateMessage(registration) {
-  const recipient = normalizedRecipient(registration.phone)
+async function sendTemplateMessage(paymentRecord) {
+  const recipient = normalizedRecipient(paymentRecord.whatsapp_number || paymentRecord.phone)
   if (!recipient) throw new Error('Registration WhatsApp number is invalid.')
 
-  const customerName = templateText(registration.full_name, 'Customer').replace(/^dear\s+/i, '')
-  const registrationCode = await permanentCustomerRegistrationCode(registration)
+  const customerName = templateText(paymentRecord.full_name, 'Customer').replace(/^dear\s+/i, '')
+  const registrationCode = await permanentCustomerRegistrationCode(paymentRecord)
 
   const bodyValues = [
     `Dear ${customerName}`,
-    registration.class_title,
+    paymentRecord.program_title || paymentRecord.class_title,
     registrationCode,
     'To be announced',
     'To be announced',
-    formatAmount(registration.fee_amount),
-    formatDate(registration.payment_verified_at || registration.created_at),
-    registration.razorpay_payment_id,
+    formatAmount(paymentRecord.fee_amount),
+    formatDate(paymentRecord.payment_verified_at || paymentRecord.created_at),
+    paymentRecord.razorpay_payment_id,
     'Razorpay',
   ].map((value) => ({ type: 'text', text: templateText(value) }))
 
@@ -158,6 +158,67 @@ export async function dispatchPaymentWhatsAppConfirmation(registrationId) {
   }
 }
 
+export async function dispatchDeekshaPaymentWhatsAppConfirmation(submissionId) {
+  if (!paymentWhatsAppIsConfigured()) return { sent: false, reason: 'NOT_CONFIGURED' }
+
+  const claimed = await pool.query(
+    `UPDATE deeksha_submissions
+        SET whatsapp_confirmation_status = 'SENDING',
+            whatsapp_confirmation_attempts = whatsapp_confirmation_attempts + 1,
+            whatsapp_confirmation_attempted_at = NOW(),
+            whatsapp_confirmation_error = ''
+      WHERE id = $1
+        AND payment_method = 'RAZORPAY'
+        AND payment_status = 'VERIFIED'
+        AND (
+          whatsapp_confirmation_status IN ('PENDING', 'FAILED')
+          OR (
+            whatsapp_confirmation_status = 'SENDING'
+            AND whatsapp_confirmation_attempted_at < NOW() - INTERVAL '15 minutes'
+          )
+        )
+        AND whatsapp_confirmation_attempts < 5
+      RETURNING *`,
+    [submissionId],
+  )
+  const submission = claimed.rows[0]
+  if (!submission) return { sent: false, reason: 'ALREADY_HANDLED' }
+
+  try {
+    const accountResult = submission.user_id
+      ? await pool.query('SELECT whatsapp_number FROM user_accounts WHERE id = $1', [submission.user_id])
+      : { rows: [] }
+    const selectedPrograms = Array.isArray(submission.selected_programs) ? submission.selected_programs : []
+    const messageId = await sendTemplateMessage({
+      ...submission,
+      whatsapp_number: accountResult.rows[0]?.whatsapp_number,
+      program_title: selectedPrograms
+        .map((program) => templateText(program?.title, ''))
+        .filter(Boolean)
+        .join(', ') || 'Deeksha Program',
+    })
+    await pool.query(
+      `UPDATE deeksha_submissions
+          SET whatsapp_confirmation_status = 'SENT',
+              whatsapp_confirmation_message_id = $1,
+              whatsapp_confirmation_sent_at = NOW(),
+              whatsapp_confirmation_error = ''
+        WHERE id = $2 AND whatsapp_confirmation_status = 'SENDING'`,
+      [messageId, submission.id],
+    )
+    return { sent: true, messageId }
+  } catch (error) {
+    await pool.query(
+      `UPDATE deeksha_submissions
+          SET whatsapp_confirmation_status = 'FAILED',
+              whatsapp_confirmation_error = $1
+        WHERE id = $2 AND whatsapp_confirmation_status = 'SENDING'`,
+      [templateText(error.message, 'Unknown WhatsApp delivery error').slice(0, 500), submission.id],
+    )
+    throw error
+  }
+}
+
 export async function retryPendingPaymentWhatsAppConfirmations() {
   if (!paymentWhatsAppIsConfigured()) return
   const { rows } = await pool.query(
@@ -178,6 +239,27 @@ export async function retryPendingPaymentWhatsAppConfirmations() {
   for (const row of rows) {
     await dispatchPaymentWhatsAppConfirmation(row.id).catch((error) => {
       console.error(`Payment WhatsApp confirmation failed for registration ${row.id}:`, error.message)
+    })
+  }
+
+  const deekshaResult = await pool.query(
+    `SELECT id FROM deeksha_submissions
+      WHERE payment_method = 'RAZORPAY'
+        AND payment_status = 'VERIFIED'
+        AND (
+          whatsapp_confirmation_status IN ('PENDING', 'FAILED')
+          OR (
+            whatsapp_confirmation_status = 'SENDING'
+            AND whatsapp_confirmation_attempted_at < NOW() - INTERVAL '15 minutes'
+          )
+        )
+        AND whatsapp_confirmation_attempts < 5
+      ORDER BY created_at ASC
+      LIMIT 25`,
+  )
+  for (const row of deekshaResult.rows) {
+    await dispatchDeekshaPaymentWhatsAppConfirmation(row.id).catch((error) => {
+      console.error(`Payment WhatsApp confirmation failed for Deeksha submission ${row.id}:`, error.message)
     })
   }
 }
