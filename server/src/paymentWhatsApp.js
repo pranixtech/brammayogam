@@ -29,6 +29,19 @@ function formatAmount(value) {
     : '—'
 }
 
+function fallbackRegistrationCode(registrationId) {
+  return `BY${String(registrationId).padStart(4, '0')}`
+}
+
+async function permanentCustomerRegistrationCode(registration) {
+  if (!registration.user_id) return fallbackRegistrationCode(registration.id)
+  const { rows } = await pool.query(
+    'SELECT registration_code FROM user_accounts WHERE id = $1',
+    [registration.user_id],
+  )
+  return rows[0]?.registration_code || fallbackRegistrationCode(registration.id)
+}
+
 export function paymentWhatsAppIsConfigured() {
   return Boolean(
     config.whatsappCloudAccessToken
@@ -41,10 +54,13 @@ async function sendTemplateMessage(registration) {
   const recipient = normalizedRecipient(registration.phone)
   if (!recipient) throw new Error('Registration WhatsApp number is invalid.')
 
+  const customerName = templateText(registration.full_name, 'Customer').replace(/^dear\s+/i, '')
+  const registrationCode = await permanentCustomerRegistrationCode(registration)
+
   const bodyValues = [
-    registration.full_name,
+    `Dear ${customerName}`,
     registration.class_title,
-    `BY${String(registration.id).padStart(4, '0')}`,
+    registrationCode,
     'To be announced',
     'To be announced',
     formatAmount(registration.fee_amount),

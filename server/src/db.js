@@ -391,6 +391,7 @@ export async function initializeDatabase() {
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS country TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS password_hash TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS password_salt TEXT;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS registration_code TEXT;
     ALTER TABLE user_accounts ALTER COLUMN phone DROP NOT NULL;
     ALTER TABLE user_accounts ALTER COLUMN phone_verified_at DROP NOT NULL;
     ALTER TABLE user_accounts ALTER COLUMN phone_verified_at DROP DEFAULT;
@@ -398,6 +399,35 @@ export async function initializeDatabase() {
        SET whatsapp_number = phone
      WHERE whatsapp_number IS NULL
        AND phone IS NOT NULL;
+    UPDATE user_accounts
+       SET registration_code = 'BY' || CASE
+         WHEN id < 10000 THEN lpad(id::text, 4, '0')
+         ELSE id::text
+       END
+     WHERE registration_code IS NULL OR btrim(registration_code) = '';
+    ALTER TABLE user_accounts ALTER COLUMN registration_code SET NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_registration_code_unique_idx
+      ON user_accounts (registration_code);
+    CREATE OR REPLACE FUNCTION maintain_user_registration_code()
+    RETURNS TRIGGER
+    LANGUAGE plpgsql
+    AS $registration_code$
+    BEGIN
+      IF TG_OP = 'INSERT' THEN
+        NEW.registration_code := 'BY' || CASE
+          WHEN NEW.id < 10000 THEN lpad(NEW.id::text, 4, '0')
+          ELSE NEW.id::text
+        END;
+      ELSIF NEW.registration_code IS DISTINCT FROM OLD.registration_code THEN
+        RAISE EXCEPTION 'A user registration code cannot be changed.';
+      END IF;
+      RETURN NEW;
+    END;
+    $registration_code$;
+    DROP TRIGGER IF EXISTS user_accounts_registration_code_guard ON user_accounts;
+    CREATE TRIGGER user_accounts_registration_code_guard
+      BEFORE INSERT OR UPDATE ON user_accounts
+      FOR EACH ROW EXECUTE FUNCTION maintain_user_registration_code();
     ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS email TEXT;
     ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS city TEXT;
     ALTER TABLE user_otp_challenges ADD COLUMN IF NOT EXISTS country TEXT;
