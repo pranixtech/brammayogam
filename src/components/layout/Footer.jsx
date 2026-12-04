@@ -47,7 +47,7 @@ export function Footer() {
       </div>
 
       <div className="site-footer__bottom">
-        <p>© 2026 Brahmam Foundation. All Rights Reserved.</p>
+        <p>© 2026 pranixtech.com All Rights Reserved.</p>
       </div>
     </footer>
   )
