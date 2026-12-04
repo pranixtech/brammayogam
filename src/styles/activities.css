@@ -41,8 +41,11 @@
 .admin-classes__refund-option { display: flex; min-height: 38px; align-items: center; color: var(--color-ink); font-size: 12px; font-weight: 700; gap: 9px; }
 .admin-classes__refund-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-saffron); }
 .admin-classes__card button { padding: 7px 10px; border: 1px solid rgba(164, 61, 44, 0.28); border-radius: 3px; background: transparent; color: #a43d2c; cursor: pointer; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.admin-classes__card button:disabled { cursor: wait; opacity: 0.55; }
 .admin-classes__meeting-link { display: grid; gap: 6px; color: var(--color-muted); font-size: 9px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
 .admin-classes__meeting-link input { width: 100%; min-width: 0; height: 38px; padding: 0 9px; border: 1px solid var(--color-line); background: #fff; color: var(--color-ink); font: 12px var(--font-body); letter-spacing: normal; text-transform: none; }
+.admin-classes__replacement-image input { height: auto; padding: 8px; }
+.admin-classes__replacement-image > small { color: var(--color-muted); font-size: 9px; font-weight: 500; letter-spacing: normal; line-height: 1.4; text-transform: none; }
 .admin-classes__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-classes__actions button:first-child { border-color: rgba(118, 101, 91, 0.4); color: var(--color-wine); }
 .admin-class-preview { display: grid; max-width: 520px; margin: 0 0 22px; overflow: hidden; border: 1px solid var(--color-line); border-radius: 4px; background: #f7efe2; }

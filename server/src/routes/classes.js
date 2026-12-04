@@ -149,6 +149,75 @@ router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image')
   }
 })
 
+router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('image'), async (request, response, next) => {
+  const file = request.file
+  const title = String(request.body?.title ?? '').trim().slice(0, 120)
+  const meetingUrl = cleanMeetingUrl(request.body?.meetingUrl)
+  const feeAmount = cleanFeeAmount(request.body?.feeAmount)
+  const nonRefundable = cleanNonRefundable(request.body?.nonRefundable)
+  if (!title) {
+    await fs.unlink(file?.path).catch(() => undefined)
+    return response.status(400).json({ message: 'Enter a class title.' })
+  }
+  if (meetingUrl === null) {
+    await fs.unlink(file?.path).catch(() => undefined)
+    return response.status(400).json({ message: 'Use a valid Zoom or Google Meet link.' })
+  }
+  if (feeAmount === null || nonRefundable === null) {
+    await fs.unlink(file?.path).catch(() => undefined)
+    return response.status(400).json({ message: 'Enter a valid class fee between ₹1 and ₹5,00,000 and choose the refund policy.' })
+  }
+
+  const webpName = file ? `${crypto.randomUUID()}.webp` : ''
+  const webpPath = file ? path.join(config.uploadDirectory, webpName) : ''
+  try {
+    if (file) {
+      await sharp(file.path, { failOn: 'error', limitInputPixels: 50_000_000 })
+        .rotate()
+        .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 86 })
+        .toFile(webpPath)
+      await fs.unlink(file.path)
+    }
+
+    const existing = await pool.query(
+      'SELECT file_name, original_name, file_size FROM upcoming_classes WHERE id = $1',
+      [request.params.id],
+    )
+    if (!existing.rows[0]) {
+      if (webpPath) await fs.unlink(webpPath).catch(() => undefined)
+      return response.status(404).json({ message: 'Upcoming class not found.' })
+    }
+    const image = file
+      ? { fileName: webpName, originalName: file.originalname, fileSize: (await fs.stat(webpPath)).size }
+      : {
+          fileName: existing.rows[0].file_name,
+          originalName: existing.rows[0].original_name,
+          fileSize: existing.rows[0].file_size,
+        }
+    const { rows } = await pool.query(
+      `UPDATE upcoming_classes
+       SET title = $1, meeting_url = $2, fee_amount = $3, non_refundable = $4,
+           file_name = $5, original_name = $6, file_size = $7
+       WHERE id = $8
+       RETURNING id, title, meeting_url, fee_amount, non_refundable, file_name, created_at`,
+      [title, meetingUrl, feeAmount, nonRefundable, image.fileName, image.originalName, image.fileSize, request.params.id],
+    )
+    if (!rows[0]) {
+      if (webpPath) await fs.unlink(webpPath).catch(() => undefined)
+      return response.status(404).json({ message: 'Upcoming class not found.' })
+    }
+    if (file && existing.rows[0].file_name !== image.fileName) {
+      await fs.unlink(path.join(config.uploadDirectory, existing.rows[0].file_name)).catch(() => undefined)
+    }
+    return response.json({ upcomingClass: toAdminUpcomingClass(rows[0]) })
+  } catch (error) {
+    await fs.unlink(file?.path).catch(() => undefined)
+    if (webpPath) await fs.unlink(webpPath).catch(() => undefined)
+    return next(error)
+  }
+})
+
 router.patch('/admin/upcoming-classes/:id/meeting-link', authenticateAdmin, async (request, response, next) => {
   const meetingUrl = cleanMeetingUrl(request.body?.meetingUrl)
   if (meetingUrl === null) return response.status(400).json({ message: 'Use a valid Zoom or Google Meet link.' })

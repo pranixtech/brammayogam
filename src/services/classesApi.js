@@ -15,6 +15,10 @@ export function uploadUpcomingClass(formData) {
   return request('/api/admin/upcoming-classes', { method: 'POST', body: formData })
 }
 
+export function updateUpcomingClass(id, formData) {
+  return request(`/api/admin/upcoming-classes/${encodeURIComponent(id)}`, { method: 'PUT', body: formData })
+}
+
 export function deleteUpcomingClass(id) {
   return request(`/api/admin/upcoming-classes/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

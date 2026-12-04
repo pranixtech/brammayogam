@@ -3,8 +3,7 @@ import {
   deleteUpcomingClass,
   getAdminUpcomingClasses,
   notifyUpcomingClassesUpdated,
-  updateUpcomingClassFees,
-  updateUpcomingClassMeetingLink,
+  updateUpcomingClass,
   uploadUpcomingClass,
 } from '../../services/classesApi'
 
@@ -16,10 +15,13 @@ export function AdminClassesManager() {
   const [nonRefundable, setNonRefundable] = useState(false)
   const [meetingLinks, setMeetingLinks] = useState({})
   const [feeSettings, setFeeSettings] = useState({})
+  const [classTitles, setClassTitles] = useState({})
+  const [replacementImages, setReplacementImages] = useState({})
   const [file, setFile] = useState(null)
   const [message, setMessage] = useState({ type: '', text: '' })
   const [isLoading, setIsLoading] = useState(true)
   const [isUploading, setIsUploading] = useState(false)
+  const [savingClassId, setSavingClassId] = useState('')
   const fileInput = useRef(null)
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file])
 
@@ -28,6 +30,7 @@ export function AdminClassesManager() {
     getAdminUpcomingClasses(controller.signal)
       .then((payload) => {
         setClasses(payload.classes)
+        setClassTitles(Object.fromEntries(payload.classes.map((item) => [item.id, item.title])))
         setMeetingLinks(Object.fromEntries(payload.classes.map((item) => [item.id, item.meetingUrl || ''])))
         setFeeSettings(Object.fromEntries(payload.classes.map((item) => [item.id, {
           feeAmount: item.feeAmount == null ? '' : String(item.feeAmount),
@@ -83,32 +86,34 @@ export function AdminClassesManager() {
     }
   }
 
-  const saveMeetingLink = async (item) => {
-    setMessage({ type: '', text: '' })
-    try {
-      const { upcomingClass } = await updateUpcomingClassMeetingLink(item.id, meetingLinks[item.id] ?? '')
-      setClasses((current) => current.map((entry) => entry.id === item.id ? upcomingClass : entry))
-      setMeetingLinks((current) => ({ ...current, [item.id]: upcomingClass.meetingUrl || '' }))
-      setMessage({ type: 'success', text: `Meeting link saved for ${item.title}.` })
-    } catch (error) {
-      setMessage({ type: 'error', text: error.message })
-    }
-  }
-
-  const saveFees = async (item) => {
+  const savePublishedClass = async (item) => {
     const settings = feeSettings[item.id]
+    const updatedTitle = classTitles[item.id]?.trim()
+    if (!updatedTitle || !settings?.feeAmount) return
+    const formData = new FormData()
+    formData.append('title', updatedTitle)
+    formData.append('meetingUrl', meetingLinks[item.id] ?? '')
+    formData.append('feeAmount', settings.feeAmount)
+    formData.append('nonRefundable', String(settings.nonRefundable))
+    if (replacementImages[item.id]) formData.append('image', replacementImages[item.id])
     setMessage({ type: '', text: '' })
+    setSavingClassId(item.id)
     try {
-      const { upcomingClass } = await updateUpcomingClassFees(item.id, settings?.feeAmount, settings?.nonRefundable)
+      const { upcomingClass } = await updateUpcomingClass(item.id, formData)
       setClasses((current) => current.map((entry) => entry.id === item.id ? upcomingClass : entry))
+      setClassTitles((current) => ({ ...current, [item.id]: upcomingClass.title }))
+      setMeetingLinks((current) => ({ ...current, [item.id]: upcomingClass.meetingUrl || '' }))
       setFeeSettings((current) => ({ ...current, [item.id]: {
         feeAmount: String(upcomingClass.feeAmount),
         nonRefundable: upcomingClass.nonRefundable,
       } }))
+      setReplacementImages((current) => ({ ...current, [item.id]: null }))
       notifyUpcomingClassesUpdated()
-      setMessage({ type: 'success', text: `Fee details saved for ${item.title}.` })
+      setMessage({ type: 'success', text: `${upcomingClass.title} updated successfully.` })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
+    } finally {
+      setSavingClassId('')
     }
   }
 
@@ -118,6 +123,8 @@ export function AdminClassesManager() {
     try {
       await deleteUpcomingClass(item.id)
       setClasses((current) => current.filter(({ id }) => id !== item.id))
+      setClassTitles((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== item.id)))
+      setReplacementImages((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== item.id)))
       notifyUpcomingClassesUpdated()
       setMessage({ type: 'success', text: 'Upcoming class deleted.' })
     } catch (error) {
@@ -184,7 +191,10 @@ export function AdminClassesManager() {
               <article className="admin-classes__card" key={item.id}>
                 <img src={item.image} alt="" loading="lazy" />
                 <div>
-                  <strong>{item.title}</strong>
+                  <label className="admin-classes__meeting-link">
+                    <span>Class title</span>
+                    <input value={classTitles[item.id] ?? ''} maxLength="120" onChange={(event) => setClassTitles((current) => ({ ...current, [item.id]: event.target.value }))} />
+                  </label>
                   <p className="admin-classes__fee-summary">
                     {item.feeAmount == null ? 'Fee not set' : `₹${item.feeAmount.toLocaleString('en-IN')}`}
                     {item.nonRefundable && ' · Non-refundable'}
@@ -197,15 +207,17 @@ export function AdminClassesManager() {
                     <input type="checkbox" checked={feeSettings[item.id]?.nonRefundable ?? false} onChange={(event) => setFeeSettings((current) => ({ ...current, [item.id]: { ...current[item.id], nonRefundable: event.target.checked } }))} />
                     <span>Non-refundable fee</span>
                   </label>
-                  <div className="admin-classes__actions">
-                    <button type="button" onClick={() => saveFees(item)}>Save fee details</button>
-                  </div>
                   <label className="admin-classes__meeting-link">
                     <span>Zoom / Google Meet link</span>
                     <input value={meetingLinks[item.id] ?? ''} placeholder="Not set" onChange={(event) => setMeetingLinks((current) => ({ ...current, [item.id]: event.target.value }))} />
                   </label>
+                  <label className="admin-classes__meeting-link admin-classes__replacement-image">
+                    <span>Replace class image <small>(optional)</small></span>
+                    <input key={item.image} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setReplacementImages((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} />
+                    <small>Leave empty to keep the current image.</small>
+                  </label>
                   <div className="admin-classes__actions">
-                    <button type="button" onClick={() => saveMeetingLink(item)}>Save link</button>
+                    <button type="button" disabled={savingClassId === item.id || !classTitles[item.id]?.trim() || !feeSettings[item.id]?.feeAmount} onClick={() => savePublishedClass(item)}>{savingClassId === item.id ? 'Saving…' : 'Save changes'}</button>
                     <button type="button" onClick={() => handleDelete(item)}>Delete</button>
                   </div>
                 </div>
