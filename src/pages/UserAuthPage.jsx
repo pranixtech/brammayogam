@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/min'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { useLanguage } from '../i18n/useLanguage'
@@ -8,6 +9,10 @@ import { completeFirebaseGoogleAuth, getUserSession, loginUser, requestUserOtp, 
 
 function getSafeReturnTo(value) {
   return value?.startsWith('/') && !value.startsWith('//') ? value : '/dashboard'
+}
+
+function getCountryFlag(countryCode) {
+  return String.fromCodePoint(...countryCode.split('').map((character) => 127397 + character.charCodeAt(0)))
 }
 
 function GoogleMark() {
@@ -31,6 +36,7 @@ export function UserAuthPage({ mode }) {
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [whatsappNumber, setWhatsappNumber] = useState('')
+  const [whatsappDialCountry, setWhatsappDialCountry] = useState('IN')
   const [whatsappSameAsPhone, setWhatsappSameAsPhone] = useState(true)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -46,6 +52,13 @@ export function UserAuthPage({ mode }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const countryOptions = useMemo(() => getCountryOptions(language), [language])
+  const callingCodeOptions = useMemo(() => countryOptions.flatMap(({ code }) => {
+    try {
+      return [{ code, callingCode: getCountryCallingCode(code) }]
+    } catch {
+      return []
+    }
+  }), [countryOptions])
 
   useEffect(() => {
     let active = true
@@ -145,7 +158,12 @@ export function UserAuthPage({ mode }) {
       return
     }
     if (!city.trim() || !country || !whatsappNumber.trim()) {
-      setError('Enter your city, country and WhatsApp number with country code.')
+      setError('Enter your city, country and WhatsApp number.')
+      return
+    }
+    const parsedWhatsappNumber = parsePhoneNumberFromString(whatsappNumber, whatsappDialCountry)
+    if (!parsedWhatsappNumber?.isValid()) {
+      setError('Enter a valid WhatsApp number for the selected country code.')
       return
     }
     if (password.length < 8) {
@@ -163,7 +181,7 @@ export function UserAuthPage({ mode }) {
         mode: 'REGISTER',
         city,
         country,
-        whatsappNumber,
+        whatsappNumber: parsedWhatsappNumber.number,
         password,
       })
       await clearFirebaseGoogleSession()
@@ -186,6 +204,12 @@ export function UserAuthPage({ mode }) {
 
   const updateCountry = (nextCountry) => {
     setCountry(nextCountry)
+    try {
+      getCountryCallingCode(nextCountry)
+      setWhatsappDialCountry(nextCountry)
+    } catch {
+      // Some territories do not have a calling code; keep the current selection.
+    }
   }
 
   const updateCity = (event) => {
@@ -321,7 +345,14 @@ export function UserAuthPage({ mode }) {
               <div className="user-auth-card__foreign-registration">
                 <label>
                   WhatsApp number *
-                  <input type="tel" inputMode="tel" autoComplete="tel" placeholder={isIndianRegistration ? '+91 98765 43210' : 'Include country code, for example +1 555 123 4567'} value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} required />
+                  <span className="user-auth-form__phone-row">
+                    <select aria-label="WhatsApp country code" value={whatsappDialCountry} onChange={(event) => setWhatsappDialCountry(event.target.value)}>
+                      {callingCodeOptions.map(({ code, callingCode }) => (
+                        <option value={code} key={code}>{getCountryFlag(code)} +{callingCode} {code}</option>
+                      ))}
+                    </select>
+                    <input type="tel" inputMode="tel" autoComplete="tel-national" placeholder={isIndianRegistration ? '98765 43210' : 'Mobile number'} value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} maxLength="30" required />
+                  </span>
                   <small>This number is required for class and Deeksha communication.</small>
                 </label>
                 <label>

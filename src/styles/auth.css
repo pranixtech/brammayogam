@@ -32,6 +32,8 @@
 .user-auth-form__location label { min-width: 0; }
 .user-auth-form__otp-row { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; }
 .user-auth-form__password-row { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; }
+.user-auth-form__phone-row { display: grid; width: 100%; grid-template-columns: 130px minmax(0, 1fr); gap: 9px; }
+.user-auth-form__phone-row select { min-width: 0; padding-inline: 10px; font-size: 14px; }
 .user-auth-form__password-row button { min-width: 58px; padding: 0 12px; border: 1px solid rgba(120, 91, 63, 0.3); background: #fffaf3; color: var(--color-wine); cursor: pointer; font: 800 10px var(--font-body); letter-spacing: 0.05em; text-transform: uppercase; }
 .user-auth-form__password-row button:hover { border-color: var(--color-saffron); color: var(--color-saffron); }
 .user-auth-form__send { min-height: 53px; padding: 0 15px; border: 0; border-radius: 3px; background: var(--color-wine); color: #fffaf3; cursor: pointer; font: 800 10px var(--font-body); letter-spacing: 0.07em; text-transform: uppercase; transition: background var(--transition-fast); }
@@ -86,4 +88,6 @@
   .user-auth-card { padding: 28px 22px; }
   .user-auth-card__intro { font-size: 15px; }
   .user-auth-form__location { grid-template-columns: 1fr; }
+  .user-auth-form__phone-row { grid-template-columns: 112px minmax(0, 1fr); }
+  .user-auth-form__phone-row select { padding-inline: 7px; font-size: 12px; }
 }
