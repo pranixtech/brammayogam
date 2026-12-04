@@ -115,6 +115,11 @@ export function DeekshaPage() {
                 const isSelected = selectedIds.includes(String(program.id))
                 return (
                   <article className={`deeksha-program-card${isSelected ? ' is-selected' : ''}`} key={program.id}>
+                    {program.image && (
+                      <div className="deeksha-program-card__image">
+                        <img src={program.image} alt={program.title} loading="lazy" />
+                      </div>
+                    )}
                     <label className="deeksha-program-card__select">
                       <input type="checkbox" checked={isSelected} onChange={() => toggleProgram(program.id)} />
                       <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>

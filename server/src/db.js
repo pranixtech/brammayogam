@@ -257,6 +257,9 @@ export async function initializeDatabase() {
       subtitle TEXT NOT NULL DEFAULT '',
       description TEXT NOT NULL DEFAULT '',
       meeting_url TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL DEFAULT '',
+      original_name TEXT NOT NULL DEFAULT '',
+      file_size BIGINT NOT NULL DEFAULT 0,
       benefits JSONB NOT NULL DEFAULT '[]'::jsonb,
       sort_order INTEGER NOT NULL DEFAULT 0,
       is_published BOOLEAN NOT NULL DEFAULT TRUE,
@@ -435,6 +438,9 @@ export async function initializeDatabase() {
      WHERE fee_amount IS NULL
        AND lower(btrim(title)) IN ('5 days class', '5 days classes');
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS meeting_url TEXT NOT NULL DEFAULT '';
+    ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS file_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS original_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS file_size BIGINT NOT NULL DEFAULT 0;
     CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_email_lower_unique_idx
       ON user_accounts (lower(email)) WHERE email IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_firebase_uid_unique_idx

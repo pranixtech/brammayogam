@@ -16,19 +16,30 @@ export function getAdminDeekshaPrograms(signal) {
   return request('/api/admin/deeksha-programs', { signal, cache: 'no-store' })
 }
 
+function createProgramFormData(details) {
+  const formData = new FormData()
+  formData.append('title', details.title)
+  formData.append('subtitle', details.subtitle)
+  formData.append('description', details.description)
+  formData.append('meetingUrl', details.meetingUrl)
+  formData.append('benefits', JSON.stringify(details.benefits))
+  formData.append('sortOrder', String(details.sortOrder))
+  formData.append('isPublished', String(details.isPublished))
+  if (details.image) formData.append('image', details.image)
+  return formData
+}
+
 export function createDeekshaProgram(details) {
   return request('/api/admin/deeksha-programs', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(details),
+    body: createProgramFormData(details),
   })
 }
 
 export function updateDeekshaProgram(id, details) {
   return request(`/api/admin/deeksha-programs/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(details),
+    body: createProgramFormData(details),
   })
 }
 

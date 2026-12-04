@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getCountryName } from '../../data/countries'
 import {
   createDeekshaProgram,
@@ -9,7 +9,7 @@ import {
 } from '../../services/deekshaApi'
 
 const EMPTY_FORM = {
-  title: '', subtitle: '', description: '', meetingUrl: '', benefitsText: '', sortOrder: '0', isPublished: true,
+  title: '', subtitle: '', description: '', meetingUrl: '', benefitsText: '', sortOrder: '0', isPublished: true, image: '',
 }
 
 function formatDate(value) {
@@ -21,12 +21,20 @@ export function AdminDeekshaManager() {
   const [programs, setPrograms] = useState([])
   const [submissions, setSubmissions] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
+  const [imageFile, setImageFile] = useState(null)
+  const [imageInputKey, setImageInputKey] = useState(0)
   const [editingId, setEditingId] = useState(null)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [status, setStatus] = useState({ type: '', text: '' })
+  const selectedImagePreview = useMemo(() => imageFile ? URL.createObjectURL(imageFile) : '', [imageFile])
+  const imagePreview = selectedImagePreview || form.image
+
+  useEffect(() => () => {
+    if (selectedImagePreview) URL.revokeObjectURL(selectedImagePreview)
+  }, [selectedImagePreview])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -55,7 +63,27 @@ export function AdminDeekshaManager() {
 
   const resetForm = () => {
     setForm(EMPTY_FORM)
+    setImageFile(null)
+    setImageInputKey((current) => current + 1)
     setEditingId(null)
+  }
+
+  const selectImage = (event) => {
+    const file = event.target.files?.[0] ?? null
+    if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      event.target.value = ''
+      setImageFile(null)
+      setStatus({ type: 'error', text: 'Choose a JPG, PNG or WebP image.' })
+      return
+    }
+    if (file && file.size > 10 * 1024 * 1024) {
+      event.target.value = ''
+      setImageFile(null)
+      setStatus({ type: 'error', text: 'Deeksha images must be 10 MB or smaller.' })
+      return
+    }
+    setImageFile(file)
+    setStatus({ type: '', text: '' })
   }
 
   const saveProgram = async (event) => {
@@ -70,6 +98,7 @@ export function AdminDeekshaManager() {
       meetingUrl: form.meetingUrl,
       sortOrder: Number(form.sortOrder),
       isPublished: form.isPublished,
+      image: imageFile,
     }
     try {
       const result = editingId
@@ -100,7 +129,10 @@ export function AdminDeekshaManager() {
       benefitsText: (program.benefits || []).join('\n'),
       sortOrder: String(program.sortOrder),
       isPublished: program.isPublished,
+      image: program.image || '',
     })
+    setImageFile(null)
+    setImageInputKey((current) => current + 1)
     setStatus({ type: '', text: '' })
     document.getElementById('admin-deeksha-editor')?.scrollIntoView({ block: 'start' })
   }
@@ -127,6 +159,11 @@ export function AdminDeekshaManager() {
         <div className="admin-deeksha__fields">
           <label><span>Program title *</span><input name="title" value={form.title} maxLength="160" required onChange={updateField} /></label>
           <label><span>Subtitle</span><input name="subtitle" value={form.subtitle} maxLength="240" onChange={updateField} /></label>
+          <label className="is-wide admin-deeksha__image-field">
+            <span>Program image {!editingId && '*'} <small>{editingId ? 'choose a new image only to replace the current one' : 'JPG, PNG or WebP · maximum 10 MB'}</small></span>
+            <input key={imageInputKey} type="file" accept="image/jpeg,image/png,image/webp" required={!editingId} onChange={selectImage} />
+            {imagePreview && <img className="admin-deeksha__image-preview" src={imagePreview} alt="Deeksha program preview" />}
+          </label>
           <label><span>Zoom / Google Meet link <small>optional, shown only in the signed-in user dashboard</small></span><input name="meetingUrl" type="url" value={form.meetingUrl} placeholder="https://meet.google.com/..." onChange={updateField} /></label>
           <label className="is-wide"><span>Description</span><textarea name="description" value={form.description} maxLength="2000" rows="4" onChange={updateField} /></label>
           <label className="is-wide"><span>Benefits <small>one benefit per line</small></span><textarea name="benefitsText" value={form.benefitsText} rows="10" onChange={updateField} /></label>
@@ -144,7 +181,10 @@ export function AdminDeekshaManager() {
           <div className="admin-deeksha__program-grid">
             {programs.map((program) => (
               <article className="admin-deeksha__program" key={program.id}>
-                <div><span>{program.isPublished ? 'Published' : 'Hidden'} · Order {program.sortOrder}</span><h3>{program.title}</h3><p>{program.subtitle}</p>{program.meetingUrl && <small>Meeting link configured</small>}</div>
+                <div className="admin-deeksha__program-details">
+                  {program.image && <img src={program.image} alt="" />}
+                  <div><span>{program.isPublished ? 'Published' : 'Hidden'} · Order {program.sortOrder}</span><h3>{program.title}</h3><p>{program.subtitle}</p>{program.meetingUrl && <small>Meeting link configured</small>}</div>
+                </div>
                 <div className="admin-deeksha__program-actions">
                   <button type="button" onClick={() => editProgram(program)}>Edit</button>
                   {!program.isBuiltIn && <button type="button" onClick={() => removeProgram(program)}>Delete</button>}
