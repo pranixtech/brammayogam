@@ -22,11 +22,11 @@ export function getUserSession() {
   return request('/api/auth/session', { cache: 'no-store' })
 }
 
-export async function completeFirebaseGoogleAuth({ idToken, mode, city, country, whatsappNumber }) {
+export async function completeFirebaseGoogleAuth({ idToken, mode, city, country, whatsappNumber, password }) {
   const result = await request('/api/auth/firebase/google', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idToken, mode, city, country, whatsappNumber }),
+    body: JSON.stringify({ idToken, mode, city, country, whatsappNumber, password }),
   })
   notifyAuthChanged()
   return result

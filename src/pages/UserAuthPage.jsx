@@ -148,6 +148,14 @@ export function UserAuthPage({ mode }) {
       setError('Enter your city, country and WhatsApp number with country code.')
       return
     }
+    if (password.length < 8) {
+      setError('Choose a password with at least 8 characters.')
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Your password confirmation does not match.')
+      return
+    }
     setIsSubmitting(true)
     try {
       await completeFirebaseGoogleAuth({
@@ -156,6 +164,7 @@ export function UserAuthPage({ mode }) {
         city,
         country,
         whatsappNumber,
+        password,
       })
       await clearFirebaseGoogleSession()
       navigate(returnTo, { replace: true })
@@ -170,6 +179,8 @@ export function UserAuthPage({ mode }) {
     await clearFirebaseGoogleSession()
     setGoogleRegistration(null)
     setWhatsappNumber('')
+    setPassword('')
+    setConfirmPassword('')
     setError('')
   }
 
@@ -198,7 +209,7 @@ export function UserAuthPage({ mode }) {
         <p className="user-auth-card__intro">
           {isRegistering
             ? googleRegistration
-              ? 'Your Google account is verified. Complete your location and WhatsApp details.'
+              ? 'Your Google account is verified. Complete your contact details and create your password.'
               : isIndianRegistration
               ? 'Create a password, then verify your Indian mobile number with a six-digit SMS OTP.'
               : 'Verify your Google account, then complete your location and WhatsApp details.'
@@ -313,6 +324,18 @@ export function UserAuthPage({ mode }) {
                   <input type="tel" inputMode="tel" autoComplete="tel" placeholder={isIndianRegistration ? '+91 98765 43210' : 'Include country code, for example +1 555 123 4567'} value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} required />
                   <small>This number is required for class and Deeksha communication.</small>
                 </label>
+                <label>
+                  Create password *
+                  <span className="user-auth-form__password-row">
+                    <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength="8" maxLength="128" required />
+                    <button type="button" onClick={() => setShowPassword((current) => !current)}>{showPassword ? 'Hide' : 'Show'}</button>
+                  </span>
+                  <small>Use at least 8 characters. You can use this password with your Google email to log in.</small>
+                </label>
+                <label>
+                  Confirm password *
+                  <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength="8" maxLength="128" required />
+                </label>
                 <button className="user-auth-form__submit" disabled={isSubmitting} type="submit">
                   {isSubmitting ? 'Creating account…' : 'Complete registration'}
                 </button>
@@ -333,11 +356,11 @@ export function UserAuthPage({ mode }) {
                   <GoogleMark />
                   Continue with Google
                 </button>
-                <p className="user-auth-form__privacy-note">Google registration does not require an SMS OTP or a separate password.</p>
+                <p className="user-auth-form__privacy-note">Google verifies your email. You will create your account password in the next step.</p>
               </>
             ) : country ? (
               <div className="user-auth-card__foreign-registration">
-                <p>Use Google to verify your name and email. You will add your city and WhatsApp number in the next step.</p>
+                <p>Use Google to verify your name and email. You will add your contact details and create a password in the next step.</p>
                 <button className="user-auth-form__google" disabled={isSubmitting} type="button" onClick={() => continueWithGoogle('REGISTER')}>
                   <GoogleMark />
                   Continue with Google

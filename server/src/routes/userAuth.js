@@ -244,15 +244,20 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
   let city = ''
   let country = ''
   let whatsappNumber = null
+  let registrationPassword = null
   if (mode === 'REGISTER') {
     city = cleanCity(request.body?.city)
     country = String(request.body?.country ?? '').trim().toUpperCase()
     whatsappNumber = normalizePhone(request.body?.whatsappNumber)
+    registrationPassword = cleanPassword(request.body?.password)
     if (!city || !/^[A-Z]{2}$/.test(country)) {
       return response.status(400).json({ message: 'Select your city and country.' })
     }
     if (!whatsappNumber) {
       return response.status(400).json({ message: 'Enter a valid WhatsApp number with country code.' })
+    }
+    if (!registrationPassword) {
+      return response.status(400).json({ message: 'Choose a password with at least 8 characters.' })
     }
   }
 
@@ -261,6 +266,8 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
     const email = cleanEmail(identity.email)
     const fullName = cleanName(identity.name) || email?.split('@')[0]
     if (!email || !fullName) return response.status(401).json({ message: 'Google account profile is incomplete.' })
+    const passwordSalt = mode === 'REGISTER' ? crypto.randomBytes(16).toString('hex') : null
+    const passwordHash = mode === 'REGISTER' ? await derivePasswordHash(registrationPassword, passwordSalt) : null
 
     const client = await pool.connect()
     let user
@@ -292,19 +299,21 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
                   whatsapp_number = CASE WHEN $3 = 'REGISTER' THEN $4 ELSE whatsapp_number END,
                   city = CASE WHEN $3 = 'REGISTER' THEN $5 ELSE city END,
                   country = CASE WHEN $3 = 'REGISTER' THEN $6 ELSE country END,
+                  password_hash = CASE WHEN $3 = 'REGISTER' THEN $7 ELSE password_hash END,
+                  password_salt = CASE WHEN $3 = 'REGISTER' THEN $8 ELSE password_salt END,
                   updated_at = NOW()
-            WHERE id = $7
+            WHERE id = $9
             RETURNING id, full_name, phone, whatsapp_number, email, created_at`,
-          [identity.sub, email, mode, whatsappNumber, city || null, country || null, existing.id],
+          [identity.sub, email, mode, whatsappNumber, city || null, country || null, passwordHash, passwordSalt, existing.id],
         )
         user = updated.rows[0]
       } else {
         const created = await client.query(
           `INSERT INTO user_accounts
-             (full_name, email, firebase_uid, whatsapp_number, city, country, email_verified_at)
-           VALUES ($1, $2, $3, $4, $5, $6, NOW())
+             (full_name, email, firebase_uid, whatsapp_number, city, country, password_hash, password_salt, email_verified_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
            RETURNING id, full_name, phone, whatsapp_number, email, created_at`,
-          [fullName, email, identity.sub, whatsappNumber, city, country],
+          [fullName, email, identity.sub, whatsappNumber, city, country, passwordHash, passwordSalt],
         )
         user = created.rows[0]
       }
