@@ -287,10 +287,8 @@ function AdminDashboard({ admin, onLogout }) {
             >
               <span className="admin-main-tabs__icon" aria-hidden="true">{tab.icon}</span>
               <span className="admin-main-tabs__copy">
-                <small>{tab.group}</small>
                 <strong>{tab.label}</strong>
               </span>
-              <span className="admin-main-tabs__arrow" aria-hidden="true">↗</span>
             </button>
           ))}
         </nav>

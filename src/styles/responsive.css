@@ -269,6 +269,7 @@
   .admin-login { padding: 18px; }
   .admin-dashboard__header { align-items: flex-start; flex-direction: column; }
   .admin-dashboard__account { width: 100%; justify-content: space-between; }
+  .admin-notifications__panel { right: auto; left: 0; width: min(390px, calc(100vw - 44px)); }
   .admin-upload__heading { align-items: flex-start; flex-direction: column; }
   .admin-upload__heading > p { text-align: left; }
   .admin-upload__fields { grid-template-columns: 1fr; }
