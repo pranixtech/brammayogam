@@ -193,8 +193,9 @@ export function UserDashboardPage() {
           <div className="user-dashboard__grid">
             {deekshaSubmissions.map((submission) => (
               <article className="user-dashboard__card" key={submission.id}>
-                <div className="user-dashboard__card-top"><span>Selection #{submission.id}</span><b className="is-selected">Submitted</b></div>
+                <div className="user-dashboard__card-top"><span>Selection #{submission.id}</span><b className={submission.paymentStatus === 'VERIFIED' ? 'is-verified' : 'is-selected'}>{submission.paymentStatus === 'VERIFIED' ? 'Payment verified' : 'Submitted'}</b></div>
                 <p>Submitted {formatDate(submission.createdAt)}</p>
+                {submission.feeAmount != null && <p>Paid ₹{Number(submission.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })} via {submission.paymentMethod || 'Razorpay'}</p>}
                 <ul className="user-dashboard__programs">
                   {(submission.selectedPrograms || []).map((program) => <li key={`${submission.id}-${program.id}`}>{program.title}</li>)}
                 </ul>

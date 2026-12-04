@@ -1,12 +1,68 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
-import { getDeekshaPrograms, submitDeekshaSelection } from '../services/deekshaApi'
+import { confirmDeekshaPayment, createDeekshaPaymentOrder, getDeekshaPrograms } from '../services/deekshaApi'
 import { useLanguage } from '../i18n/useLanguage'
 import { getUserDashboard } from '../services/userDashboardApi'
 
 const EMPTY_FORM = {
   fullName: '', email: '', phone: '', city: '', country: '', message: '', consent: false,
+}
+const formatFee = (amount) => `₹${Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+let razorpayScriptPromise
+
+function loadRazorpayCheckout() {
+  if (window.Razorpay) return Promise.resolve()
+  if (razorpayScriptPromise) return razorpayScriptPromise
+  razorpayScriptPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-razorpay-checkout]')
+    if (existing) {
+      existing.addEventListener('load', resolve, { once: true })
+      existing.addEventListener('error', () => reject(new Error('Unable to load Razorpay Checkout. Check your connection and try again.')), { once: true })
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.async = true
+    script.dataset.razorpayCheckout = 'true'
+    script.addEventListener('load', resolve, { once: true })
+    script.addEventListener('error', () => {
+      razorpayScriptPromise = undefined
+      reject(new Error('Unable to load Razorpay Checkout. Check your connection and try again.'))
+    }, { once: true })
+    document.head.append(script)
+  })
+  return razorpayScriptPromise
+}
+
+function openRazorpayCheckout(order) {
+  return new Promise((resolve, reject) => {
+    let completed = false
+    const checkout = new window.Razorpay({
+      key: order.keyId,
+      amount: order.amount,
+      currency: order.currency,
+      name: order.organizationName,
+      description: order.description,
+      order_id: order.orderId,
+      prefill: order.prefill,
+      theme: { color: '#dd9934' },
+      handler: (payment) => {
+        completed = true
+        resolve(payment)
+      },
+      modal: {
+        ondismiss: () => {
+          if (!completed) reject(new Error('Payment was cancelled. Your Deeksha selection has not been submitted.'))
+        },
+      },
+    })
+    checkout.on('payment.failed', (event) => {
+      completed = true
+      reject(new Error(event?.error?.description || 'Razorpay could not complete the payment. Please try again.'))
+    })
+    checkout.open()
+  })
 }
 
 export function DeekshaPage() {
@@ -16,12 +72,28 @@ export function DeekshaPage() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [paymentStep, setPaymentStep] = useState('')
+  const [paidProgramIds, setPaidProgramIds] = useState(() => new Set())
   const [status, setStatus] = useState({ type: '', text: '' })
   const countryOptions = useMemo(() => getCountryOptions(language), [language])
+  const selectedPrograms = useMemo(
+    () => programs.filter((program) => selectedIds.includes(String(program.id))),
+    [programs, selectedIds],
+  )
+  const selectedFee = useMemo(
+    () => selectedPrograms.reduce((total, program) => total + Number(program.feeAmount || 0), 0),
+    [selectedPrograms],
+  )
 
   useEffect(() => {
     const controller = new AbortController()
-    getUserDashboard(controller.signal).then(({ user }) => {
+    getUserDashboard(controller.signal).then(({ user, deekshaSubmissions = [] }) => {
+      setPaidProgramIds(new Set(
+        deekshaSubmissions
+          .filter((submission) => submission.paymentStatus === 'VERIFIED')
+          .flatMap((submission) => submission.selectedPrograms || [])
+          .map((program) => String(program.id)),
+      ))
       setForm((current) => ({
         ...current,
         fullName: user.fullName,
@@ -67,9 +139,19 @@ export function DeekshaPage() {
 
   const toggleProgram = (id) => {
     const value = String(id)
+    const program = programs.find((item) => String(item.id) === value)
+    if (paidProgramIds.has(value)) {
+      setStatus({ type: 'error', text: 'You have already paid for this Deeksha program.' })
+      return
+    }
+    if (program?.feeAmount == null) {
+      setStatus({ type: 'error', text: 'The fee for this Deeksha program is not available. Please contact the administrator.' })
+      return
+    }
     setSelectedIds((current) => current.includes(value)
       ? current.filter((item) => item !== value)
       : [...current, value])
+    setStatus({ type: '', text: '' })
   }
 
   const handleSubmit = async (event) => {
@@ -82,13 +164,25 @@ export function DeekshaPage() {
     setIsSubmitting(true)
     setStatus({ type: '', text: '' })
     try {
-      await submitDeekshaSelection({ ...form, programIds: selectedIds })
+      setPaymentStep('opening')
+      await loadRazorpayCheckout()
+      const order = await createDeekshaPaymentOrder({ ...form, programIds: selectedIds })
+      const payment = await openRazorpayCheckout(order)
+      setPaymentStep('verifying')
+      await confirmDeekshaPayment({
+        pendingDeekshaId: order.pendingDeekshaId,
+        razorpayOrderId: payment.razorpay_order_id,
+        razorpayPaymentId: payment.razorpay_payment_id,
+        razorpaySignature: payment.razorpay_signature,
+      })
+      setPaidProgramIds((current) => new Set([...current, ...selectedIds]))
       setForm((current) => ({ ...EMPTY_FORM, fullName: current.fullName, email: current.email, phone: current.phone, city: current.city, country: current.country }))
       setSelectedIds([])
-      setStatus({ type: 'success', text: 'Thank you. Your Deeksha selection has been submitted successfully. Our team will contact you shortly.' })
+      setStatus({ type: 'success', text: 'Payment verified. Your Deeksha registration has been confirmed successfully.' })
     } catch (error) {
       setStatus({ type: 'error', text: error.message })
     } finally {
+      setPaymentStep('')
       setIsSubmitting(false)
     }
   }
@@ -113,20 +207,23 @@ export function DeekshaPage() {
             <div className="deeksha-program-grid">
               {programs.map((program, index) => {
                 const isSelected = selectedIds.includes(String(program.id))
+                const isPaid = paidProgramIds.has(String(program.id))
+                const feeMissing = program.feeAmount == null
                 return (
-                  <article className={`deeksha-program-card${isSelected ? ' is-selected' : ''}`} key={program.id}>
+                  <article className={`deeksha-program-card${isSelected ? ' is-selected' : ''}${isPaid ? ' is-paid' : ''}`} key={program.id}>
                     {program.image && (
                       <div className="deeksha-program-card__image">
                         <img src={program.image} alt={program.title} loading="lazy" />
                       </div>
                     )}
                     <label className="deeksha-program-card__select">
-                      <input type="checkbox" checked={isSelected} onChange={() => toggleProgram(program.id)} />
+                      <input type="checkbox" checked={isSelected} disabled={isPaid || feeMissing} onChange={() => toggleProgram(program.id)} />
                       <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                      <strong>{isSelected ? 'Selected' : 'Select Deeksha'}</strong>
+                      <strong>{isPaid ? 'Already paid' : feeMissing ? 'Fee unavailable' : isSelected ? 'Selected' : 'Select Deeksha'}</strong>
                     </label>
                     <h3>{program.title}</h3>
                     {program.subtitle && <h4>{program.subtitle}</h4>}
+                    <p className="deeksha-program-card__fee">{program.feeAmount == null ? 'Fee not configured' : `Program fee ${formatFee(program.feeAmount)}`}{program.nonRefundable ? ' · Non-refundable' : ''}</p>
                     {program.description && <p>{program.description}</p>}
                     {program.benefits?.length > 0 && (
                       <details>
@@ -145,6 +242,7 @@ export function DeekshaPage() {
               <p className="section-kicker">Begin your journey</p>
               <h2 id="deeksha-contact-title">Share your details</h2>
               <p>Our team will contact you regarding your selected Deeksha programs.</p>
+              {selectedPrograms.length > 0 && <p className="deeksha-contact__total">Total payment: <strong>{formatFee(selectedFee)}</strong></p>}
             </div>
             <div className="deeksha-contact__fields">
               <label><span>Full name *</span><input name="fullName" value={form.fullName} maxLength="120" required readOnly /></label>
@@ -171,7 +269,15 @@ export function DeekshaPage() {
               </label>
             </div>
             {status.text && <p className={`deeksha-status deeksha-status--${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
-            <button className="deeksha-submit" type="submit" disabled={isSubmitting || !programs.length}>{isSubmitting ? 'Submitting…' : 'Submit Deeksha Selection'}</button>
+            <button className="deeksha-submit" type="submit" disabled={isSubmitting || !programs.length || !selectedIds.length}>
+              {paymentStep === 'opening'
+                ? 'Opening secure payment…'
+                : paymentStep === 'verifying'
+                  ? 'Verifying payment…'
+                  : selectedIds.length
+                    ? `Pay ${formatFee(selectedFee)} & Submit`
+                    : 'Select a Deeksha program'}
+            </button>
           </section>
         </form>
       )}

@@ -260,6 +260,8 @@ export async function initializeDatabase() {
       file_name TEXT NOT NULL DEFAULT '',
       original_name TEXT NOT NULL DEFAULT '',
       file_size BIGINT NOT NULL DEFAULT 0,
+      fee_amount NUMERIC(10, 2) CHECK (fee_amount > 0),
+      non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
       benefits JSONB NOT NULL DEFAULT '[]'::jsonb,
       sort_order INTEGER NOT NULL DEFAULT 0,
       is_published BOOLEAN NOT NULL DEFAULT TRUE,
@@ -279,6 +281,16 @@ export async function initializeDatabase() {
       country TEXT NOT NULL DEFAULT '',
       message TEXT NOT NULL DEFAULT '',
       selected_programs JSONB NOT NULL,
+      fee_amount NUMERIC(10, 2),
+      non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
+      amount_paise INTEGER,
+      currency TEXT NOT NULL DEFAULT 'INR',
+      payment_method TEXT NOT NULL DEFAULT '',
+      payment_status TEXT NOT NULL DEFAULT '',
+      payment_verified_by TEXT,
+      payment_verified_at TIMESTAMPTZ,
+      razorpay_order_id TEXT,
+      razorpay_payment_id TEXT,
       consent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
@@ -303,8 +315,62 @@ export async function initializeDatabase() {
 
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS amount_paise INTEGER;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'INR';
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT '';
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT '';
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS payment_verified_by TEXT;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMPTZ;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT;
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT;
     CREATE INDEX IF NOT EXISTS class_registrations_user_created_idx ON class_registrations (user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS deeksha_submissions_user_created_idx ON deeksha_submissions (user_id, created_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS deeksha_submissions_razorpay_order_unique_idx
+      ON deeksha_submissions (razorpay_order_id) WHERE razorpay_order_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS deeksha_submissions_razorpay_payment_unique_idx
+      ON deeksha_submissions (razorpay_payment_id) WHERE razorpay_payment_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS deeksha_submissions_payment_status_idx
+      ON deeksha_submissions (payment_status, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS deeksha_payment_orders (
+      id UUID PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES user_accounts(id) ON DELETE RESTRICT,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL,
+      city TEXT NOT NULL DEFAULT '',
+      country TEXT NOT NULL DEFAULT '',
+      message TEXT NOT NULL DEFAULT '',
+      selected_programs JSONB NOT NULL,
+      fee_amount NUMERIC(10, 2) NOT NULL CHECK (fee_amount > 0),
+      non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
+      amount_paise INTEGER NOT NULL CHECK (amount_paise >= 100),
+      currency TEXT NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
+      razorpay_order_id TEXT NOT NULL UNIQUE,
+      razorpay_payment_id TEXT UNIQUE,
+      status TEXT NOT NULL DEFAULT 'CREATED' CHECK (status IN ('CREATED', 'VERIFIED', 'FAILED')),
+      submission_id BIGINT UNIQUE REFERENCES deeksha_submissions(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      verified_at TIMESTAMPTZ
+    );
+
+    CREATE INDEX IF NOT EXISTS deeksha_payment_orders_user_created_idx
+      ON deeksha_payment_orders (user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS deeksha_payment_orders_status_created_idx
+      ON deeksha_payment_orders (status, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS deeksha_enrollments (
+      user_id BIGINT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      program_id BIGINT NOT NULL REFERENCES deeksha_programs(id) ON DELETE RESTRICT,
+      submission_id BIGINT NOT NULL REFERENCES deeksha_submissions(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, program_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS deeksha_enrollments_submission_idx
+      ON deeksha_enrollments (submission_id);
 
     CREATE TABLE IF NOT EXISTS class_registration_payment_orders (
       id UUID PRIMARY KEY,
@@ -441,6 +507,8 @@ export async function initializeDatabase() {
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS file_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS original_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS file_size BIGINT NOT NULL DEFAULT 0;
+    ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);
+    ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
     CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_email_lower_unique_idx
       ON user_accounts (lower(email)) WHERE email IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_firebase_uid_unique_idx

@@ -5,6 +5,7 @@ import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import multer from 'multer'
 import { config } from '../config.js'
+import { finalizeDeekshaPayment } from '../deekshaPayments.js'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser, optionallyAuthenticateUser } from '../middleware/authenticateUser.js'
@@ -423,18 +424,37 @@ router.post('/razorpay/webhook', async (request, response, next) => {
       [order.id],
     )
     const pending = pendingResult.rows[0]
-    if (!pending || order.amount !== pending.amount_paise || order.currency !== pending.currency) {
+    if (pending) {
+      if (order.amount !== pending.amount_paise || order.currency !== pending.currency) {
+        return response.status(200).json({ ok: true })
+      }
+      await finalizeRazorpayRegistration({
+        pendingId: pending.id,
+        orderId: order.id,
+        paymentId: payment.id,
+        verifiedBy: 'Razorpay webhook',
+      })
       return response.status(200).json({ ok: true })
     }
-    await finalizeRazorpayRegistration({
-      pendingId: pending.id,
+
+    const deekshaPendingResult = await pool.query(
+      `SELECT id, amount_paise, currency FROM deeksha_payment_orders
+       WHERE razorpay_order_id = $1`,
+      [order.id],
+    )
+    const deekshaPending = deekshaPendingResult.rows[0]
+    if (!deekshaPending || order.amount !== deekshaPending.amount_paise || order.currency !== deekshaPending.currency) {
+      return response.status(200).json({ ok: true })
+    }
+    await finalizeDeekshaPayment({
+      pendingId: deekshaPending.id,
       orderId: order.id,
       paymentId: payment.id,
       verifiedBy: 'Razorpay webhook',
     })
     return response.status(200).json({ ok: true })
   } catch (error) {
-    if (error.code === '23505') return response.status(200).json({ ok: true })
+    if (error.code === '23505' || error.statusCode === 409) return response.status(200).json({ ok: true })
     return next(error)
   }
 })

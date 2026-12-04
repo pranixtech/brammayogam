@@ -34,11 +34,14 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
       )
     const deeksha = await pool.query(
         `SELECT ds.id, ds.selected_programs AS "selectedPrograms", ds.created_at AS "createdAt",
+          ds.fee_amount::double precision AS "feeAmount", ds.non_refundable AS "nonRefundable",
+          ds.payment_method AS "paymentMethod", ds.payment_status AS "paymentStatus",
+          ds.razorpay_payment_id AS "razorpayPaymentId",
           COALESCE(
             jsonb_agg(
               jsonb_build_object('id', dp.id, 'title', dp.title, 'meetingUrl', dp.meeting_url)
               ORDER BY dp.sort_order ASC, dp.id ASC
-            ) FILTER (WHERE dp.id IS NOT NULL AND dp.meeting_url <> ''),
+            ) FILTER (WHERE ds.payment_status = 'VERIFIED' AND dp.id IS NOT NULL AND dp.meeting_url <> ''),
             '[]'::jsonb
           ) AS "meetingLinks"
          FROM deeksha_submissions ds

@@ -9,12 +9,17 @@ import {
 } from '../../services/deekshaApi'
 
 const EMPTY_FORM = {
-  title: '', subtitle: '', description: '', meetingUrl: '', benefitsText: '', sortOrder: '0', isPublished: true, image: '',
+  title: '', subtitle: '', description: '', meetingUrl: '', benefitsText: '', feeAmount: '', nonRefundable: false,
+  sortOrder: '0', isPublished: true, image: '',
 }
 
 function formatDate(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function formatFee(value) {
+  return value == null ? '—' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 export function AdminDeekshaManager() {
@@ -96,6 +101,8 @@ export function AdminDeekshaManager() {
       description: form.description,
       benefits: form.benefitsText.split('\n').map((item) => item.trim()).filter(Boolean),
       meetingUrl: form.meetingUrl,
+      feeAmount: form.feeAmount,
+      nonRefundable: form.nonRefundable,
       sortOrder: Number(form.sortOrder),
       isPublished: form.isPublished,
       image: imageFile,
@@ -127,6 +134,8 @@ export function AdminDeekshaManager() {
       description: program.description,
       meetingUrl: program.meetingUrl || '',
       benefitsText: (program.benefits || []).join('\n'),
+      feeAmount: program.feeAmount == null ? '' : String(program.feeAmount),
+      nonRefundable: program.nonRefundable,
       sortOrder: String(program.sortOrder),
       isPublished: program.isPublished,
       image: program.image || '',
@@ -165,6 +174,8 @@ export function AdminDeekshaManager() {
             {imagePreview && <img className="admin-deeksha__image-preview" src={imagePreview} alt="Deeksha program preview" />}
           </label>
           <label><span>Zoom / Google Meet link <small>optional, shown only in the signed-in user dashboard</small></span><input name="meetingUrl" type="url" value={form.meetingUrl} placeholder="https://meet.google.com/..." onChange={updateField} /></label>
+          <label><span>Program fee (₹) *</span><input name="feeAmount" type="number" value={form.feeAmount} min="1" max="500000" step="0.01" required onChange={updateField} /></label>
+          <label className="admin-deeksha__published"><input type="checkbox" name="nonRefundable" checked={form.nonRefundable} onChange={updateField} /><span>Fee is non-refundable</span></label>
           <label className="is-wide"><span>Description</span><textarea name="description" value={form.description} maxLength="2000" rows="4" onChange={updateField} /></label>
           <label className="is-wide"><span>Benefits <small>one benefit per line</small></span><textarea name="benefitsText" value={form.benefitsText} rows="10" onChange={updateField} /></label>
           <label><span>Display order</span><input type="number" name="sortOrder" value={form.sortOrder} min="0" max="10000" required onChange={updateField} /></label>
@@ -183,7 +194,7 @@ export function AdminDeekshaManager() {
               <article className="admin-deeksha__program" key={program.id}>
                 <div className="admin-deeksha__program-details">
                   {program.image && <img src={program.image} alt="" />}
-                  <div><span>{program.isPublished ? 'Published' : 'Hidden'} · Order {program.sortOrder}</span><h3>{program.title}</h3><p>{program.subtitle}</p>{program.meetingUrl && <small>Meeting link configured</small>}</div>
+                  <div><span>{program.isPublished ? 'Published' : 'Hidden'} · Order {program.sortOrder}</span><h3>{program.title}</h3><p>{program.subtitle}</p><small>{formatFee(program.feeAmount)}{program.nonRefundable ? ' · Non-refundable' : ''}</small>{program.meetingUrl && <small>Meeting link configured</small>}</div>
                 </div>
                 <div className="admin-deeksha__program-actions">
                   <button type="button" onClick={() => editProgram(program)}>Edit</button>
@@ -205,7 +216,7 @@ export function AdminDeekshaManager() {
         {isLoading ? <p className="admin-empty-state">Loading submissions…</p> : submissions.length ? (
           <div className="admin-deeksha-table-wrap">
             <table className="admin-deeksha-table">
-              <thead><tr><th>ID / Date</th><th>Name</th><th>Contact</th><th>Location</th><th>Selected Deeksha</th><th>Message</th></tr></thead>
+              <thead><tr><th>ID / Date</th><th>Name</th><th>Contact</th><th>Location</th><th>Selected Deeksha</th><th>Payment</th><th>Message</th></tr></thead>
               <tbody>{submissions.map((submission) => (
                 <tr key={submission.id}>
                   <td data-label="ID / Date"><div><strong>#{submission.id}</strong><small>{formatDate(submission.createdAt)}</small></div></td>
@@ -213,6 +224,7 @@ export function AdminDeekshaManager() {
                   <td data-label="Contact"><div>{submission.email && <a href={`mailto:${submission.email}`}>{submission.email}</a>}<a href={`tel:${submission.phone.replace(/[^\d+]/g, '')}`}>{submission.phone}</a></div></td>
                   <td data-label="Location"><div>{submission.city || '—'}<small>{getCountryName(submission.country)}</small></div></td>
                   <td data-label="Selected Deeksha"><div><ul>{submission.selectedPrograms.map((program) => <li key={`${submission.id}-${program.id}`}>{program.title}</li>)}</ul></div></td>
+                  <td data-label="Payment"><div><strong>{formatFee(submission.feeAmount)}</strong><small>{submission.paymentMethod || '—'} · {submission.paymentStatus || 'Legacy submission'}</small>{submission.razorpayPaymentId && <small>Payment: {submission.razorpayPaymentId}</small>}{submission.razorpayOrderId && <small>Order: {submission.razorpayOrderId}</small>}{submission.paymentVerifiedAt && <small>Verified {formatDate(submission.paymentVerifiedAt)} by {submission.paymentVerifiedBy}</small>}{submission.nonRefundable && <small>Non-refundable</small>}</div></td>
                   <td data-label="Message"><div>{submission.message || '—'}</div></td>
                 </tr>
               ))}</tbody>

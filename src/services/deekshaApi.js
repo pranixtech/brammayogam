@@ -4,8 +4,16 @@ export function getDeekshaPrograms(signal) {
   return request('/api/deeksha-programs', { signal, cache: 'no-store' })
 }
 
-export function submitDeekshaSelection(details) {
-  return request('/api/deeksha-submissions', {
+export function createDeekshaPaymentOrder(details) {
+  return request('/api/deeksha-submissions/payment-order', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(details),
+  })
+}
+
+export function confirmDeekshaPayment(details) {
+  return request('/api/deeksha-submissions/payment-verify', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(details),
@@ -23,6 +31,8 @@ function createProgramFormData(details) {
   formData.append('description', details.description)
   formData.append('meetingUrl', details.meetingUrl)
   formData.append('benefits', JSON.stringify(details.benefits))
+  formData.append('feeAmount', String(details.feeAmount))
+  formData.append('nonRefundable', String(details.nonRefundable))
   formData.append('sortOrder', String(details.sortOrder))
   formData.append('isPublished', String(details.isPublished))
   if (details.image) formData.append('image', details.image)
