@@ -34,6 +34,11 @@ export const config = {
   razorpayKeyId: process.env.RAZORPAY_KEY_ID ?? '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? '',
+  whatsappCloudAccessToken: process.env.WHATSAPP_CLOUD_ACCESS_TOKEN ?? '',
+  whatsappCloudPhoneNumberId: process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID ?? '',
+  whatsappCloudApiVersion: process.env.WHATSAPP_CLOUD_API_VERSION ?? 'v27.0',
+  whatsappPaymentTemplateName: process.env.WHATSAPP_PAYMENT_TEMPLATE_NAME ?? 'brahmam_payment_confirmation',
+  whatsappPaymentTemplateLanguage: process.env.WHATSAPP_PAYMENT_TEMPLATE_LANGUAGE ?? 'en',
 }
 
 export function assertProductionConfiguration() {

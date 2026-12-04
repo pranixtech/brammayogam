@@ -4,6 +4,13 @@ import { authenticateUser } from '../middleware/authenticateUser.js'
 
 const router = Router()
 
+function normalizePhone(value) {
+  let digits = String(value ?? '').replace(/\D/g, '')
+  if (digits.startsWith('0')) digits = digits.slice(1)
+  if (digits.length === 10) digits = `91${digits}`
+  return digits.length >= 8 && digits.length <= 15 ? digits : null
+}
+
 router.get('/account/dashboard', authenticateUser, async (request, response, next) => {
   try {
     const { rows: accounts } = await pool.query(
@@ -56,6 +63,28 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
       classRegistrations: classes.rows.map((item) => ({ ...item, id: String(item.id) })),
       deekshaSubmissions: deeksha.rows.map((item) => ({ ...item, id: String(item.id) })),
     })
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.patch('/account/whatsapp', authenticateUser, async (request, response, next) => {
+  const whatsappNumber = normalizePhone(request.body?.whatsappNumber)
+  if (!whatsappNumber) {
+    return response.status(400).json({ message: 'Enter a valid WhatsApp number with country code.' })
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `UPDATE user_accounts
+          SET whatsapp_number = $1, updated_at = NOW()
+        WHERE id = $2
+        RETURNING whatsapp_number AS "whatsappNumber"`,
+      [whatsappNumber, request.user.id],
+    )
+    if (!rows[0]) return response.status(404).json({ message: 'User account not found.' })
+    response.set('Cache-Control', 'private, no-store')
+    return response.json({ whatsappNumber: `+${rows[0].whatsappNumber}` })
   } catch (error) {
     return next(error)
   }

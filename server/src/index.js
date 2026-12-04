@@ -3,6 +3,7 @@ import { assertProductionConfiguration, config } from './config.js'
 import { createApp } from './app.js'
 import { initializeDatabase, pool } from './db.js'
 import { initializeRealtime } from './realtime.js'
+import { retryPendingPaymentWhatsAppConfirmations } from './paymentWhatsApp.js'
 
 async function start() {
   assertProductionConfiguration()
@@ -12,6 +13,9 @@ async function start() {
   initializeRealtime(server)
   server.listen(config.port, () => {
     console.log(`Brahmam Foundation API listening on port ${config.port}`)
+    void retryPendingPaymentWhatsAppConfirmations().catch((error) => {
+      console.error('Unable to retry pending payment WhatsApp confirmations:', error.message)
+    })
   })
 
   const shutdown = (signal) => {

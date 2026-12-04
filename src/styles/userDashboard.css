@@ -7,10 +7,21 @@
 .user-dashboard__hero p:not(.section-kicker) { max-width: 680px; margin: 0; color: rgba(255, 253, 248, 0.94); font-size: clamp(15px, 2vw, 18px); line-height: 1.65; }
 .user-dashboard__hero button { flex: 0 0 auto; min-height: 42px; padding: 0 16px; border: 1px solid rgba(255, 253, 248, 0.7); background: transparent; color: #fffdf8; cursor: pointer; font: 800 10px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; }
 .user-dashboard__profile { display: grid; border: 1px solid var(--color-line); border-top: 0; background: #fffdf8; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.user-dashboard__profile div { display: grid; min-width: 0; padding: 22px 26px; gap: 8px; }
-.user-dashboard__profile div + div { border-left: 1px solid var(--color-line); }
+.user-dashboard__profile > div { display: grid; min-width: 0; padding: 22px 26px; gap: 8px; }
+.user-dashboard__profile > div + div { border-left: 1px solid var(--color-line); }
 .user-dashboard__profile span, .user-dashboard__card-top span { color: var(--color-muted); font-size: 9px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; }
 .user-dashboard__profile strong { overflow-wrap: anywhere; color: var(--color-ink); font-size: 14px; }
+.user-dashboard__whatsapp form { display: grid; gap: 9px; }
+.user-dashboard__phone-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 7px; }
+.user-dashboard__phone-row select, .user-dashboard__phone-row input { min-width: 0; min-height: 42px; padding: 8px 9px; border: 1px solid rgba(120, 91, 63, 0.3); border-radius: 3px; outline: 0; background: #fff; color: var(--color-ink); font: 12px var(--font-body); }
+.user-dashboard__phone-row select:focus, .user-dashboard__phone-row input:focus { border-color: var(--color-saffron); box-shadow: 0 0 0 3px rgba(221, 153, 52, 0.14); }
+.user-dashboard__profile-actions { display: flex !important; padding: 0 !important; gap: 7px !important; }
+.user-dashboard__profile-actions button, .user-dashboard__edit { min-height: 32px; width: fit-content; padding: 0 10px; border: 1px solid rgba(120, 91, 63, 0.3); background: transparent; color: var(--color-wine); cursor: pointer; font: 800 9px var(--font-body); letter-spacing: 0.055em; text-transform: uppercase; }
+.user-dashboard__profile-actions button:first-child { border-color: var(--color-wine); background: var(--color-wine); color: #fffdf8; }
+.user-dashboard__profile-actions button:disabled { cursor: wait; opacity: 0.55; }
+.user-dashboard__whatsapp small { font-size: 10px; line-height: 1.45; }
+.user-dashboard__whatsapp small.is-error { color: #8b2f1e; }
+.user-dashboard__whatsapp small.is-success { color: #226535; }
 .user-dashboard__section { margin-top: clamp(46px, 7vw, 82px); }
 .user-dashboard__section-heading { display: flex; margin-bottom: 24px; align-items: end; justify-content: space-between; gap: 20px; }
 .user-dashboard__section-heading .section-kicker { margin-bottom: 9px; }
@@ -39,6 +50,6 @@
   .user-dashboard__hero, .user-dashboard__section-heading { align-items: stretch; flex-direction: column; }
   .user-dashboard__hero button { align-self: flex-start; }
   .user-dashboard__profile, .user-dashboard__grid { grid-template-columns: 1fr; }
-  .user-dashboard__profile div + div { border-top: 1px solid var(--color-line); border-left: 0; }
+  .user-dashboard__profile > div + div { border-top: 1px solid var(--color-line); border-left: 0; }
   .user-dashboard__section-heading > a { align-self: flex-start; }
 }

@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { getCountryName } from '../data/countries'
+import { getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/min'
+import { getCountryName, getCountryOptions } from '../data/countries'
+import { useLanguage } from '../i18n/useLanguage'
 import { logoutUser } from '../services/userAuthApi'
-import { getUserDashboard } from '../services/userDashboardApi'
+import { getUserDashboard, updateUserWhatsapp } from '../services/userDashboardApi'
 
 function formatDate(value) {
   const date = new Date(value)
@@ -14,12 +16,30 @@ function MeetingLink({ url, label }) {
   return <a className="user-dashboard__meeting-link" href={url} target="_blank" rel="noreferrer">Open {label} ↗</a>
 }
 
+function getCountryFlag(countryCode) {
+  return String.fromCodePoint(...countryCode.split('').map((character) => 127397 + character.charCodeAt(0)))
+}
+
 export function UserDashboardPage() {
   const navigate = useNavigate()
+  const { language } = useLanguage()
   const [dashboard, setDashboard] = useState(null)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [isEditingWhatsapp, setIsEditingWhatsapp] = useState(false)
+  const [isSavingWhatsapp, setIsSavingWhatsapp] = useState(false)
+  const [whatsappDialCountry, setWhatsappDialCountry] = useState('IN')
+  const [whatsappLocalNumber, setWhatsappLocalNumber] = useState('')
+  const [whatsappMessage, setWhatsappMessage] = useState('')
+  const [whatsappError, setWhatsappError] = useState('')
+  const callingCodeOptions = useMemo(() => getCountryOptions(language).flatMap(({ code }) => {
+    try {
+      return [{ code, callingCode: getCountryCallingCode(code) }]
+    } catch {
+      return []
+    }
+  }), [language])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -45,6 +65,37 @@ export function UserDashboardPage() {
       await logoutUser()
     } finally {
       navigate('/login', { replace: true })
+    }
+  }
+
+  const beginWhatsappEdit = () => {
+    const current = parsePhoneNumberFromString(dashboard?.user?.whatsappNumber || dashboard?.user?.phone || '')
+    setWhatsappDialCountry(current?.country || dashboard?.user?.country || 'IN')
+    setWhatsappLocalNumber(current?.nationalNumber || '')
+    setWhatsappMessage('')
+    setWhatsappError('')
+    setIsEditingWhatsapp(true)
+  }
+
+  const saveWhatsapp = async (event) => {
+    event.preventDefault()
+    setWhatsappError('')
+    setWhatsappMessage('')
+    const parsed = parsePhoneNumberFromString(whatsappLocalNumber, whatsappDialCountry)
+    if (!parsed?.isValid()) {
+      setWhatsappError('Enter a valid WhatsApp number for the selected country code.')
+      return
+    }
+    setIsSavingWhatsapp(true)
+    try {
+      const result = await updateUserWhatsapp(parsed.number)
+      setDashboard((current) => ({ ...current, user: { ...current.user, whatsappNumber: result.whatsappNumber } }))
+      setIsEditingWhatsapp(false)
+      setWhatsappMessage('WhatsApp number updated successfully.')
+    } catch (requestError) {
+      setWhatsappError(requestError.message)
+    } finally {
+      setIsSavingWhatsapp(false)
     }
   }
 
@@ -75,7 +126,32 @@ export function UserDashboardPage() {
 
       <section className="user-dashboard__profile" aria-label="Account details">
         <div><span>Email</span><strong>{user.email || '—'}</strong></div>
-        <div><span>WhatsApp</span><strong>{user.whatsappNumber || user.phone || '—'}</strong></div>
+        <div className="user-dashboard__whatsapp">
+          <span>WhatsApp</span>
+          {isEditingWhatsapp ? (
+            <form onSubmit={saveWhatsapp}>
+              <div className="user-dashboard__phone-row">
+                <select aria-label="WhatsApp country code" value={whatsappDialCountry} onChange={(event) => setWhatsappDialCountry(event.target.value)}>
+                  {callingCodeOptions.map(({ code, callingCode }) => (
+                    <option value={code} key={code}>{getCountryFlag(code)} +{callingCode} {code}</option>
+                  ))}
+                </select>
+                <input type="tel" inputMode="tel" autoComplete="tel-national" value={whatsappLocalNumber} onChange={(event) => setWhatsappLocalNumber(event.target.value)} maxLength="30" required autoFocus />
+              </div>
+              {whatsappError && <small className="is-error" role="alert">{whatsappError}</small>}
+              <div className="user-dashboard__profile-actions">
+                <button type="submit" disabled={isSavingWhatsapp}>{isSavingWhatsapp ? 'Saving…' : 'Save'}</button>
+                <button type="button" disabled={isSavingWhatsapp} onClick={() => { setIsEditingWhatsapp(false); setWhatsappError('') }}>Cancel</button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <strong>{user.whatsappNumber || user.phone || '—'}</strong>
+              <button className="user-dashboard__edit" type="button" onClick={beginWhatsappEdit}>Edit WhatsApp number</button>
+              {whatsappMessage && <small className="is-success" role="status">{whatsappMessage}</small>}
+            </>
+          )}
+        </div>
         <div><span>Location</span><strong>{[user.city, getCountryName(user.country)].filter(Boolean).join(', ') || '—'}</strong></div>
       </section>
 

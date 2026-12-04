@@ -214,6 +214,13 @@ export async function initializeDatabase() {
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_status_updated_at TIMESTAMPTZ;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT;
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS whatsapp_confirmation_status TEXT NOT NULL DEFAULT 'NOT_REQUESTED'
+      CHECK (whatsapp_confirmation_status IN ('NOT_REQUESTED', 'PENDING', 'SENDING', 'SENT', 'FAILED'));
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS whatsapp_confirmation_attempts INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS whatsapp_confirmation_message_id TEXT;
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS whatsapp_confirmation_error TEXT NOT NULL DEFAULT '';
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS whatsapp_confirmation_attempted_at TIMESTAMPTZ;
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS whatsapp_confirmation_sent_at TIMESTAMPTZ;
 
     CREATE UNIQUE INDEX IF NOT EXISTS class_registrations_razorpay_order_unique_idx
       ON class_registrations (razorpay_order_id) WHERE razorpay_order_id IS NOT NULL;
@@ -222,6 +229,9 @@ export async function initializeDatabase() {
 
     CREATE INDEX IF NOT EXISTS class_registrations_payment_status_idx
       ON class_registrations (payment_status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS class_registrations_whatsapp_confirmation_idx
+      ON class_registrations (whatsapp_confirmation_status, created_at)
+      WHERE whatsapp_confirmation_status IN ('PENDING', 'FAILED');
 
     CREATE TABLE IF NOT EXISTS visitor_feedback (
       id BIGSERIAL PRIMARY KEY,

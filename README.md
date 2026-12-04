@@ -70,6 +70,13 @@ Online class registration uses Razorpay Orders and Checkout. The API always read
 RAZORPAY_KEY_ID=rzp_test_or_live_key_id
 RAZORPAY_KEY_SECRET=your-key-secret
 RAZORPAY_WEBHOOK_SECRET=your-separate-webhook-secret
+
+# Meta WhatsApp Cloud API — payment confirmation template
+WHATSAPP_CLOUD_ACCESS_TOKEN=your-permanent-system-user-token
+WHATSAPP_CLOUD_PHONE_NUMBER_ID=your-whatsapp-phone-number-id
+WHATSAPP_CLOUD_API_VERSION=v27.0
+WHATSAPP_PAYMENT_TEMPLATE_NAME=brahmam_payment_confirmation
+WHATSAPP_PAYMENT_TEMPLATE_LANGUAGE=en
 ```
 
 In the Razorpay dashboard, configure an `order.paid` webhook for:
@@ -79,6 +86,15 @@ https://your-domain.example/api/razorpay/webhook
 ```
 
 Use the same separate webhook secret in Razorpay and `RAZORPAY_WEBHOOK_SECRET`. Never expose either secret with a `VITE_` or `PUBLIC_` prefix. Test mode keys should be used until the full registration flow has been verified, then replaced with live keys in production.
+
+After Razorpay verifies a class payment, the API sends the approved
+`brahmam_payment_confirmation` template through Meta WhatsApp Cloud API. The
+template body must use ten positional variables in this order: customer name,
+class name, registration ID, class date, class time, class mode, amount paid,
+payment date, transaction ID, and payment method. Class date and time currently
+use `To be announced` because upcoming classes do not yet store schedule fields.
+Delivery is idempotent and audited on the class registration; failed messages
+are retried when the API restarts. Keep the access token server-side only.
 
 ## Production deployment
 

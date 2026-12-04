@@ -16,6 +16,7 @@ import {
   validWebhookSignature,
 } from '../razorpay.js'
 import { notifyNewRegistration } from '../realtime.js'
+import { dispatchPaymentWhatsAppConfirmation } from '../paymentWhatsApp.js'
 
 const router = Router()
 const PAGE_SIZE = 20
@@ -245,6 +246,9 @@ async function finalizeRazorpayRegistration({ pendingId, orderId, paymentId, ver
 
     if (pending.status === 'VERIFIED' && pending.registration_id) {
       await client.query('COMMIT')
+      void dispatchPaymentWhatsAppConfirmation(pending.registration_id).catch((error) => {
+        console.error(`Payment WhatsApp confirmation failed for registration ${pending.registration_id}:`, error.message)
+      })
       return { registrationId: String(pending.registration_id), created: false }
     }
     if (pending.status !== 'CREATED') throw requestError('This payment request is no longer active.', 409)
@@ -255,10 +259,10 @@ async function finalizeRazorpayRegistration({ pendingId, orderId, paymentId, ver
          fee_amount, non_refundable, payment_method, payment_screenshot_file_name,
          payment_status, payment_verified_by, payment_verified_at,
          payment_status_updated_by, payment_status_updated_at, user_id,
-         razorpay_order_id, razorpay_payment_id)
+         razorpay_order_id, razorpay_payment_id, whatsapp_confirmation_status)
        VALUES
         ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'RAZORPAY', '',
-         'VERIFIED', $11, NOW(), $11, NOW(), $12, $13, $14)
+         'VERIFIED', $11, NOW(), $11, NOW(), $12, $13, $14, 'PENDING')
        RETURNING id, full_name AS "fullName", class_title AS "classTitle",
          payment_status AS "paymentStatus", created_at AS "createdAt"`,
       [
@@ -276,6 +280,9 @@ async function finalizeRazorpayRegistration({ pendingId, orderId, paymentId, ver
     )
     await client.query('COMMIT')
     notifyNewRegistration(registration)
+    void dispatchPaymentWhatsAppConfirmation(registration.id).catch((error) => {
+      console.error(`Payment WhatsApp confirmation failed for registration ${registration.id}:`, error.message)
+    })
     return { registrationId: String(registration.id), created: true }
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined)
