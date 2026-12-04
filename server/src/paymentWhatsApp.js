@@ -25,8 +25,8 @@ function formatDate(value) {
 function formatAmount(value) {
   const amount = Number(value)
   return Number.isFinite(amount)
-    ? `INR ${amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
-    : 'INR —'
+    ? amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+    : '—'
 }
 
 export function paymentWhatsAppIsConfigured() {
@@ -47,7 +47,6 @@ async function sendTemplateMessage(registration) {
     `BY${String(registration.id).padStart(4, '0')}`,
     'To be announced',
     'To be announced',
-    'Online',
     formatAmount(registration.fee_amount),
     formatDate(registration.payment_verified_at || registration.created_at),
     registration.razorpay_payment_id,
