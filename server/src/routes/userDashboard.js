@@ -22,7 +22,7 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
     if (!account) return response.status(401).json({ message: 'User account not found.' })
 
     const classes = await pool.query(
-        `SELECT cr.id, cr.class_title AS "classTitle", cr.payment_status AS "paymentStatus",
+        `SELECT cr.id, cr.class_id AS "classId", cr.class_title AS "classTitle", cr.payment_status AS "paymentStatus",
           cr.payment_method AS "paymentMethod", cr.fee_amount AS "feeAmount",
           cr.non_refundable AS "nonRefundable", cr.created_at AS "createdAt",
           CASE WHEN cr.payment_status IN ('VERIFIED', 'APPROVED') THEN COALESCE(uc.meeting_url, '') ELSE '' END AS "meetingUrl"
@@ -60,7 +60,11 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
         phone: account.phone ? `+${account.phone}` : null,
         whatsappNumber: account.whatsappNumber ? `+${account.whatsappNumber}` : null,
       },
-      classRegistrations: classes.rows.map((item) => ({ ...item, id: String(item.id) })),
+      classRegistrations: classes.rows.map((item) => ({
+        ...item,
+        id: String(item.id),
+        classId: item.classId == null ? null : String(item.classId),
+      })),
       deekshaSubmissions: deeksha.rows.map((item) => ({ ...item, id: String(item.id) })),
     })
   } catch (error) {

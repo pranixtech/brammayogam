@@ -228,6 +228,24 @@ async function registrationPaymentFields(request) {
   }
 }
 
+async function hasCompletedClassPayment({ userId, email, phone, classId }) {
+  const phoneDigits = String(phone ?? '').replace(/\D/g, '')
+  const { rows } = await pool.query(
+    `SELECT id
+       FROM class_registrations
+      WHERE class_id = $1
+        AND payment_status IN ('VERIFIED', 'APPROVED')
+        AND (
+          ($2::bigint IS NOT NULL AND user_id = $2)
+          OR lower(email) = lower($3)
+          OR regexp_replace(phone, '[^0-9]', '', 'g') = $4
+        )
+      LIMIT 1`,
+    [classId, userId, email, phoneDigits],
+  )
+  return Boolean(rows[0])
+}
+
 async function finalizeRazorpayRegistration({ pendingId, orderId, paymentId, verifiedBy, expectedUserId = undefined }) {
   const client = await pool.connect()
   try {
@@ -296,6 +314,9 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
   try {
     if (!razorpayIsConfigured()) throw requestError('Razorpay payment is not configured. Please contact the administrator.', 503)
     const values = await registrationPaymentFields(request)
+    if (await hasCompletedClassPayment(values)) {
+      throw requestError('You have already paid for and registered for this class.', 409)
+    }
     const pendingId = crypto.randomUUID()
     const order = await createRazorpayOrder({
       amount: values.amountPaise,

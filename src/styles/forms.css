@@ -13,6 +13,12 @@
 .submission-page__motif { display: block; margin-top: 50px; color: var(--color-wine); font-size: 46px; line-height: 1; }
 
 .submission-page__card { padding: clamp(26px, 4vw, 54px); border: 1px solid var(--color-line); background: #fffdf8; box-shadow: 0 22px 70px rgba(73, 42, 24, 0.08); }
+.registration-form-target { scroll-margin-top: 110px; outline: 0; transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease; }
+.registration-form-target.is-highlighted { border-color: var(--color-saffron); box-shadow: 0 0 0 4px rgba(221, 153, 52, 0.22), 0 26px 76px rgba(73, 42, 24, 0.14); animation: registration-form-point 900ms ease both; }
+@keyframes registration-form-point {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-5px); }
+}
 .submission-page__card h2 { margin: 0; color: var(--color-ink); font-family: var(--font-display); font-size: clamp(28px, 2.6vw, 38px); font-weight: 400; }
 .submission-page__card > p { margin: 12px 0 32px; color: var(--color-muted); font-size: 13px; line-height: 1.6; }
 .submission-page__card > .submission-page__payment-note { margin-top: -22px; padding: 11px 14px; border-left: 3px solid var(--color-saffron); background: rgba(221, 153, 52, 0.09); color: var(--color-ink); }
@@ -122,6 +128,8 @@
 .class-selector__fee small { color: #7c3425; font-size: 11px; font-weight: 700; line-height: 1.4; }
 .class-selector__select { min-height: 42px; padding: 0 16px; border: 1px solid var(--color-saffron); border-radius: 5px; background: transparent; color: var(--color-wine); cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
 .class-selector__select:hover, .class-selector__card.is-selected .class-selector__select { background: var(--color-saffron); color: #fff; }
+.class-selector__card.is-registered { border-color: rgba(47, 122, 64, 0.45); }
+.class-selector__select:disabled, .class-preview-modal__footer > button:disabled { border-color: #9ebca4; background: #e2f3e5; color: #256a35; cursor: not-allowed; opacity: 1; }
 .class-selector__media:focus-visible, .class-selector__select:focus-visible { outline: 3px solid var(--color-ink); outline-offset: -3px; }
 .class-selector__state { margin: 0; padding: 18px; border: 1px dashed var(--color-line); color: var(--color-muted); font-size: 13px; line-height: 1.6; }
 

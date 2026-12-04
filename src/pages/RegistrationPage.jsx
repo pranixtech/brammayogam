@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { confirmRegistrationPayment, createRegistrationPaymentOrder } from '../services/submissionsApi'
@@ -77,15 +77,23 @@ export function RegistrationPage() {
   const [showSuccess, setShowSuccess] = useState(false)
   const [paymentStep, setPaymentStep] = useState('')
   const [previewClass, setPreviewClass] = useState(null)
+  const [paidClassIds, setPaidClassIds] = useState(() => new Set())
+  const [isFormHighlighted, setIsFormHighlighted] = useState(false)
+  const registrationFormRef = useRef(null)
   const countryOptions = useMemo(() => getCountryOptions(language), [language])
   const selectedClass = classes.find((item) => item.id === form.classId)
 
   useEffect(() => {
     const controller = new AbortController()
-    getUserDashboard(controller.signal).then(({ user }) => {
+    getUserDashboard(controller.signal).then(({ user, classRegistrations = [] }) => {
       setAccountFullName(user.fullName || '')
       setAccountPhone(user.whatsappNumber || user.phone || '')
       setAccountEmail(user.email || '')
+      setPaidClassIds(new Set(
+        classRegistrations
+          .filter((item) => ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) && item.classId)
+          .map((item) => String(item.classId)),
+      ))
       setForm((current) => ({
         ...current,
         fullName: user.fullName,
@@ -109,7 +117,7 @@ export function RegistrationPage() {
           setForm((current) => {
             const selectedClassStillExists = payload.classes.some((item) => item.id === current.classId)
             if (selectedClassStillExists || payload.classes.length === 0) return current
-            return { ...current, classId: payload.classes[0].id }
+            return { ...current, classId: '' }
           })
           setClassesError('')
         })
@@ -138,6 +146,27 @@ export function RegistrationPage() {
       window.removeEventListener('keydown', closeOnEscape)
     }
   }, [previewClass])
+
+  useEffect(() => {
+    if (!isFormHighlighted) return undefined
+    const timeout = window.setTimeout(() => setIsFormHighlighted(false), 1800)
+    return () => window.clearTimeout(timeout)
+  }, [isFormHighlighted])
+
+  const selectClass = (classId) => {
+    if (paidClassIds.has(String(classId))) {
+      setStatus({ type: 'error', text: t('forms.alreadyPaidClassError') })
+      return
+    }
+    setForm((current) => ({ ...current, classId }))
+    setStatus({ type: '', text: '' })
+    setIsFormHighlighted(false)
+    window.requestAnimationFrame(() => {
+      setIsFormHighlighted(true)
+      registrationFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      registrationFormRef.current?.focus({ preventScroll: true })
+    })
+  }
 
   const updateField = (event) => {
     const { name, type, value, checked } = event.target
@@ -183,6 +212,7 @@ export function RegistrationPage() {
         razorpayPaymentId: payment.razorpay_payment_id,
         razorpaySignature: payment.razorpay_signature,
       })
+      setPaidClassIds((current) => new Set([...current, String(form.classId)]))
       setForm((current) => ({ ...EMPTY_FORM, fullName: current.fullName, email: current.email, phone: current.phone, city: current.city, country: current.country }))
       setShowSuccess(true)
     } catch (error) {
@@ -214,7 +244,7 @@ export function RegistrationPage() {
               <div className="class-selector__track" role="list" aria-label={t('forms.selectClass')}>
                 {classes.map((item) => (
                   <article
-                    className={`class-selector__card${form.classId === item.id ? ' is-selected' : ''}`}
+                    className={`class-selector__card${form.classId === item.id ? ' is-selected' : ''}${paidClassIds.has(String(item.id)) ? ' is-registered' : ''}`}
                     role="listitem"
                     key={item.id}
                   >
@@ -234,9 +264,14 @@ export function RegistrationPage() {
                         className="class-selector__select"
                         type="button"
                         aria-pressed={form.classId === item.id}
-                        onClick={() => setForm((current) => ({ ...current, classId: item.id }))}
+                        disabled={paidClassIds.has(String(item.id))}
+                        onClick={() => selectClass(item.id)}
                       >
-                        {form.classId === item.id ? t('forms.selectedClass') : t('forms.selectThisClass')}
+                        {paidClassIds.has(String(item.id))
+                          ? t('forms.alreadyRegistered')
+                          : form.classId === item.id
+                            ? t('forms.selectedClass')
+                            : t('forms.selectThisClass')}
                       </button>
                     </div>
                   </article>
@@ -245,7 +280,11 @@ export function RegistrationPage() {
             ) : <p className="class-selector__state">{t('forms.classesEmpty')}</p>}
           </section>
 
-          <div className="submission-page__card">
+          <div
+            className={`submission-page__card registration-form-target${isFormHighlighted ? ' is-highlighted' : ''}`}
+            ref={registrationFormRef}
+            tabIndex="-1"
+          >
             <h2>{t('forms.registrationForm')}</h2>
             <p>{t('forms.required')}</p>
             <p className="submission-page__payment-note">{t('forms.razorpayPaymentNote')}</p>
@@ -355,12 +394,17 @@ export function RegistrationPage() {
               </div>
               <button
                 type="button"
+                disabled={paidClassIds.has(String(previewClass.id))}
                 onClick={() => {
-                  setForm((current) => ({ ...current, classId: previewClass.id }))
+                  selectClass(previewClass.id)
                   setPreviewClass(null)
                 }}
               >
-                {form.classId === previewClass.id ? t('forms.selectedClass') : t('forms.selectThisClass')}
+                {paidClassIds.has(String(previewClass.id))
+                  ? t('forms.alreadyRegistered')
+                  : form.classId === previewClass.id
+                    ? t('forms.selectedClass')
+                    : t('forms.selectThisClass')}
               </button>
             </div>
           </div>
