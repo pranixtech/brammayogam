@@ -26,6 +26,7 @@ export function AdminFeedbackManager() {
   const [mediaFile, setMediaFile] = useState(null)
   const [fileInputKey, setFileInputKey] = useState(0)
   const mediaPreviewUrl = useMemo(() => (mediaFile ? URL.createObjectURL(mediaFile) : ''), [mediaFile])
+  const selectedMediaIsAmr = Boolean(mediaFile && (mediaFile.type.includes('amr') || mediaFile.name.toLowerCase().endsWith('.amr')))
 
   useEffect(() => () => {
     if (mediaPreviewUrl) URL.revokeObjectURL(mediaPreviewUrl)
@@ -147,11 +148,15 @@ export function AdminFeedbackManager() {
           {(mediaPreviewUrl || (editingId && items.find((item) => item.id === editingId)?.mediaUrl)) && (
             <div className="admin-feedback__preview">
               <strong>{mediaFile ? 'Selected media preview' : 'Current media'}</strong>
-              <FeedbackMedia
-                item={mediaFile
-                  ? { mediaUrl: mediaPreviewUrl, mediaType: mediaFile.type.startsWith('video/') ? 'video' : 'audio' }
-                  : items.find((item) => item.id === editingId)}
-              />
+              {selectedMediaIsAmr ? (
+                <p className="admin-feedback__conversion-note">This AMR voice note will be converted to MP3 when you publish it, so it can play in all supported browsers.</p>
+              ) : (
+                <FeedbackMedia
+                  item={mediaFile
+                    ? { mediaUrl: mediaPreviewUrl, mediaType: mediaFile.type.startsWith('video/') ? 'video' : 'audio' }
+                    : items.find((item) => item.id === editingId)}
+                />
+              )}
             </div>
           )}
         </div>

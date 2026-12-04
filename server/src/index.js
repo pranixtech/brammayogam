@@ -4,6 +4,7 @@ import { createApp } from './app.js'
 import { initializeDatabase, pool } from './db.js'
 import { initializeRealtime } from './realtime.js'
 import { retryPendingPaymentWhatsAppConfirmations } from './paymentWhatsApp.js'
+import { normalizePublishedFeedbackAudio } from './routes/submissions.js'
 
 async function start() {
   assertProductionConfiguration()
@@ -15,6 +16,9 @@ async function start() {
     console.log(`Brahmam Foundation API listening on port ${config.port}`)
     void retryPendingPaymentWhatsAppConfirmations().catch((error) => {
       console.error('Unable to retry pending payment WhatsApp confirmations:', error.message)
+    })
+    void normalizePublishedFeedbackAudio().catch((error) => {
+      console.error('Unable to normalize published feedback audio:', error.message)
     })
   })
 

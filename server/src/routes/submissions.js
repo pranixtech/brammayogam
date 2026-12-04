@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { Router } from 'express'
@@ -143,7 +144,7 @@ const publishedFeedbackColumns = `
 
 const publicFeedbackColumns = `
   id, full_name AS "fullName", role_or_location AS "roleOrLocation",
-  rating, message, media_type AS "mediaType",
+  rating, message, media_type AS "mediaType", mime_type AS "mimeType",
   CASE WHEN file_name <> '' THEN '/uploads/' || file_name ELSE NULL END AS "mediaUrl",
   created_at AS "createdAt", updated_at AS "updatedAt"`
 
@@ -170,6 +171,87 @@ async function validFeedbackMedia(file) {
     return file.mimetype === 'audio/ogg' && bytesRead >= 4 && header.toString('ascii', 0, 4) === 'OggS'
   } finally {
     await handle.close()
+  }
+}
+
+function runAudioConversion(inputPath, outputPath) {
+  return new Promise((resolve, reject) => {
+    const process = spawn('ffmpeg', [
+      '-hide_banner', '-loglevel', 'error', '-y', '-i', inputPath,
+      '-map_metadata', '-1', '-vn', '-codec:a', 'libmp3lame', '-q:a', '4', outputPath,
+    ], { stdio: ['ignore', 'ignore', 'pipe'] })
+    let errorOutput = ''
+    process.stderr.on('data', (chunk) => {
+      errorOutput = `${errorOutput}${chunk}`.slice(-2000)
+    })
+    process.once('error', (error) => reject(error))
+    process.once('close', (code) => {
+      if (code === 0) resolve()
+      else reject(new Error(errorOutput.trim() || 'Audio conversion failed.'))
+    })
+  })
+}
+
+async function browserCompatibleFeedbackMedia(file) {
+  const media = feedbackMediaTypes[file.mimetype]
+  if (media.type !== 'audio') {
+    return {
+      type: media.type,
+      fileName: file.filename,
+      originalName: file.originalname,
+      mimeType: file.mimetype,
+      fileSize: file.size,
+      outputPath: file.path,
+    }
+  }
+
+  const fileName = `feedback-${crypto.randomUUID()}.mp3`
+  const outputPath = path.join(config.uploadDirectory, fileName)
+  try {
+    await runAudioConversion(file.path, outputPath)
+    const fileSize = (await fs.stat(outputPath)).size
+    await fs.unlink(file.path).catch(() => undefined)
+    return {
+      type: 'audio',
+      fileName,
+      originalName: file.originalname,
+      mimeType: 'audio/mpeg',
+      fileSize,
+      outputPath,
+    }
+  } catch (error) {
+    await fs.unlink(file.path).catch(() => undefined)
+    await fs.unlink(outputPath).catch(() => undefined)
+    throw Object.assign(new Error('The voice note could not be converted for browser playback. Please try another audio file.'), { cause: error, statusCode: 400 })
+  }
+}
+
+export async function normalizePublishedFeedbackAudio() {
+  const { rows } = await pool.query(
+    `SELECT id, file_name, original_name
+     FROM published_feedback
+     WHERE media_type = 'audio' AND mime_type <> 'audio/mpeg' AND file_name <> ''`,
+  )
+  for (const item of rows) {
+    const inputPath = path.join(config.uploadDirectory, item.file_name)
+    const fileName = `feedback-${crypto.randomUUID()}.mp3`
+    const outputPath = path.join(config.uploadDirectory, fileName)
+    try {
+      await fs.access(inputPath)
+      await runAudioConversion(inputPath, outputPath)
+      const fileSize = (await fs.stat(outputPath)).size
+      const updateResult = await pool.query(
+        `UPDATE published_feedback
+         SET file_name = $1, mime_type = 'audio/mpeg', file_size = $2, updated_at = NOW()
+         WHERE id = $3 AND file_name = $4`,
+        [fileName, fileSize, item.id, item.file_name],
+      )
+      if (updateResult.rowCount === 1) await fs.unlink(inputPath).catch(() => undefined)
+      else await fs.unlink(outputPath).catch(() => undefined)
+    } catch (error) {
+      await fs.unlink(outputPath).catch(() => undefined)
+      console.error(`Unable to convert feedback audio ${item.id} (${item.original_name}):`, error.message)
+    }
   }
 }
 
@@ -713,18 +795,29 @@ router.post('/admin/feedback', authenticateAdmin, feedbackMediaUpload.single('me
     return response.status(400).json({ message: 'The selected feedback file is not a valid supported audio or video file.' })
   }
 
+  let processedMedia
   try {
-    const media = feedbackMediaTypes[file.mimetype]
+    processedMedia = await browserCompatibleFeedbackMedia(file)
     const { rows } = await pool.query(
       `INSERT INTO published_feedback
         (full_name, role_or_location, rating, message, media_type, file_name, original_name, mime_type, file_size)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING ${publishedFeedbackColumns}`,
-      [fields.fullName, fields.roleOrLocation, fields.rating, fields.message, media.type, file.filename, file.originalname, file.mimetype, file.size],
+      [
+        fields.fullName,
+        fields.roleOrLocation,
+        fields.rating,
+        fields.message,
+        processedMedia.type,
+        processedMedia.fileName,
+        processedMedia.originalName,
+        processedMedia.mimeType,
+        processedMedia.fileSize,
+      ],
     )
     return response.status(201).json({ feedback: rows[0] })
   } catch (error) {
-    await fs.unlink(file.path).catch(() => undefined)
+    await fs.unlink(processedMedia?.outputPath ?? file.path).catch(() => undefined)
     return next(error)
   }
 })
@@ -746,6 +839,7 @@ router.put('/admin/feedback/:id', authenticateAdmin, feedbackMediaUpload.single(
     return response.status(400).json({ message: 'The selected feedback file is not a valid supported audio or video file.' })
   }
 
+  let processedMedia
   try {
     const existing = await pool.query('SELECT file_name FROM published_feedback WHERE id = $1', [id])
     if (!existing.rows[0]) {
@@ -754,14 +848,25 @@ router.put('/admin/feedback/:id', authenticateAdmin, feedbackMediaUpload.single(
     }
     let result
     if (file) {
-      const media = feedbackMediaTypes[file.mimetype]
+      processedMedia = await browserCompatibleFeedbackMedia(file)
       result = await pool.query(
         `UPDATE published_feedback
          SET full_name = $1, role_or_location = $2, rating = $3, message = $4,
            media_type = $5, file_name = $6, original_name = $7, mime_type = $8, file_size = $9, updated_at = NOW()
          WHERE id = $10
          RETURNING ${publishedFeedbackColumns}`,
-        [fields.fullName, fields.roleOrLocation, fields.rating, fields.message, media.type, file.filename, file.originalname, file.mimetype, file.size, id],
+        [
+          fields.fullName,
+          fields.roleOrLocation,
+          fields.rating,
+          fields.message,
+          processedMedia.type,
+          processedMedia.fileName,
+          processedMedia.originalName,
+          processedMedia.mimeType,
+          processedMedia.fileSize,
+          id,
+        ],
       )
       if (existing.rows[0].file_name) await fs.unlink(path.join(config.uploadDirectory, existing.rows[0].file_name)).catch(() => undefined)
     } else {
@@ -777,7 +882,7 @@ router.put('/admin/feedback/:id', authenticateAdmin, feedbackMediaUpload.single(
     if (!rows[0]) return response.status(404).json({ message: 'Feedback entry not found.' })
     return response.json({ feedback: rows[0] })
   } catch (error) {
-    if (file) await fs.unlink(file.path).catch(() => undefined)
+    if (file) await fs.unlink(processedMedia?.outputPath ?? file.path).catch(() => undefined)
     return next(error)
   }
 })
