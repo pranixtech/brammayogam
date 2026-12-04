@@ -55,6 +55,7 @@
 .user-auth-form__google:hover:not(:disabled) { border-color: var(--color-saffron); box-shadow: 0 5px 18px rgba(73, 42, 24, 0.1); }
 .user-auth-form__google:disabled { cursor: wait; opacity: 0.6; }
 .user-auth-form__google-mark { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
+.user-auth-form__privacy-note { margin: -4px 0 0; color: var(--color-muted); font-size: 11px; line-height: 1.55; text-align: center; }
 .user-auth-card__sent { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.65; }
 .user-auth-card__sent strong { color: var(--color-ink); }
 .user-auth-card__otp-notice { display: flex; padding: 18px; border: 1px solid rgba(46, 102, 48, 0.26); border-radius: 6px; background: #e8f4e7; align-items: flex-start; gap: 13px; }

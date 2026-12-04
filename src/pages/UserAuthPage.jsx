@@ -175,11 +175,6 @@ export function UserAuthPage({ mode }) {
 
   const updateCountry = (nextCountry) => {
     setCountry(nextCountry)
-    if (nextCountry === 'IN' && googleRegistration) {
-      void clearFirebaseGoogleSession()
-      setGoogleRegistration(null)
-      setWhatsappNumber('')
-    }
   }
 
   const updateCity = (event) => {
@@ -202,7 +197,9 @@ export function UserAuthPage({ mode }) {
         <h1>{isRegistering ? 'Create your account' : isResetting ? 'Set your password' : 'Welcome back'}</h1>
         <p className="user-auth-card__intro">
           {isRegistering
-            ? isIndianRegistration
+            ? googleRegistration
+              ? 'Your Google account is verified. Complete your location and WhatsApp details.'
+              : isIndianRegistration
               ? 'Create a password, then verify your Indian mobile number with a six-digit SMS OTP.'
               : 'Verify your Google account, then complete your location and WhatsApp details.'
             : isResetting ? 'Verify the Indian mobile number on your account with an SMS OTP to set a new password.'
@@ -232,7 +229,7 @@ export function UserAuthPage({ mode }) {
             </button>
           </form>
         ) : isResetting && !challengeId ? (
-          <form className="user-auth-form" onSubmit={isIndianRegistration ? requestCode : completeGoogleRegistration}>
+          <form className="user-auth-form" onSubmit={requestCode}>
             <label>
               Indian mobile number
               <span className="user-auth-form__otp-row">
@@ -255,8 +252,8 @@ export function UserAuthPage({ mode }) {
             {error && <p className="user-auth-message user-auth-message--error" role="alert">{error}</p>}
           </form>
         ) : !challengeId ? (
-          <form className="user-auth-form" onSubmit={requestCode}>
-            {isIndianRegistration && (
+          <form className="user-auth-form" onSubmit={isIndianRegistration && !googleRegistration ? requestCode : completeGoogleRegistration}>
+            {isIndianRegistration && !googleRegistration && (
               <>
                 <label>
                   Full name
@@ -281,7 +278,7 @@ export function UserAuthPage({ mode }) {
                 </label>
               </>
             )}
-            {!isIndianRegistration && googleRegistration && (
+            {googleRegistration && (
               <div className="user-auth-card__google-profile" role="status">
                 <GoogleMark />
                 <span>
@@ -309,39 +306,43 @@ export function UserAuthPage({ mode }) {
                 </select>
               </label>
             </div>
-            {isIndianRegistration ? (
-              <label>
-                Indian mobile number
-                <span className="user-auth-form__otp-row">
-                  <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(event) => setPhone(event.target.value)} required />
-                  <button className="user-auth-form__send" disabled={isSubmitting} type="submit">{isSubmitting ? 'Sending…' : 'Send OTP'}</button>
-                </span>
-                <small>The six-digit verification code will be sent as a normal SMS.</small>
-              </label>
+            {googleRegistration ? (
+              <div className="user-auth-card__foreign-registration">
+                <label>
+                  WhatsApp number *
+                  <input type="tel" inputMode="tel" autoComplete="tel" placeholder={isIndianRegistration ? '+91 98765 43210' : 'Include country code, for example +1 555 123 4567'} value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} required />
+                  <small>This number is required for class and Deeksha communication.</small>
+                </label>
+                <button className="user-auth-form__submit" disabled={isSubmitting} type="submit">
+                  {isSubmitting ? 'Creating account…' : 'Complete registration'}
+                </button>
+                <button className="user-auth-form__secondary" disabled={isSubmitting} type="button" onClick={cancelGoogleRegistration}>Use another Google account</button>
+              </div>
+            ) : isIndianRegistration ? (
+              <>
+                <label>
+                  Indian mobile number
+                  <span className="user-auth-form__otp-row">
+                    <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(event) => setPhone(event.target.value)} required />
+                    <button className="user-auth-form__send" disabled={isSubmitting} type="submit">{isSubmitting ? 'Sending…' : 'Send OTP'}</button>
+                  </span>
+                  <small>The six-digit verification code will be sent as a normal SMS.</small>
+                </label>
+                <div className="user-auth-form__divider"><span>or register with</span></div>
+                <button className="user-auth-form__google" disabled={isSubmitting} type="button" onClick={() => continueWithGoogle('REGISTER')}>
+                  <GoogleMark />
+                  Continue with Google
+                </button>
+                <p className="user-auth-form__privacy-note">Google registration does not require an SMS OTP or a separate password.</p>
+              </>
             ) : country ? (
               <div className="user-auth-card__foreign-registration">
-                {googleRegistration ? (
-                  <>
-                    <label>
-                      WhatsApp number *
-                      <input type="tel" inputMode="tel" autoComplete="tel" placeholder="Include country code, for example +1 555 123 4567" value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} required />
-                      <small>This number is required for class and Deeksha communication.</small>
-                    </label>
-                    <button className="user-auth-form__submit" disabled={isSubmitting} type="submit">
-                      {isSubmitting ? 'Creating account…' : 'Complete registration'}
-                    </button>
-                    <button className="user-auth-form__secondary" disabled={isSubmitting} type="button" onClick={cancelGoogleRegistration}>Use another Google account</button>
-                  </>
-                ) : (
-                  <>
-                    <p>Use Google to verify your name and email. You will add your city and WhatsApp number in the next step.</p>
-                    <button className="user-auth-form__google" disabled={isSubmitting} type="button" onClick={() => continueWithGoogle('REGISTER')}>
-                      <GoogleMark />
-                      Continue with Google
-                    </button>
-                    <p>Brahmam Foundation does not receive your Google password.</p>
-                  </>
-                )}
+                <p>Use Google to verify your name and email. You will add your city and WhatsApp number in the next step.</p>
+                <button className="user-auth-form__google" disabled={isSubmitting} type="button" onClick={() => continueWithGoogle('REGISTER')}>
+                  <GoogleMark />
+                  Continue with Google
+                </button>
+                <p>Brahmam Foundation does not receive your Google password.</p>
               </div>
             ) : null}
             {error && <p className="user-auth-message user-auth-message--error" role="alert">{error}</p>}

@@ -248,8 +248,8 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
     city = cleanCity(request.body?.city)
     country = String(request.body?.country ?? '').trim().toUpperCase()
     whatsappNumber = normalizePhone(request.body?.whatsappNumber)
-    if (!city || !/^[A-Z]{2}$/.test(country) || country === 'IN') {
-      return response.status(400).json({ message: 'Select your city and country outside India.' })
+    if (!city || !/^[A-Z]{2}$/.test(country)) {
+      return response.status(400).json({ message: 'Select your city and country.' })
     }
     if (!whatsappNumber) {
       return response.status(400).json({ message: 'Enter a valid WhatsApp number with country code.' })
