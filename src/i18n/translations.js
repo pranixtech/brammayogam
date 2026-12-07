@@ -65,7 +65,7 @@ export const TRANSLATIONS = {
       action: 'Return to stillness',
     },
     footer: { quote: 'Knowing oneself is the beginning of wisdom.' },
-    whatsapp: { label: 'Chat with Brahmam Foundation on WhatsApp' },
+    whatsapp: { label: 'Chat with Brahmam Foundation on WhatsApp', community: 'Join WhatsApp Community' },
     photos: {
       kicker: 'Moments along the path', title: 'Photo', titleEmphasis: 'gallery.', description: 'Explore moments from the Brahmam Foundation journey through spiritual practice, learning and service.',
       categories: 'Photo categories', selected: 'Selected collection', unavailable: 'Photos are temporarily unavailable. Please try again shortly.', loading: 'Loading photos…',
@@ -154,7 +154,7 @@ export const TRANSLATIONS = {
       action: 'அமைதி நிலைக்குத் திரும்புங்கள்',
     },
     footer: { quote: 'தன்னை அறிவதே ஞானத்தின் தொடக்கம்.' },
-    whatsapp: { label: 'பிரம்மம் அறக்கட்டளையுடன் வாட்ஸ்அப்பில் உரையாடவும்' },
+    whatsapp: { label: 'பிரம்மம் அறக்கட்டளையுடன் வாட்ஸ்அப்பில் உரையாடவும்', community: 'WhatsApp சமூகத்தில் இணையுங்கள்' },
     photos: {
       kicker: 'பாதையின் தருணங்கள்', title: 'புகைப்படக்', titleEmphasis: 'காட்சியகம்', description: 'ஆன்மீகப் பயிற்சி, கற்றல் மற்றும் சேவையின் வழியே பிரம்மம் அறக்கட்டளையின் பயணத் தருணங்களைக் காணுங்கள்.',
       categories: 'புகைப்பட வகைகள்', selected: 'தேர்ந்தெடுக்கப்பட்ட தொகுப்பு', unavailable: 'புகைப்படங்கள் தற்போது கிடைக்கவில்லை. சிறிது நேரத்தில் மீண்டும் முயலவும்.', loading: 'புகைப்படங்கள் ஏற்றப்படுகின்றன…',

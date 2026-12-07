@@ -282,6 +282,9 @@
   .admin-entry-popup__choice img { width: 100px; height: 78px; }
   .admin-entry-popup__current { grid-template-columns: 1fr; }
   .admin-spiritual-image__current { grid-template-columns: 1fr; }
+  .spiritual-image-section__inner { grid-template-columns: 1fr; gap: 34px; }
+  .spiritual-image-section figure { width: min(100%, 680px); margin-inline: auto; }
+  .spiritual-image-section__content { max-width: 760px; margin-inline: auto; }
   .admin-upload__heading { align-items: flex-start; flex-direction: column; }
   .admin-upload__heading > p { text-align: left; }
   .admin-upload__fields { grid-template-columns: 1fr; }
@@ -300,12 +303,15 @@
   .legal-page__content p,
   .legal-page__content li { font-size: 14px; }
   .legal-page__contact dl div { grid-template-columns: 1fr; gap: 5px; }
-  .whatsapp-fab {
+  .whatsapp-actions {
     right: max(16px, env(safe-area-inset-right));
     bottom: calc(env(safe-area-inset-bottom) + 2.5in);
+  }
+  .whatsapp-fab {
     width: 52px;
     height: 52px;
   }
+  .whatsapp-community { max-width: 178px; min-height: 40px; padding-inline: 14px; font-size: 10px; }
   .header-language {
     right: auto;
     bottom: calc(env(safe-area-inset-bottom) + 16px);

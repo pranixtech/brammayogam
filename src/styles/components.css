@@ -206,11 +206,42 @@
 .legal-page__contact dd a { text-decoration-color: var(--color-line); text-underline-offset: 4px; }
 .legal-page__contact address { color: var(--color-muted); font-size: 14px; font-style: normal; line-height: 1.8; }
 
-.whatsapp-fab {
+.whatsapp-actions {
   position: fixed;
   z-index: 45;
   right: max(22px, env(safe-area-inset-right));
   bottom: calc(env(safe-area-inset-bottom) + 2.5in);
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.whatsapp-community {
+  display: inline-flex;
+  min-height: 42px;
+  padding: 0 17px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  align-items: center;
+  justify-content: center;
+  background: #128c4a;
+  color: #fff;
+  box-shadow: 0 12px 28px rgba(18, 140, 74, 0.26);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.whatsapp-community:hover { box-shadow: 0 16px 32px rgba(18, 140, 74, 0.34); transform: translateY(-2px); }
+.whatsapp-community:focus-visible { outline: 3px solid var(--color-wine); outline-offset: 4px; }
+
+.whatsapp-fab {
+  position: relative;
   display: grid;
   width: 58px;
   height: 58px;

@@ -3,12 +3,14 @@ import {
   getSpiritualImage,
   notifySpiritualImageUpdated,
   restoreDefaultSpiritualImage,
+  updateSpiritualImageDescription,
   uploadSpiritualImage,
 } from '../../services/spiritualImageApi'
 
 export function AdminSpiritualImageManager() {
   const [spiritualImage, setSpiritualImage] = useState(null)
   const [file, setFile] = useState(null)
+  const [description, setDescription] = useState('')
   const [message, setMessage] = useState({ type: '', text: '' })
   const [isLoading, setIsLoading] = useState(true)
   const [isUploading, setIsUploading] = useState(false)
@@ -18,7 +20,10 @@ export function AdminSpiritualImageManager() {
   useEffect(() => {
     const controller = new AbortController()
     getSpiritualImage(controller.signal)
-      .then((payload) => setSpiritualImage(payload.spiritualImage))
+      .then((payload) => {
+        setSpiritualImage(payload.spiritualImage)
+        setDescription(payload.spiritualImage.description)
+      })
       .catch((error) => {
         if (error.name !== 'AbortError') setMessage({ type: 'error', text: error.message })
       })
@@ -66,6 +71,23 @@ export function AdminSpiritualImageManager() {
     }
   }
 
+  const handleDescriptionSave = async (event) => {
+    event.preventDefault()
+    setIsUploading(true)
+    setMessage({ type: '', text: '' })
+    try {
+      const payload = await updateSpiritualImageDescription(description)
+      setSpiritualImage(payload.spiritualImage)
+      setDescription(payload.spiritualImage.description)
+      notifySpiritualImageUpdated()
+      setMessage({ type: 'success', text: 'Aadhi Nathar description updated successfully.' })
+    } catch (error) {
+      setMessage({ type: 'error', text: error.message })
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
   return (
     <div className="admin-spiritual-image">
       <form className="admin-upload" onSubmit={handleUpload}>
@@ -82,6 +104,19 @@ export function AdminSpiritualImageManager() {
           <button className="admin-button admin-button--primary" type="submit" disabled={!file || isUploading}>{isUploading ? 'Updating…' : 'Update image'}</button>
         </div>
         {previewUrl && <figure className="admin-class-preview"><img src={previewUrl} alt="New Aadhi Nathar preview" /><figcaption><strong>New image preview</strong><span>{file.name}</span></figcaption></figure>}
+      </form>
+
+      <form className="admin-upload admin-spiritual-description" onSubmit={handleDescriptionSave}>
+        <div className="admin-upload__heading">
+          <div><p className="section-kicker">Homepage content</p><h2>Aadhi Nathar Description</h2></div>
+          <p>This Tamil description is displayed with the Aadhi Nathar image on the public homepage.</p>
+        </div>
+        <label>
+          <span>Description</span>
+          <textarea value={description} minLength={20} maxLength={5000} rows={9} required onChange={(event) => setDescription(event.target.value)} />
+          <small>{description.length.toLocaleString('en-IN')} / 5,000 characters</small>
+        </label>
+        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || description.trim().length < 20}>{isUploading ? 'Saving…' : 'Save description'}</button>
       </form>
 
       {message.text && <p className={`admin-message admin-message--${message.type}`} role="status">{message.text}</p>}

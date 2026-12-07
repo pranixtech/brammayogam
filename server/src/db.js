@@ -1,6 +1,7 @@
 import pg from 'pg'
 import { config } from './config.js'
 import { deekshaProgramSeeds } from './data/deekshaPrograms.js'
+import { DEFAULT_AADHI_NATHAR_DESCRIPTION } from './data/spiritualImage.js'
 
 const { Pool } = pg
 
@@ -81,11 +82,20 @@ export async function initializeDatabase() {
 
     CREATE TABLE IF NOT EXISTS homepage_spiritual_image (
       id SMALLINT PRIMARY KEY CHECK (id = 1),
-      file_name TEXT NOT NULL UNIQUE,
-      original_name TEXT NOT NULL,
-      file_size BIGINT NOT NULL,
+      file_name TEXT UNIQUE,
+      original_name TEXT,
+      file_size BIGINT,
+      description TEXT NOT NULL DEFAULT '',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE homepage_spiritual_image
+      ALTER COLUMN file_name DROP NOT NULL,
+      ALTER COLUMN original_name DROP NOT NULL,
+      ALTER COLUMN file_size DROP NOT NULL;
+
+    ALTER TABLE homepage_spiritual_image
+      ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
 
     CREATE TABLE IF NOT EXISTS upcoming_activities (
       id BIGSERIAL PRIMARY KEY,
@@ -585,6 +595,17 @@ export async function initializeDatabase() {
     CREATE UNIQUE INDEX IF NOT EXISTS admin_credentials_username_lower_idx
       ON admin_credentials (lower(username));
   `)
+
+  await pool.query(
+    `INSERT INTO homepage_spiritual_image (id, description)
+     VALUES (1, $1)
+     ON CONFLICT (id) DO UPDATE
+       SET description = CASE
+         WHEN btrim(homepage_spiritual_image.description) = '' THEN EXCLUDED.description
+         ELSE homepage_spiritual_image.description
+       END`,
+    [DEFAULT_AADHI_NATHAR_DESCRIPTION],
+  )
 
   for (const [id, label, description, sortOrder] of categories) {
     await pool.query(

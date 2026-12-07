@@ -15,6 +15,14 @@ export function restoreDefaultSpiritualImage() {
   return request('/api/admin/spiritual-image', { method: 'DELETE' })
 }
 
+export function updateSpiritualImageDescription(description) {
+  return request('/api/admin/spiritual-image/description', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description }),
+  })
+}
+
 export function notifySpiritualImageUpdated() {
   window.dispatchEvent(new Event(UPDATED_EVENT))
   try {
