@@ -8,14 +8,12 @@
 .deeksha-section-heading h2 { margin: 0; color: var(--color-wine); font-family: var(--font-display); font-size: clamp(28px, 4vw, 46px); font-weight: 500; line-height: 1.2; }
 .deeksha-section-heading > p:last-child:not(.section-kicker) { margin: 10px 0 0; color: var(--color-muted); font-size: 13px; line-height: 1.6; }
 .deeksha-program-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
-.deeksha-program-card { min-width: 0; overflow: hidden; padding: clamp(24px, 3vw, 38px); border: 1px solid var(--color-line); border-radius: 4px; background: #fffdf8; box-shadow: 0 18px 50px rgba(73, 42, 24, 0.05); transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.deeksha-program-card { display: flex; min-width: 0; overflow: hidden; padding: clamp(24px, 3vw, 38px); border: 1px solid var(--color-line); border-radius: 4px; background: #fffdf8; box-shadow: 0 18px 50px rgba(73, 42, 24, 0.05); flex-direction: column; transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
 .deeksha-program-card.is-selected { border-color: var(--color-saffron); box-shadow: 0 20px 55px rgba(184, 111, 25, 0.16), inset 0 0 0 1px var(--color-saffron); transform: translateY(-2px); }
 .deeksha-program-card.is-paid { border-color: rgba(45, 122, 69, 0.35); background: #fbfff9; }
 .deeksha-program-card__image { width: 100%; margin-bottom: 24px; overflow: hidden; border-radius: 3px; background: #f4eadb; aspect-ratio: 16 / 10; }
 .deeksha-program-card__image img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.deeksha-program-card__select { display: flex; margin-bottom: 24px; align-items: center; cursor: pointer; gap: 10px; }
-.deeksha-program-card__select input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-saffron); }
-.deeksha-program-card__select input:disabled { cursor: not-allowed; }
+.deeksha-program-card__select { display: flex; margin-bottom: 24px; align-items: center; justify-content: flex-end; gap: 10px; }
 .deeksha-program-card__select > span { margin-left: auto; color: var(--color-saffron); font: 600 12px var(--font-body); letter-spacing: 0.12em; }
 .deeksha-program-card__select strong { color: var(--color-wine); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
 .deeksha-program-card h3 { margin: 0; color: var(--color-saffron); font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.35; }
@@ -26,7 +24,11 @@
 .deeksha-program-card summary { color: var(--color-wine); cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; line-height: 1.5; text-transform: uppercase; }
 .deeksha-program-card ul { margin: 18px 0 0; padding-left: 20px; color: var(--color-muted); font-size: 13px; line-height: 1.7; }
 .deeksha-program-card li + li { margin-top: 8px; }
-.deeksha-contact { margin-top: clamp(60px, 9vw, 110px); padding: clamp(28px, 5vw, 58px); border: 1px solid var(--color-line); background: #fffaf0; box-shadow: 0 24px 70px rgba(73, 42, 24, 0.07); }
+.deeksha-program-card__actions { display: flex; margin-top: auto; padding-top: 28px; justify-content: flex-end; }
+.deeksha-program-card__actions button { min-width: 132px; min-height: 48px; padding: 0 24px; border: 1px solid var(--color-saffron); border-radius: 3px; background: var(--color-saffron); color: #fff; cursor: pointer; font: 800 11px var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; transition: background 160ms ease, color 160ms ease, transform 160ms ease; }
+.deeksha-program-card__actions button:hover { background: transparent; color: var(--color-saffron); transform: translateY(-1px); }
+.deeksha-program-card__actions button:focus-visible { outline: 3px solid rgba(221, 153, 52, 0.3); outline-offset: 3px; }
+.deeksha-contact { margin-top: clamp(60px, 9vw, 110px); padding: clamp(28px, 5vw, 58px); border: 1px solid var(--color-line); background: #fffaf0; box-shadow: 0 24px 70px rgba(73, 42, 24, 0.07); scroll-margin-top: 130px; }
 .deeksha-contact__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .deeksha-contact__fields label { display: grid; color: var(--color-ink); font-size: 11px; font-weight: 800; letter-spacing: 0.06em; gap: 8px; text-transform: uppercase; }
 .deeksha-contact__fields input:not([type='checkbox']), .deeksha-contact__fields select, .deeksha-contact__fields textarea { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: 3px; outline: none; background: #fff; color: var(--color-ink); font: 15px var(--font-body); letter-spacing: normal; text-transform: none; }

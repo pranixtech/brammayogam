@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { confirmDeekshaPayment, createDeekshaPaymentOrder, getDeekshaPrograms } from '../services/deekshaApi'
@@ -75,6 +75,7 @@ export function DeekshaPage() {
   const [paymentStep, setPaymentStep] = useState('')
   const [paidProgramIds, setPaidProgramIds] = useState(() => new Set())
   const [status, setStatus] = useState({ type: '', text: '' })
+  const contactSectionRef = useRef(null)
   const countryOptions = useMemo(() => getCountryOptions(language), [language])
   const selectedPrograms = useMemo(
     () => programs.filter((program) => selectedIds.includes(String(program.id))),
@@ -137,21 +138,21 @@ export function DeekshaPage() {
     }))
   }
 
-  const toggleProgram = (id) => {
-    const value = String(id)
-    const program = programs.find((item) => String(item.id) === value)
+  const continueToPayment = (program) => {
+    const value = String(program.id)
     if (paidProgramIds.has(value)) {
       setStatus({ type: 'error', text: 'You have already paid for this Deeksha program.' })
       return
     }
-    if (program?.feeAmount == null) {
+    if (program.feeAmount == null) {
       setStatus({ type: 'error', text: 'The fee for this Deeksha program is not available. Please contact the administrator.' })
       return
     }
-    setSelectedIds((current) => current.includes(value)
-      ? current.filter((item) => item !== value)
-      : [...current, value])
+    setSelectedIds([value])
     setStatus({ type: '', text: '' })
+    window.requestAnimationFrame(() => {
+      contactSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
   }
 
   const handleSubmit = async (event) => {
@@ -216,11 +217,10 @@ export function DeekshaPage() {
                         <img src={program.image} alt={program.title} loading="lazy" />
                       </div>
                     )}
-                    <label className="deeksha-program-card__select">
-                      <input type="checkbox" checked={isSelected} disabled={isPaid || feeMissing} onChange={() => toggleProgram(program.id)} />
+                    <div className="deeksha-program-card__select">
                       <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
                       <strong>{isPaid ? 'Already paid' : feeMissing ? 'Fee unavailable' : isSelected ? 'Selected' : 'Select Deeksha'}</strong>
-                    </label>
+                    </div>
                     <h3>{program.title}</h3>
                     {program.subtitle && <h4>{program.subtitle}</h4>}
                     <p className="deeksha-program-card__fee">{program.feeAmount == null ? 'Fee not configured' : `Program fee ${formatFee(program.feeAmount)}`}{program.nonRefundable ? ' · Non-refundable' : ''}</p>
@@ -231,13 +231,20 @@ export function DeekshaPage() {
                         <ul>{program.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul>
                       </details>
                     )}
+                    {!isPaid && !feeMissing && (
+                      <div className="deeksha-program-card__actions">
+                        <button type="button" onClick={() => continueToPayment(program)}>
+                          {isSelected ? 'Continue to pay' : 'Pay'}
+                        </button>
+                      </div>
+                    )}
                   </article>
                 )
               })}
             </div>
           </section>
 
-          <section className="deeksha-contact" aria-labelledby="deeksha-contact-title">
+          <section ref={contactSectionRef} className="deeksha-contact" aria-labelledby="deeksha-contact-title">
             <div className="deeksha-section-heading">
               <p className="section-kicker">Begin your journey</p>
               <h2 id="deeksha-contact-title">Share your details</h2>
