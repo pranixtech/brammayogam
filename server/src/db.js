@@ -462,6 +462,13 @@ export async function initializeDatabase() {
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS password_hash TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS password_salt TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS registration_code TEXT;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS welcome_whatsapp_status TEXT NOT NULL DEFAULT 'NOT_REQUESTED'
+      CHECK (welcome_whatsapp_status IN ('NOT_REQUESTED', 'PENDING', 'SENDING', 'SENT', 'FAILED'));
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS welcome_whatsapp_attempts INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS welcome_whatsapp_message_id TEXT;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS welcome_whatsapp_error TEXT NOT NULL DEFAULT '';
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS welcome_whatsapp_attempted_at TIMESTAMPTZ;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS welcome_whatsapp_sent_at TIMESTAMPTZ;
     ALTER TABLE user_accounts ALTER COLUMN phone DROP NOT NULL;
     ALTER TABLE user_accounts ALTER COLUMN phone_verified_at DROP NOT NULL;
     ALTER TABLE user_accounts ALTER COLUMN phone_verified_at DROP DEFAULT;
@@ -478,6 +485,9 @@ export async function initializeDatabase() {
     ALTER TABLE user_accounts ALTER COLUMN registration_code SET NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_registration_code_unique_idx
       ON user_accounts (registration_code);
+    CREATE INDEX IF NOT EXISTS user_accounts_welcome_whatsapp_idx
+      ON user_accounts (welcome_whatsapp_status, created_at)
+      WHERE welcome_whatsapp_status IN ('PENDING', 'FAILED');
     CREATE OR REPLACE FUNCTION maintain_user_registration_code()
     RETURNS TRIGGER
     LANGUAGE plpgsql

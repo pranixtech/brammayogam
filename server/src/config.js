@@ -39,6 +39,8 @@ export const config = {
   whatsappCloudApiVersion: process.env.WHATSAPP_CLOUD_API_VERSION ?? 'v27.0',
   whatsappPaymentTemplateName: process.env.WHATSAPP_PAYMENT_TEMPLATE_NAME ?? 'brahmam_payment_confirmation',
   whatsappPaymentTemplateLanguage: process.env.WHATSAPP_PAYMENT_TEMPLATE_LANGUAGE ?? 'en',
+  whatsappWelcomeTemplateName: process.env.WHATSAPP_WELCOME_TEMPLATE_NAME ?? 'welcome_note',
+  whatsappWelcomeTemplateLanguage: process.env.WHATSAPP_WELCOME_TEMPLATE_LANGUAGE ?? 'en',
 }
 
 export function assertProductionConfiguration() {

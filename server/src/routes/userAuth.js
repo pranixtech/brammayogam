@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken'
 import { config } from '../config.js'
 import { pool } from '../db.js'
 import { USER_COOKIE_NAME } from '../middleware/authenticateUser.js'
+import { dispatchWelcomeWhatsApp } from '../welcomeWhatsApp.js'
 
 const router = Router()
 const OTP_TTL_MINUTES = 5
@@ -271,6 +272,7 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
 
     const client = await pool.connect()
     let user
+    let createdAccount = false
     try {
       await client.query('BEGIN')
       const byFirebase = await client.query(
@@ -310,12 +312,14 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
       } else {
         const created = await client.query(
           `INSERT INTO user_accounts
-             (full_name, email, firebase_uid, whatsapp_number, city, country, password_hash, password_salt, email_verified_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+             (full_name, email, firebase_uid, whatsapp_number, city, country, password_hash, password_salt,
+              email_verified_at, welcome_whatsapp_status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), 'PENDING')
            RETURNING id, full_name, phone, whatsapp_number, email, created_at`,
           [fullName, email, identity.sub, whatsappNumber, city, country, passwordHash, passwordSalt],
         )
         user = created.rows[0]
+        createdAccount = true
       }
       await client.query('COMMIT')
     } catch (error) {
@@ -326,6 +330,11 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
     }
 
     setUserCookie(response, user)
+    if (createdAccount) {
+      void dispatchWelcomeWhatsApp(user.id).catch((error) => {
+        console.error(`Welcome WhatsApp message failed for user ${user.id}:`, error.message)
+      })
+    }
     return response.json({
       user: {
         id: String(user.id),
@@ -455,11 +464,13 @@ router.post('/auth/otp/verify', otpVerifyLimiter, async (request, response, next
         return response.status(400).json({ message: 'This registration request is incomplete. Please register again.' })
       }
       const result = await client.query(
-        `INSERT INTO user_accounts (full_name, phone, whatsapp_number, email, city, country, password_hash, password_salt, phone_verified_at, email_verified_at)
+        `INSERT INTO user_accounts (full_name, phone, whatsapp_number, email, city, country, password_hash, password_salt,
+          phone_verified_at, email_verified_at, welcome_whatsapp_status)
          VALUES (
            $1, $2, $3, $4, $5, $6, $7, $8,
            CASE WHEN $9 = 'SMS' THEN NOW() ELSE NULL END,
-           CASE WHEN $9 = 'EMAIL' THEN NOW() ELSE NULL END
+           CASE WHEN $9 = 'EMAIL' THEN NOW() ELSE NULL END,
+           'PENDING'
          )
          RETURNING id, full_name, phone, whatsapp_number, email, created_at`,
         [challenge.full_name, challenge.phone, whatsappNumber, challenge.email, challenge.city, challenge.country, challenge.password_hash, challenge.password_salt, challenge.delivery_channel],
@@ -482,6 +493,11 @@ router.post('/auth/otp/verify', otpVerifyLimiter, async (request, response, next
     await client.query('UPDATE user_otp_challenges SET consumed_at = NOW() WHERE id = $1', [challengeId])
     await client.query('COMMIT')
     setUserCookie(response, user)
+    if (challenge.purpose === 'REGISTER') {
+      void dispatchWelcomeWhatsApp(user.id).catch((error) => {
+        console.error(`Welcome WhatsApp message failed for user ${user.id}:`, error.message)
+      })
+    }
     return response.json({ user: { id: String(user.id), fullName: user.full_name, phone: user.phone ? `+${user.phone}` : null, whatsappNumber: user.whatsapp_number ? `+${user.whatsapp_number}` : null, email: user.email ?? null } })
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined)
