@@ -54,10 +54,6 @@ export function SiteEntryPopup() {
         <button type="button" className="site-entry-popup__close" aria-label="Close announcement" onClick={() => setPopup(null)}>×</button>
         <img src={popup.image} alt={popup.title} />
         <div className="site-entry-popup__footer">
-          <div>
-            <strong>{popup.title}</strong>
-            {popup.feeAmount != null && <span>₹{popup.feeAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}{popup.nonRefundable ? ` · ${language === 'ta' ? 'திருப்பித் தரப்படாது' : 'Non-refundable'}` : ''}</span>}
-          </div>
           <Link to={`/registration?classId=${encodeURIComponent(popup.classId)}`} onClick={() => setPopup(null)}>
             {language === 'ta' ? 'பதிவு செய்யவும்' : 'Register'}
           </Link>

@@ -1018,14 +1018,11 @@
 .admin-category-tabs button.is-active { border-bottom-color: var(--color-wine); color: var(--color-wine); }
 
 .site-entry-popup { position: fixed; z-index: 400; inset: 0; display: grid; padding: clamp(14px, 3vw, 36px); background: rgba(22, 15, 12, 0.82); place-items: center; backdrop-filter: blur(7px); }
-.site-entry-popup__dialog { position: relative; display: grid; width: fit-content; max-width: min(1180px, 94vw); max-height: 90svh; overflow: hidden; border-radius: 10px; background: #fffdf8; place-items: center; box-shadow: 0 30px 100px rgba(0, 0, 0, 0.5); }
+.site-entry-popup__dialog { position: relative; display: grid; width: fit-content; max-width: min(1180px, 94vw); max-height: 90svh; overflow: hidden; border-radius: 10px; background: transparent; place-items: center; box-shadow: 0 30px 100px rgba(0, 0, 0, 0.5); }
 .site-entry-popup__dialog img { display: block; max-width: 100%; max-height: calc(90svh - 92px); border-radius: 10px 10px 0 0; object-fit: contain; }
 .site-entry-popup__close { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; width: 44px; height: 44px; padding: 0 0 3px; border: 2px solid #fff; border-radius: 50%; background: #2f2926; color: #fff; cursor: pointer; font: 34px/1 var(--font-body); place-items: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .site-entry-popup__close:focus-visible { outline: 3px solid var(--color-saffron); outline-offset: 3px; }
-.site-entry-popup__footer { display: flex; width: 100%; min-height: 82px; padding: 14px 18px; align-items: center; justify-content: space-between; gap: 20px; }
-.site-entry-popup__footer > div { display: grid; min-width: 0; gap: 4px; }
-.site-entry-popup__footer strong { color: var(--color-wine); font-size: 16px; line-height: 1.35; }
-.site-entry-popup__footer span { color: var(--color-muted); font-size: 12px; }
+.site-entry-popup__footer { display: flex; width: 100%; min-height: 74px; padding: 12px 18px; align-items: center; justify-content: center; background: transparent; }
 .site-entry-popup__footer a { min-width: 128px; min-height: 46px; padding: 0 20px; border-radius: 3px; background: var(--color-saffron); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; letter-spacing: 0.1em; text-decoration: none; text-transform: uppercase; }
 .site-entry-popup__footer a:focus-visible { outline: 3px solid rgba(221, 153, 52, 0.35); outline-offset: 3px; }
 .admin-entry-popup__choices { display: grid; margin-bottom: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
