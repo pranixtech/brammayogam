@@ -270,6 +270,11 @@
   .admin-dashboard__header { align-items: flex-start; flex-direction: column; }
   .admin-dashboard__account { width: 100%; justify-content: space-between; }
   .admin-notifications__panel { right: auto; left: 0; width: min(390px, calc(100vw - 44px)); }
+  .site-entry-popup { padding: 10px; }
+  .site-entry-popup__dialog { max-width: calc(100vw - 20px); }
+  .site-entry-popup__dialog img { max-height: calc(100svh - 20px); border-radius: 7px; }
+  .site-entry-popup__close { top: 8px; right: 8px; width: 40px; height: 40px; border-width: 1px; font-size: 30px; }
+  .admin-entry-popup__current { grid-template-columns: 1fr; }
   .admin-upload__heading { align-items: flex-start; flex-direction: column; }
   .admin-upload__heading > p { text-align: left; }
   .admin-upload__fields { grid-template-columns: 1fr; }

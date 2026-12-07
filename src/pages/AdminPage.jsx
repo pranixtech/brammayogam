@@ -10,6 +10,7 @@ import { AdminQuotesManager } from '../components/admin/AdminQuotesManager'
 import { AdminSubmissionsPanel } from '../components/admin/AdminSubmissionsPanel'
 import { AdminFeedbackManager } from '../components/admin/AdminFeedbackManager'
 import { AdminDeekshaManager } from '../components/admin/AdminDeekshaManager'
+import { AdminEntryPopupManager } from '../components/admin/AdminEntryPopupManager'
 import { MainLogo } from '../components/common/MainLogo'
 import {
   createHomeVideo,
@@ -50,6 +51,7 @@ const MANAGER_TABS = [
   { id: 'guru-interviews', label: 'Guru’s Interviews', group: 'Media', icon: '◌' },
   { id: 'quotes', label: 'Quotes', group: 'Content', icon: '“' },
   { id: 'ads', label: 'Ads', group: 'Content', icon: '✦' },
+  { id: 'entry-popup', label: 'Entry Popup', group: 'Content', icon: '▤' },
   { id: 'activities', label: 'Upcoming Activities', group: 'Content', icon: '◷' },
   { id: 'contributions', label: 'Annathanam', group: 'Service', icon: '♡' },
   { id: 'donations', label: 'Donations', group: 'Payments', icon: '₹' },
@@ -427,6 +429,7 @@ function AdminDashboard({ admin, onLogout }) {
         {activeManager === 'quotes' && <AdminQuotesManager />}
 
         {activeManager === 'ads' && <AdminAdsManager />}
+        {activeManager === 'entry-popup' && <AdminEntryPopupManager />}
         {activeManager === 'activities' && <AdminActivitiesManager />}
         {activeManager === 'contributions' && <AdminContributionsManager />}
         {activeManager === 'donations' && <AdminDonationsManager />}

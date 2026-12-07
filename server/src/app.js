@@ -17,6 +17,7 @@ import { classesRouter } from './routes/classes.js'
 import { contributionsRouter } from './routes/contributions.js'
 import { donationsRouter } from './routes/donations.js'
 import { deekshaRouter } from './routes/deeksha.js'
+import { entryPopupRouter } from './routes/entryPopup.js'
 import { quotesRouter } from './routes/quotes.js'
 import { submissionsRouter } from './routes/submissions.js'
 import { userAuthRouter } from './routes/userAuth.js'
@@ -229,6 +230,7 @@ export async function createApp() {
   app.use('/api', contributionsRouter)
   app.use('/api', donationsRouter)
   app.use('/api', deekshaRouter)
+  app.use('/api', entryPopupRouter)
   app.use('/api', quotesRouter)
   app.use('/api', submissionsRouter)
   app.use('/api', userAuthRouter)

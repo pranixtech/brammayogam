@@ -108,6 +108,14 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS homepage_ads_created_idx
       ON homepage_ads (created_at ASC, id ASC);
 
+    CREATE TABLE IF NOT EXISTS site_entry_popup (
+      id SMALLINT PRIMARY KEY CHECK (id = 1),
+      file_name TEXT NOT NULL UNIQUE,
+      original_name TEXT NOT NULL,
+      file_size BIGINT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
     CREATE TABLE IF NOT EXISTS quote_images (
       id BIGSERIAL PRIMARY KEY,
       file_name TEXT NOT NULL UNIQUE,

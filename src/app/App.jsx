@@ -4,6 +4,7 @@ import { Footer } from '../components/layout/Footer'
 import { Header } from '../components/layout/Header'
 import { WhatsAppButton } from '../components/common/WhatsAppButton'
 import { RequireUser } from '../components/common/RequireUser'
+import { SiteEntryPopup } from '../components/common/SiteEntryPopup'
 import { ComingSoonPage } from '../pages/ComingSoonPage'
 import { AdminPage } from '../pages/AdminPage'
 import { BioPage } from '../pages/BioPage'
@@ -88,6 +89,7 @@ export default function App() {
       </main>
       {!isAdminPage && <Footer />}
       {!isAdminPage && <WhatsAppButton />}
+      {!isAdminPage && <SiteEntryPopup />}
     </div>
   )
 }
