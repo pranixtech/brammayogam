@@ -70,18 +70,23 @@ export function AdminEntryPopupManager() {
         </div>
 
         {isLoading ? <p className="admin-empty-state">Loading upcoming classes…</p> : classes.length ? (
-          <div className="admin-entry-popup__choices" role="radiogroup" aria-label="Choose upcoming class for entry popup">
+          <div className="admin-entry-popup__choices" aria-label="Choose upcoming class for entry popup">
             {classes.map((item) => {
               const isSelected = selectedClassId === item.id
               return (
-                <label className={`admin-entry-popup__choice${isSelected ? ' is-selected' : ''}`} key={item.id}>
-                  <input type="radio" name="entryPopupClass" value={item.id} checked={isSelected} onChange={() => setSelectedClassId(item.id)} />
+                <button
+                  className={`admin-entry-popup__choice${isSelected ? ' is-selected' : ''}`}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedClassId(item.id)}
+                  key={item.id}
+                >
                   <img src={item.image} alt="" loading="lazy" />
                   <span>
                     <strong>{item.title}</strong>
                     <small>{item.feeAmount == null ? 'Fee not configured' : formatFee(item.feeAmount)}{item.nonRefundable ? ' · Non-refundable' : ''}</small>
                   </span>
-                </label>
+                </button>
               )
             })}
           </div>

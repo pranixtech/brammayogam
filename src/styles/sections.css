@@ -1026,9 +1026,9 @@
 .site-entry-popup__footer a { min-width: 128px; min-height: 46px; padding: 0 20px; border-radius: 3px; background: var(--color-saffron); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; letter-spacing: 0.1em; text-decoration: none; text-transform: uppercase; }
 .site-entry-popup__footer a:focus-visible { outline: 3px solid rgba(221, 153, 52, 0.35); outline-offset: 3px; }
 .admin-entry-popup__choices { display: grid; margin-bottom: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.admin-entry-popup__choice { position: relative; display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--color-line); border-radius: 6px; background: #fffdf8; cursor: pointer; grid-template-columns: 118px minmax(0, 1fr); align-items: center; }
+.admin-entry-popup__choice { position: relative; display: grid; width: 100%; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--color-line); border-radius: 6px; background: #fffdf8; cursor: pointer; font: inherit; text-align: left; grid-template-columns: 118px minmax(0, 1fr); align-items: center; }
 .admin-entry-popup__choice.is-selected { border-color: var(--color-saffron); box-shadow: inset 0 0 0 1px var(--color-saffron); }
-.admin-entry-popup__choice input { position: absolute; top: 10px; left: 10px; width: 20px; height: 20px; accent-color: var(--color-saffron); }
+.admin-entry-popup__choice:focus-visible { outline: 3px solid rgba(221, 153, 52, 0.35); outline-offset: 3px; }
 .admin-entry-popup__choice img { width: 118px; height: 90px; object-fit: cover; background: #241b17; }
 .admin-entry-popup__choice > span { display: grid; min-width: 0; padding: 14px; gap: 7px; }
 .admin-entry-popup__choice strong { color: var(--color-wine); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
