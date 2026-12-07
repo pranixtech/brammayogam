@@ -4,25 +4,34 @@ import whatsappIcon from '../../assets/social/whatsapp.jpeg'
 const WHATSAPP_URL = 'https://wa.me/919514313331'
 const WHATSAPP_COMMUNITY_URL = 'https://chat.whatsapp.com/FbKK9dVT6FHGmmjckBomNf'
 
+export function WhatsAppCommunityLink({ className = '' }) {
+  const { t } = useLanguage()
+  return (
+    <a
+      className={`social-community-link ${className}`.trim()}
+      href={WHATSAPP_COMMUNITY_URL}
+      target="_blank"
+      rel="noreferrer"
+    >
+      {t('whatsapp.community')}
+    </a>
+  )
+}
+
 export function WhatsAppButton() {
   const { t } = useLanguage()
   const label = t('whatsapp.label')
 
   return (
-    <div className="whatsapp-actions">
-      <a className="whatsapp-community" href={WHATSAPP_COMMUNITY_URL} target="_blank" rel="noreferrer">
-        {t('whatsapp.community')}
-      </a>
-      <a
-        className="whatsapp-fab"
-        href={WHATSAPP_URL}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={label}
-        title={label}
-      >
-        <img src={whatsappIcon} alt="" aria-hidden="true" />
-      </a>
-    </div>
+    <a
+      className="whatsapp-fab"
+      href={WHATSAPP_URL}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={label}
+      title={label}
+    >
+      <img src={whatsappIcon} alt="" aria-hidden="true" />
+    </a>
   )
 }

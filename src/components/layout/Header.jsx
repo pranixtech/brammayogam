@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Brand } from '../common/Brand'
 import { SocialLinks } from '../common/SocialLinks'
+import { WhatsAppCommunityLink } from '../common/WhatsAppButton'
 import { NAVIGATION_ITEMS } from '../../data/siteContent'
 import { useScrollThreshold } from '../../hooks/useScrollThreshold'
 import { useLanguage } from '../../i18n/useLanguage'
@@ -118,7 +119,10 @@ export function Header({ forceSolid = false }) {
           )
         ))}
 
-        <SocialLinks as="div" className="primary-navigation__socials" />
+        <div className="primary-navigation__social-block">
+          <SocialLinks as="div" className="primary-navigation__socials" />
+          <WhatsAppCommunityLink />
+        </div>
       </nav>
 
       <div className="site-header__actions">

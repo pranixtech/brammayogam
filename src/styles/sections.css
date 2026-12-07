@@ -80,6 +80,8 @@
 .meditation-socials__link:hover { background: #fff; transform: translateY(-4px); box-shadow: 0 14px 28px rgba(70, 49, 33, 0.24); }
 .meditation-socials__link--image:hover { background: #76655b; }
 .meditation-socials__link:focus-visible { outline: 3px solid var(--color-wine); outline-offset: 4px; }
+.meditation-social-block { display: grid; justify-items: center; }
+.meditation-social-block .social-community-link { margin-top: 16px; }
 
 .home-videos-section {
   padding-top: clamp(50px, 7vw, 86px);

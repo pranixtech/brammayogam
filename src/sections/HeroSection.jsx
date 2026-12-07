@@ -1,6 +1,7 @@
 import meditationImage from '../assets/meditation-home.jpeg'
 import { useEffect, useState } from 'react'
 import { SocialLinks } from '../components/common/SocialLinks'
+import { WhatsAppCommunityLink } from '../components/common/WhatsAppButton'
 import { useLanguage } from '../i18n/useLanguage'
 import { getHeroImages, subscribeToHeroImages } from '../services/heroImagesApi'
 
@@ -77,7 +78,10 @@ export function HeroSection() {
           {t('hero.quote')}
         </blockquote>
         <footer>{t('hero.author')}</footer>
-        <SocialLinks />
+        <div className="meditation-social-block">
+          <SocialLinks />
+          <WhatsAppCommunityLink />
+        </div>
       </article>
     </section>
   )

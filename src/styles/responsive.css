@@ -126,14 +126,14 @@
     color: #fff9ed !important;
   }
 
-  .primary-navigation .primary-navigation__socials {
-    display: flex;
-    width: auto;
+  .primary-navigation .primary-navigation__social-block {
+    display: grid;
     margin: auto 0 0;
     padding-top: 34px;
-    justify-content: center;
+    justify-items: center;
     gap: 14px;
   }
+  .primary-navigation .primary-navigation__socials { display: flex; width: auto; margin: 0; padding: 0; justify-content: center; gap: 14px; }
   .primary-navigation .primary-navigation__socials a {
     width: 44px;
     height: 44px;
@@ -303,15 +303,13 @@
   .legal-page__content p,
   .legal-page__content li { font-size: 14px; }
   .legal-page__contact dl div { grid-template-columns: 1fr; gap: 5px; }
-  .whatsapp-actions {
+  .whatsapp-fab {
     right: max(16px, env(safe-area-inset-right));
     bottom: calc(env(safe-area-inset-bottom) + 2.5in);
-  }
-  .whatsapp-fab {
     width: 52px;
     height: 52px;
   }
-  .whatsapp-community { max-width: 178px; min-height: 40px; padding-inline: 14px; font-size: 10px; }
+  .social-community-link { max-width: 210px; min-height: 40px; padding-inline: 15px; font-size: 10px; }
   .header-language {
     right: auto;
     bottom: calc(env(safe-area-inset-bottom) + 16px);
