@@ -40,6 +40,8 @@ export const TEACHING_AREAS = [
   { id: '02', title: 'Kundalini', subtitle: 'Inner energy' },
   { id: '03', title: 'Siddhar wisdom', subtitle: 'Living tradition' },
   { id: '04', title: 'Karma & Maya', subtitle: 'Cause and perception' },
+  { id: '05', title: 'Inner transformation & life growth', subtitle: 'Evolving from within' },
+  { id: '06', title: 'Manolaya Samadhi', subtitle: 'Mind dissolved in stillness' },
 ]
 
 export const FULL_JOURNEY_INTRO =

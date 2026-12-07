@@ -370,6 +370,8 @@
 .teaching-orbit__item--2 { top: 18%; right: -2%; }
 .teaching-orbit__item--3 { right: 10%; bottom: 2%; }
 .teaching-orbit__item--4 { left: 0; bottom: 15%; }
+.teaching-orbit__item--5 { top: 35%; left: -3%; }
+.teaching-orbit__item--6 { bottom: -5%; left: 38%; }
 
 .brahma-yogam-section {
   background: var(--color-paper);

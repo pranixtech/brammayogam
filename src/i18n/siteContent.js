@@ -10,6 +10,8 @@ const TEACHING_AREAS_TAMIL = [
   { id: '02', title: 'குண்டலினி', subtitle: 'உள்ளார்ந்த ஆற்றல்' },
   { id: '03', title: 'சித்தர் ஞானம்', subtitle: 'வாழும் மரபு' },
   { id: '04', title: 'கர்மமும் மாயையும்', subtitle: 'காரணமும் புலனுணர்வும்' },
+  { id: '05', title: 'உள்ளார்ந்த மாற்றமும் வாழ்க்கை வளர்ச்சியும்', subtitle: 'உள்ளிருந்து மலர்தல்' },
+  { id: '06', title: 'மனோலய சமாதி', subtitle: 'அமைதியில் மனம் கரைதல்' },
 ]
 
 const FULL_JOURNEY_CHAPTERS_TAMIL = [
