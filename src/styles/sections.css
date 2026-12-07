@@ -355,7 +355,7 @@
 .teachings-section { display: grid; min-height: 800px; background: var(--color-cream); grid-template-columns: 0.85fr 1.15fr; gap: 7vw; align-items: center; }
 .teachings-section__intro { max-width: 580px; }
 .teachings-section__intro p:last-child { max-width: 500px; margin-top: 34px; color: var(--color-muted); font-family: var(--font-serif); font-size: 17px; line-height: 1.8; }
-.teaching-orbit { position: relative; min-height: 620px; border: 1px solid rgba(221, 153, 52, 0.22); border-radius: 50%; }
+.teaching-orbit { position: relative; min-height: 760px; border: 1px solid rgba(221, 153, 52, 0.22); border-radius: 50%; }
 .teaching-orbit::before, .teaching-orbit::after { content: ''; position: absolute; border: 1px solid rgba(221, 153, 52, 0.16); border-radius: 50%; }
 .teaching-orbit::before { inset: 14%; }
 .teaching-orbit::after { inset: 29%; }
@@ -366,13 +366,16 @@
 .teaching-orbit__item > span { color: var(--color-saffron); font-family: var(--font-serif); font-size: 10px; }
 .teaching-orbit__item strong { margin: 6px 0 3px; color: var(--color-wine); font-family: var(--font-display); font-size: 21px; font-weight: 400; }
 .teaching-orbit__item small { color: var(--color-muted); font-family: var(--font-serif); font-size: 11px; font-style: italic; }
-.teaching-orbit__item--1 { top: 6%; left: 18%; }
-.teaching-orbit__item--2 { top: 18%; right: -2%; }
-.teaching-orbit__item--3 { right: 10%; bottom: 2%; }
-.teaching-orbit__item--4 { left: 0; bottom: 15%; }
-.teaching-orbit__item--5 { top: 35%; left: -3%; }
+.teaching-orbit__item--1 { top: 0; left: 4%; }
+.teaching-orbit__item--2 { top: 0; right: 0; }
+.teaching-orbit__item--3 { right: -3%; bottom: 24%; }
+.teaching-orbit__item--4 { bottom: 0; left: 0; }
+.teaching-orbit__item--5 { bottom: 24%; left: -3%; }
 .teaching-orbit__item--6 { bottom: -5%; left: 38%; }
 .teaching-orbit__item--7 { top: -5%; left: 43%; }
+.teaching-orbit__item--8 { top: 24%; right: -3%; }
+.teaching-orbit__item--9 { right: 0; bottom: 0; }
+.teaching-orbit__item--10 { top: 24%; left: -3%; }
 
 .brahma-yogam-section {
   background: var(--color-paper);
