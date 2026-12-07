@@ -374,28 +374,28 @@
 .teachings-section { display: grid; min-height: 800px; background: var(--color-cream); grid-template-columns: 0.85fr 1.15fr; gap: 7vw; align-items: center; }
 .teachings-section__intro { max-width: 580px; }
 .teachings-section__intro p:last-child { max-width: 500px; margin-top: 34px; color: var(--color-muted); font-family: var(--font-serif); font-size: 17px; line-height: 1.8; }
-.teaching-orbit { position: relative; min-height: 760px; border: 1px solid rgba(221, 153, 52, 0.22); border-radius: 50%; }
+.teaching-orbit { position: relative; display: grid; min-height: 760px; padding: clamp(18px, 2vw, 30px); border: 1px solid rgba(221, 153, 52, 0.22); border-radius: 50%; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(148px, auto)); gap: 16px; align-items: stretch; }
 .teaching-orbit::before, .teaching-orbit::after { content: ''; position: absolute; border: 1px solid rgba(221, 153, 52, 0.16); border-radius: 50%; }
 .teaching-orbit::before { inset: 14%; }
 .teaching-orbit::after { inset: 29%; }
-.teaching-orbit__center { position: absolute; z-index: 2; inset: 50% auto auto 50%; display: flex; width: 145px; height: 145px; border-radius: 50%; background: var(--color-wine); color: #fff8ee; flex-direction: column; align-items: center; justify-content: center; transform: translate(-50%, -50%); box-shadow: 0 20px 60px rgba(221, 153, 52, 0.24); }
+.teaching-orbit__center { position: relative; z-index: 2; display: flex; width: 145px; height: 145px; border-radius: 50%; background: var(--color-wine); color: #fff8ee; grid-column: 2 / 4; grid-row: 2 / 4; align-self: center; justify-self: center; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 20px 60px rgba(221, 153, 52, 0.24); }
 .teaching-orbit__center span { color: #e0a65e; font-family: serif; font-size: 28px; }
 .teaching-orbit__center strong { font-family: var(--font-display); font-size: 18px; font-weight: 400; }
-.teaching-orbit__item { position: absolute; display: flex; width: 155px; min-height: 118px; padding: 18px; border: 1px solid rgba(221, 153, 52, 0.18); background: rgba(251, 247, 237, 0.82); flex-direction: column; justify-content: center; box-shadow: 0 16px 45px rgba(221, 153, 52, 0.1); backdrop-filter: blur(10px); }
+.teaching-orbit__item { position: relative; z-index: 1; display: flex; width: auto; min-width: 0; min-height: 148px; padding: 16px; border: 1px solid rgba(221, 153, 52, 0.18); background: rgba(251, 247, 237, 0.86); flex-direction: column; justify-content: center; box-shadow: 0 16px 45px rgba(221, 153, 52, 0.1); backdrop-filter: blur(10px); overflow-wrap: anywhere; }
 .teaching-orbit__item > span { color: var(--color-saffron); font-family: var(--font-serif); font-size: 10px; }
 .teaching-orbit__item strong { margin: 6px 0 3px; color: var(--color-wine); font-family: var(--font-display); font-size: 21px; font-weight: 400; }
 .teaching-orbit__item small { color: var(--color-muted); font-family: var(--font-serif); font-size: 11px; font-style: italic; }
-.teaching-orbit__item--1 { top: 0; left: 4%; }
-.teaching-orbit__item--2 { top: 0; right: 0; }
-.teaching-orbit__item--3 { right: -3%; bottom: 24%; }
-.teaching-orbit__item--4 { bottom: 0; left: 0; }
-.teaching-orbit__item--5 { bottom: 24%; left: -3%; }
-.teaching-orbit__item--6 { bottom: -5%; left: 38%; }
-.teaching-orbit__item--7 { top: -5%; left: 43%; }
-.teaching-orbit__item--8 { top: 24%; right: -3%; }
-.teaching-orbit__item--9 { right: 0; bottom: 0; }
-.teaching-orbit__item--10 { top: 24%; left: -3%; }
-.teaching-orbit__item--11 { top: 42%; left: 4%; }
+.teaching-orbit__item--1 { grid-column: 1; grid-row: 1; }
+.teaching-orbit__item--2 { grid-column: 3; grid-row: 1; }
+.teaching-orbit__item--3 { grid-column: 4; grid-row: 2; }
+.teaching-orbit__item--4 { grid-column: 1; grid-row: 4; }
+.teaching-orbit__item--5 { grid-column: 2; grid-row: 4; }
+.teaching-orbit__item--6 { grid-column: 3; grid-row: 4; }
+.teaching-orbit__item--7 { grid-column: 2; grid-row: 1; }
+.teaching-orbit__item--8 { grid-column: 4; grid-row: 1; }
+.teaching-orbit__item--9 { grid-column: 4; grid-row: 3; }
+.teaching-orbit__item--10 { grid-column: 1; grid-row: 2; }
+.teaching-orbit__item--11 { grid-column: 1; grid-row: 3; }
 
 .brahma-yogam-section {
   background: var(--color-paper);

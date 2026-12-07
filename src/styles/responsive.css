@@ -226,10 +226,10 @@
   .chapter__body p { font-size: 16px; line-height: 1.8; }
   .chapter:last-child .chapter__body p:last-child { font-size: 26px; }
 
-  .teaching-orbit { display: grid; min-height: 0; border: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .teaching-orbit { display: grid; min-height: 0; padding: 0; border: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; gap: 12px; }
   .teaching-orbit::before, .teaching-orbit::after { display: none; }
-  .teaching-orbit__center { position: static; width: 116px; height: 116px; margin: 0 auto 20px; grid-column: 1 / -1; transform: none; }
-  .teaching-orbit__item { position: static; width: auto; min-height: 112px; padding: 14px; }
+  .teaching-orbit__center { position: static; width: 116px; height: 116px; margin: 0 auto 20px; grid-column: 1 / -1; grid-row: auto; transform: none; }
+  .teaching-orbit__item { position: static; width: auto; min-height: 112px; padding: 14px; grid-column: auto; grid-row: auto; }
   .teaching-orbit__item strong { font-size: 18px; }
 
   .brahma-yogam-section__hero,
