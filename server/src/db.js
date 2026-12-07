@@ -68,6 +68,14 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS guru_interview_videos_created_idx
       ON guru_interview_videos (created_at DESC, id DESC);
 
+    CREATE TABLE IF NOT EXISTS homepage_spiritual_image (
+      id SMALLINT PRIMARY KEY CHECK (id = 1),
+      file_name TEXT NOT NULL UNIQUE,
+      original_name TEXT NOT NULL,
+      file_size BIGINT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
     CREATE TABLE IF NOT EXISTS upcoming_activities (
       id BIGSERIAL PRIMARY KEY,
       title TEXT NOT NULL,

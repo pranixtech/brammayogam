@@ -11,6 +11,7 @@ import { AdminSubmissionsPanel } from '../components/admin/AdminSubmissionsPanel
 import { AdminFeedbackManager } from '../components/admin/AdminFeedbackManager'
 import { AdminDeekshaManager } from '../components/admin/AdminDeekshaManager'
 import { AdminEntryPopupManager } from '../components/admin/AdminEntryPopupManager'
+import { AdminSpiritualImageManager } from '../components/admin/AdminSpiritualImageManager'
 import { MainLogo } from '../components/common/MainLogo'
 import {
   createHomeVideo,
@@ -49,6 +50,7 @@ const MANAGER_TABS = [
   { id: 'youtube', label: 'Gallery Videos', group: 'Media', icon: '▶' },
   { id: 'home-videos', label: 'Home Videos', group: 'Media', icon: '◉' },
   { id: 'guru-interviews', label: 'Guru’s Interviews', group: 'Media', icon: '◌' },
+  { id: 'spiritual-image', label: 'Aadhi Nathar Image', group: 'Media', icon: '◆' },
   { id: 'quotes', label: 'Quotes', group: 'Content', icon: '“' },
   { id: 'ads', label: 'Ads', group: 'Content', icon: '✦' },
   { id: 'entry-popup', label: 'Entry Popup', group: 'Content', icon: '▤' },
@@ -425,6 +427,8 @@ function AdminDashboard({ admin, onLogout }) {
             deleteConfirmation="Remove this Guru interview from the homepage?"
           />
         )}
+
+        {activeManager === 'spiritual-image' && <AdminSpiritualImageManager />}
 
         {activeManager === 'quotes' && <AdminQuotesManager />}
 

@@ -281,6 +281,7 @@
   .admin-entry-popup__choice { grid-template-columns: 100px minmax(0, 1fr); }
   .admin-entry-popup__choice img { width: 100px; height: 78px; }
   .admin-entry-popup__current { grid-template-columns: 1fr; }
+  .admin-spiritual-image__current { grid-template-columns: 1fr; }
   .admin-upload__heading { align-items: flex-start; flex-direction: column; }
   .admin-upload__heading > p { text-align: left; }
   .admin-upload__fields { grid-template-columns: 1fr; }

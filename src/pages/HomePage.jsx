@@ -2,6 +2,7 @@ import { ChaptersSection } from '../sections/ChaptersSection'
 import { ContributionSection } from '../sections/ContributionSection'
 import { HeroSection } from '../sections/HeroSection'
 import { GuruInterviewsSection } from '../sections/GuruInterviewsSection'
+import { SpiritualImageSection } from '../sections/SpiritualImageSection'
 import { HomeVideosSection } from '../sections/HomeVideosSection'
 import { ImageSliderSection } from '../sections/ImageSliderSection'
 import { JourneySection } from '../sections/JourneySection'
@@ -26,6 +27,7 @@ export function HomePage() {
       <PlacesTicker />
       <ImageSliderSection />
       <GuruInterviewsSection />
+      <SpiritualImageSection />
       <QuotesSection />
       <ChaptersSection />
       <TeachingsSection />
