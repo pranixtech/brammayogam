@@ -1024,9 +1024,9 @@
 .admin-category-tabs button { padding: 0 0 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-muted); cursor: pointer; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
 .admin-category-tabs button.is-active { border-bottom-color: var(--color-wine); color: var(--color-wine); }
 
-.site-entry-popup { position: fixed; z-index: 400; inset: 0; display: grid; padding: clamp(14px, 3vw, 36px); background: rgba(22, 15, 12, 0.82); place-items: center; backdrop-filter: blur(7px); }
-.site-entry-popup__dialog { position: relative; display: grid; width: fit-content; max-width: min(1180px, 94vw); max-height: 90svh; overflow: hidden; border-radius: 10px; background: transparent; place-items: center; box-shadow: 0 30px 100px rgba(0, 0, 0, 0.5); }
-.site-entry-popup__dialog img { display: block; max-width: 100%; max-height: calc(90svh - 92px); border-radius: 10px 10px 0 0; object-fit: contain; }
+.site-entry-popup { position: fixed; z-index: 400; inset: 0; display: grid; padding: clamp(14px, 3vw, 36px); background: rgba(22, 15, 12, 0.58); place-items: center; backdrop-filter: blur(4px); }
+.site-entry-popup__dialog { position: relative; display: grid; width: fit-content; max-width: min(1180px, 94vw); max-height: 90svh; overflow: visible; border-radius: 10px; background: transparent; place-items: center; perspective: 1400px; transform-style: preserve-3d; }
+.site-entry-popup__dialog img { display: block; max-width: 100%; max-height: calc(90svh - 92px); border: 1px solid rgba(255, 255, 255, 0.32); border-radius: 10px; object-fit: contain; transform: perspective(1400px) rotateX(1.2deg) translateY(-6px); transform-origin: center bottom; box-shadow: 0 42px 85px rgba(0, 0, 0, 0.5), 0 16px 30px rgba(0, 0, 0, 0.34), 0 2px 0 rgba(255, 255, 255, 0.38) inset; }
 .site-entry-popup__close { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; width: 44px; height: 44px; padding: 0 0 3px; border: 2px solid #fff; border-radius: 50%; background: #2f2926; color: #fff; cursor: pointer; font: 34px/1 var(--font-body); place-items: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .site-entry-popup__close:focus-visible { outline: 3px solid var(--color-saffron); outline-offset: 3px; }
 .site-entry-popup__footer { display: flex; width: 100%; min-height: 74px; padding: 12px 18px; align-items: center; justify-content: center; background: transparent; }
