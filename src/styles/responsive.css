@@ -141,6 +141,20 @@
     border: 0;
     border-radius: 50%;
   }
+  .primary-navigation .social-community-link {
+    width: auto;
+    min-width: 0;
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1px solid #76655b;
+    border-radius: 999px;
+    background: #76655b;
+    color: #fff !important;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
 
 }
 
@@ -296,7 +310,7 @@
   .site-footer__identity { grid-column: auto; }
   .site-footer__brand { margin-bottom: 28px; }
   .site-footer h2 { margin-bottom: 20px; }
-  .site-footer__bottom p { text-align: left; }
+  .site-footer__bottom p { text-align: center; }
   .legal-page { padding-top: 128px; }
   .legal-page__toc ol { grid-template-columns: 1fr; }
   .legal-page__section { padding-left: 36px; }
