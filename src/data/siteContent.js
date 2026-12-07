@@ -42,6 +42,7 @@ export const TEACHING_AREAS = [
   { id: '04', title: 'Karma & Maya', subtitle: 'Cause and perception' },
   { id: '05', title: 'Inner transformation & life growth', subtitle: 'Evolving from within' },
   { id: '06', title: 'Manolaya Samadhi', subtitle: 'Mind dissolved in stillness' },
+  { id: '07', title: 'Universal Vibrations', subtitle: 'Resonance of creation' },
 ]
 
 export const FULL_JOURNEY_INTRO =
