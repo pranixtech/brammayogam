@@ -209,8 +209,8 @@
 
 .social-community-link {
   display: inline-flex;
-  min-height: 42px;
-  padding: 0 20px;
+  min-height: 34px;
+  padding: 0 14px;
   border: 1px solid #76655b;
   border-radius: 999px;
   align-items: center;
@@ -218,13 +218,14 @@
   background: #76655b;
   color: #fff;
   box-shadow: 0 12px 28px rgba(70, 49, 33, 0.16);
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.06em;
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
   text-transform: uppercase;
+  white-space: nowrap;
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 

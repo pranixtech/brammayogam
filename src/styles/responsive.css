@@ -309,7 +309,7 @@
     width: 52px;
     height: 52px;
   }
-  .social-community-link { max-width: 210px; min-height: 40px; padding-inline: 15px; font-size: 10px; }
+  .social-community-link { max-width: 200px; min-height: 34px; padding-inline: 12px; font-size: 8px; }
   .header-language {
     right: auto;
     bottom: calc(env(safe-area-inset-bottom) + 16px);
