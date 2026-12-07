@@ -1018,10 +1018,24 @@
 .admin-category-tabs button.is-active { border-bottom-color: var(--color-wine); color: var(--color-wine); }
 
 .site-entry-popup { position: fixed; z-index: 400; inset: 0; display: grid; padding: clamp(14px, 3vw, 36px); background: rgba(22, 15, 12, 0.82); place-items: center; backdrop-filter: blur(7px); }
-.site-entry-popup__dialog { position: relative; display: grid; max-width: min(1180px, 94vw); max-height: 90svh; place-items: center; }
-.site-entry-popup__dialog img { display: block; max-width: 100%; max-height: 90svh; border-radius: 10px; object-fit: contain; box-shadow: 0 30px 100px rgba(0, 0, 0, 0.5); }
-.site-entry-popup__close { position: absolute; z-index: 1; top: -18px; right: -18px; display: grid; width: 44px; height: 44px; padding: 0 0 3px; border: 2px solid #fff; border-radius: 50%; background: #2f2926; color: #fff; cursor: pointer; font: 34px/1 var(--font-body); place-items: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.site-entry-popup__dialog { position: relative; display: grid; width: fit-content; max-width: min(1180px, 94vw); max-height: 90svh; overflow: hidden; border-radius: 10px; background: #fffdf8; place-items: center; box-shadow: 0 30px 100px rgba(0, 0, 0, 0.5); }
+.site-entry-popup__dialog img { display: block; max-width: 100%; max-height: calc(90svh - 92px); border-radius: 10px 10px 0 0; object-fit: contain; }
+.site-entry-popup__close { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; width: 44px; height: 44px; padding: 0 0 3px; border: 2px solid #fff; border-radius: 50%; background: #2f2926; color: #fff; cursor: pointer; font: 34px/1 var(--font-body); place-items: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 .site-entry-popup__close:focus-visible { outline: 3px solid var(--color-saffron); outline-offset: 3px; }
+.site-entry-popup__footer { display: flex; width: 100%; min-height: 82px; padding: 14px 18px; align-items: center; justify-content: space-between; gap: 20px; }
+.site-entry-popup__footer > div { display: grid; min-width: 0; gap: 4px; }
+.site-entry-popup__footer strong { color: var(--color-wine); font-size: 16px; line-height: 1.35; }
+.site-entry-popup__footer span { color: var(--color-muted); font-size: 12px; }
+.site-entry-popup__footer a { min-width: 128px; min-height: 46px; padding: 0 20px; border-radius: 3px; background: var(--color-saffron); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; letter-spacing: 0.1em; text-decoration: none; text-transform: uppercase; }
+.site-entry-popup__footer a:focus-visible { outline: 3px solid rgba(221, 153, 52, 0.35); outline-offset: 3px; }
+.admin-entry-popup__choices { display: grid; margin-bottom: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.admin-entry-popup__choice { position: relative; display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--color-line); border-radius: 6px; background: #fffdf8; cursor: pointer; grid-template-columns: 118px minmax(0, 1fr); align-items: center; }
+.admin-entry-popup__choice.is-selected { border-color: var(--color-saffron); box-shadow: inset 0 0 0 1px var(--color-saffron); }
+.admin-entry-popup__choice input { position: absolute; top: 10px; left: 10px; width: 20px; height: 20px; accent-color: var(--color-saffron); }
+.admin-entry-popup__choice img { width: 118px; height: 90px; object-fit: cover; background: #241b17; }
+.admin-entry-popup__choice > span { display: grid; min-width: 0; padding: 14px; gap: 7px; }
+.admin-entry-popup__choice strong { color: var(--color-wine); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.admin-entry-popup__choice small { color: var(--color-muted); font-size: 11px; line-height: 1.4; }
 .admin-entry-popup__current { display: grid; overflow: hidden; border: 1px solid var(--color-line); border-radius: 8px; background: #fffdf8; grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.5fr); }
 .admin-entry-popup__current img { width: 100%; max-height: 560px; object-fit: contain; background: #241b17; }
 .admin-entry-popup__current > div { display: flex; padding: 24px; align-items: flex-start; justify-content: space-between; flex-direction: column; gap: 20px; }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { confirmRegistrationPayment, createRegistrationPaymentOrder } from '../services/submissionsApi'
@@ -66,6 +67,8 @@ function openRazorpayCheckout(order, description) {
 
 export function RegistrationPage() {
   const { language, t } = useLanguage()
+  const [searchParams] = useSearchParams()
+  const requestedClassId = searchParams.get('classId')
   const [form, setForm] = useState(EMPTY_FORM)
   const [accountFullName, setAccountFullName] = useState('')
   const [accountPhone, setAccountPhone] = useState('')
@@ -78,31 +81,38 @@ export function RegistrationPage() {
   const [paymentStep, setPaymentStep] = useState('')
   const [previewClass, setPreviewClass] = useState(null)
   const [paidClassIds, setPaidClassIds] = useState(() => new Set())
+  const [accountResolved, setAccountResolved] = useState(false)
   const [isFormHighlighted, setIsFormHighlighted] = useState(false)
   const registrationFormRef = useRef(null)
+  const entrySelectionApplied = useRef(false)
   const countryOptions = useMemo(() => getCountryOptions(language), [language])
   const selectedClass = classes.find((item) => item.id === form.classId)
 
   useEffect(() => {
     const controller = new AbortController()
-    getUserDashboard(controller.signal).then(({ user, classRegistrations = [] }) => {
-      setAccountFullName(user.fullName || '')
-      setAccountPhone(user.whatsappNumber || user.phone || '')
-      setAccountEmail(user.email || '')
-      setPaidClassIds(new Set(
-        classRegistrations
-          .filter((item) => ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) && item.classId)
-          .map((item) => String(item.classId)),
-      ))
-      setForm((current) => ({
-        ...current,
-        fullName: user.fullName,
-        email: user.email || '',
-        phone: user.whatsappNumber || user.phone || '',
-        city: current.city || user.city || '',
-        country: current.country || user.country || '',
-      }))
-    }).catch(() => undefined)
+    getUserDashboard(controller.signal)
+      .then(({ user, classRegistrations = [] }) => {
+        setAccountFullName(user.fullName || '')
+        setAccountPhone(user.whatsappNumber || user.phone || '')
+        setAccountEmail(user.email || '')
+        setPaidClassIds(new Set(
+          classRegistrations
+            .filter((item) => ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) && item.classId)
+            .map((item) => String(item.classId)),
+        ))
+        setForm((current) => ({
+          ...current,
+          fullName: user.fullName,
+          email: user.email || '',
+          phone: user.whatsappNumber || user.phone || '',
+          city: current.city || user.city || '',
+          country: current.country || user.country || '',
+        }))
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) setAccountResolved(true)
+      })
     return () => controller.abort()
   }, [])
 
@@ -152,6 +162,25 @@ export function RegistrationPage() {
     const timeout = window.setTimeout(() => setIsFormHighlighted(false), 1800)
     return () => window.clearTimeout(timeout)
   }, [isFormHighlighted])
+
+  useEffect(() => {
+    if (entrySelectionApplied.current || !accountResolved || !requestedClassId || !classes.length) return
+    const requestedClass = classes.find((item) => String(item.id) === String(requestedClassId))
+    if (!requestedClass) return
+    const frame = window.requestAnimationFrame(() => {
+      if (entrySelectionApplied.current) return
+      entrySelectionApplied.current = true
+      if (paidClassIds.has(String(requestedClass.id))) {
+        setStatus({ type: 'error', text: t('forms.alreadyPaidClassError') })
+        return
+      }
+      setForm((current) => ({ ...current, classId: requestedClass.id }))
+      setIsFormHighlighted(true)
+      registrationFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      registrationFormRef.current?.focus({ preventScroll: true })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [accountResolved, classes, paidClassIds, requestedClassId, t])
 
   const selectClass = (classId) => {
     if (paidClassIds.has(String(classId))) {

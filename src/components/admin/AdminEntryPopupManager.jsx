@@ -1,19 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { deleteEntryPopup, getEntryPopup, uploadEntryPopup } from '../../services/entryPopupApi'
+import { useEffect, useState } from 'react'
+import { getAdminUpcomingClasses } from '../../services/classesApi'
+import { deleteEntryPopup, getEntryPopup, publishEntryPopup } from '../../services/entryPopupApi'
+
+const formatFee = (amount) => `₹${Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
 export function AdminEntryPopupManager() {
   const [popup, setPopup] = useState(null)
-  const [file, setFile] = useState(null)
+  const [classes, setClasses] = useState([])
+  const [selectedClassId, setSelectedClassId] = useState('')
   const [message, setMessage] = useState({ type: '', text: '' })
   const [isLoading, setIsLoading] = useState(true)
-  const [isUploading, setIsUploading] = useState(false)
-  const fileInput = useRef(null)
-  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file])
+  const [isPublishing, setIsPublishing] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    getEntryPopup(controller.signal)
-      .then((payload) => setPopup(payload.popup))
+    Promise.all([
+      getEntryPopup(controller.signal),
+      getAdminUpcomingClasses(controller.signal),
+    ])
+      .then(([popupPayload, classesPayload]) => {
+        setPopup(popupPayload.popup)
+        setClasses(classesPayload.classes)
+        setSelectedClassId(popupPayload.popup?.classId || '')
+      })
       .catch((error) => {
         if (error.name !== 'AbortError') setMessage({ type: 'error', text: error.message })
       })
@@ -23,27 +32,19 @@ export function AdminEntryPopupManager() {
     return () => controller.abort()
   }, [])
 
-  useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-  }, [previewUrl])
-
-  const handleUpload = async (event) => {
+  const handlePublish = async (event) => {
     event.preventDefault()
-    if (!file) return
-    const formData = new FormData()
-    formData.append('image', file)
-    setIsUploading(true)
+    if (!selectedClassId) return
+    setIsPublishing(true)
     setMessage({ type: '', text: '' })
     try {
-      const payload = await uploadEntryPopup(formData)
+      const payload = await publishEntryPopup(selectedClassId)
       setPopup(payload.popup)
-      setFile(null)
-      if (fileInput.current) fileInput.current.value = ''
-      setMessage({ type: 'success', text: 'Entry popup image published successfully.' })
+      setMessage({ type: 'success', text: `${payload.popup.title} is now published as the entry popup.` })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
     } finally {
-      setIsUploading(false)
+      setIsPublishing(false)
     }
   }
 
@@ -53,6 +54,7 @@ export function AdminEntryPopupManager() {
     try {
       await deleteEntryPopup()
       setPopup(null)
+      setSelectedClassId('')
       setMessage({ type: 'success', text: 'Entry popup removed.' })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
@@ -61,32 +63,49 @@ export function AdminEntryPopupManager() {
 
   return (
     <div className="admin-entry-popup">
-      <form className="admin-upload" onSubmit={handleUpload}>
+      <form className="admin-upload" onSubmit={handlePublish}>
         <div className="admin-upload__heading">
           <div><p className="section-kicker">Visitor announcement</p><h2>Entry Popup</h2></div>
-          <p>Upload one promotional image. It appears once per browser session when a visitor enters the public site.</p>
+          <p>Select one published Upcoming Class. Its current image and details will be used in the visitor popup.</p>
         </div>
-        <div className="admin-upload__fields">
-          <label className="admin-file-picker">
-            <span>{file ? file.name : popup ? 'Choose replacement image' : 'Choose popup image'}</span>
-            <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-          </label>
-          <p className="admin-ads__guidance">JPG, PNG or WebP · up to 10 MB · landscape images work best</p>
-          <button className="admin-button admin-button--primary" type="submit" disabled={!file || isUploading}>{isUploading ? 'Publishing…' : popup ? 'Replace popup' : 'Publish popup'}</button>
-        </div>
-        {previewUrl && <figure className="admin-class-preview"><img src={previewUrl} alt="Selected popup preview" /><figcaption><strong>New popup preview</strong><span>{file.name} · {(file.size / (1024 * 1024)).toFixed(2)} MB</span></figcaption></figure>}
+
+        {isLoading ? <p className="admin-empty-state">Loading upcoming classes…</p> : classes.length ? (
+          <div className="admin-entry-popup__choices" role="radiogroup" aria-label="Choose upcoming class for entry popup">
+            {classes.map((item) => {
+              const isSelected = selectedClassId === item.id
+              return (
+                <label className={`admin-entry-popup__choice${isSelected ? ' is-selected' : ''}`} key={item.id}>
+                  <input type="radio" name="entryPopupClass" value={item.id} checked={isSelected} onChange={() => setSelectedClassId(item.id)} />
+                  <img src={item.image} alt="" loading="lazy" />
+                  <span>
+                    <strong>{item.title}</strong>
+                    <small>{item.feeAmount == null ? 'Fee not configured' : formatFee(item.feeAmount)}{item.nonRefundable ? ' · Non-refundable' : ''}</small>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        ) : <p className="admin-empty-state">Add an Upcoming Class before publishing an entry popup.</p>}
+
+        <button className="admin-button admin-button--primary" type="submit" disabled={!selectedClassId || isPublishing}>
+          {isPublishing ? 'Publishing…' : popup ? 'Update entry popup' : 'Publish entry popup'}
+        </button>
       </form>
 
       {message.text && <p className={`admin-message admin-message--${message.type}`} role="status">{message.text}</p>}
 
       <section className="admin-photo-list" aria-live="polite">
         <div className="admin-photo-list__heading"><h2>Current popup</h2><span>{popup ? 'Active' : 'Not published'}</span></div>
-        {isLoading ? <p className="admin-empty-state">Loading popup…</p> : popup ? (
+        {popup ? (
           <article className="admin-entry-popup__current">
-            <img src={popup.image} alt="Current visitor entry popup" />
-            <div><p>This image is currently shown to visitors once per browser session.</p><button type="button" onClick={handleDelete}>Remove popup</button></div>
+            <img src={popup.image} alt={popup.title} />
+            <div>
+              <div><strong>{popup.title}</strong><p>{popup.feeAmount == null ? 'Fee not configured' : formatFee(popup.feeAmount)}{popup.nonRefundable ? ' · Non-refundable' : ''}</p></div>
+              <p>This Upcoming Class is shown to visitors once per browser session.</p>
+              <button type="button" onClick={handleDelete}>Remove popup</button>
+            </div>
           </article>
-        ) : <p className="admin-empty-state">No entry popup is currently published.</p>}
+        ) : !isLoading && <p className="admin-empty-state">No entry popup is currently published.</p>}
       </section>
     </div>
   )

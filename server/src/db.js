@@ -110,11 +110,20 @@ export async function initializeDatabase() {
 
     CREATE TABLE IF NOT EXISTS site_entry_popup (
       id SMALLINT PRIMARY KEY CHECK (id = 1),
-      file_name TEXT NOT NULL UNIQUE,
-      original_name TEXT NOT NULL,
-      file_size BIGINT NOT NULL,
+      class_id BIGINT UNIQUE REFERENCES upcoming_classes(id) ON DELETE CASCADE,
+      file_name TEXT UNIQUE,
+      original_name TEXT,
+      file_size BIGINT,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE site_entry_popup
+      ADD COLUMN IF NOT EXISTS class_id BIGINT REFERENCES upcoming_classes(id) ON DELETE CASCADE;
+
+    ALTER TABLE site_entry_popup
+      ALTER COLUMN file_name DROP NOT NULL,
+      ALTER COLUMN original_name DROP NOT NULL,
+      ALTER COLUMN file_size DROP NOT NULL;
 
     CREATE TABLE IF NOT EXISTS quote_images (
       id BIGSERIAL PRIMARY KEY,
