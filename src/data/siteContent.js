@@ -46,6 +46,7 @@ export const TEACHING_AREAS = [
   { id: '08', title: 'Journey of Divine Light', subtitle: 'Guided by inner radiance' },
   { id: '09', title: 'True Wisdom Education', subtitle: 'Knowledge that awakens' },
   { id: '10', title: 'State of Moksha (Liberation)', subtitle: 'Freedom beyond bondage' },
+  { id: '11', title: 'Inner Peace and Emotional Freedom', subtitle: 'Calm beyond inner conflict' },
 ]
 
 export const FULL_JOURNEY_INTRO =
