@@ -12,6 +12,7 @@ import { AdminFeedbackManager } from '../components/admin/AdminFeedbackManager'
 import { AdminDeekshaManager } from '../components/admin/AdminDeekshaManager'
 import { AdminEntryPopupManager } from '../components/admin/AdminEntryPopupManager'
 import { AdminSpiritualImageManager } from '../components/admin/AdminSpiritualImageManager'
+import { AdminHeroImagesManager } from '../components/admin/AdminHeroImagesManager'
 import { MainLogo } from '../components/common/MainLogo'
 import {
   createHomeVideo,
@@ -47,6 +48,7 @@ const CATEGORIES = [
 
 const MANAGER_TABS = [
   { id: 'photos', label: 'Photos', group: 'Media', icon: '▦' },
+  { id: 'hero-images', label: 'Hero Slider', group: 'Media', icon: '▰' },
   { id: 'youtube', label: 'Gallery Videos', group: 'Media', icon: '▶' },
   { id: 'home-videos', label: 'Home Videos', group: 'Media', icon: '◉' },
   { id: 'guru-interviews', label: 'Guru’s Interviews', group: 'Media', icon: '◌' },
@@ -380,6 +382,8 @@ function AdminDashboard({ admin, onLogout }) {
           )}
         </section>
         </>}
+
+        {activeManager === 'hero-images' && <AdminHeroImagesManager />}
 
         {activeManager === 'youtube' && (
           <AdminVideoManager
