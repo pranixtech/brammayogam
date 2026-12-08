@@ -1,4 +1,5 @@
 import { ChaptersSection } from '../sections/ChaptersSection'
+import { SHOW_CONTRIBUTIONS } from '../data/siteContent'
 import { ContributionSection } from '../sections/ContributionSection'
 import { HeroSection } from '../sections/HeroSection'
 import { GuruInterviewsSection } from '../sections/GuruInterviewsSection'
@@ -22,7 +23,7 @@ export function HomePage() {
       <JourneySection />
       <UpcomingActivitiesSection />
       <HomeVideosSection />
-      <ContributionSection />
+      {SHOW_CONTRIBUTIONS && <ContributionSection />}
       <YogiEncounterSection />
       <PlacesTicker />
       <ImageSliderSection />
