@@ -31,9 +31,13 @@ export function DonationPayment() {
   const validAmount = Number.isFinite(numericAmount) && numericAmount >= 1 && numericAmount <= 500000
   const upiLink = useMemo(() => {
     if (!settings) return ''
-    const parameters = new URLSearchParams({ pa: settings.upiId, pn: settings.organizationName, cu: 'INR' })
-    if (validAmount) parameters.set('am', numericAmount.toFixed(2))
-    return `upi://pay?${parameters.toString()}`
+    const parameters = [
+      `pa=${encodeURIComponent(settings.upiId)}`,
+      `pn=${encodeURIComponent(settings.organizationName)}`,
+      'cu=INR',
+    ]
+    if (validAmount) parameters.push(`am=${numericAmount.toFixed(2)}`)
+    return `upi://pay?${parameters.join('&')}`
   }, [numericAmount, settings, validAmount])
 
   useEffect(() => {
@@ -158,6 +162,7 @@ export function DonationPayment() {
                         <img src={settings.qrImage || registrationPaymentQr} alt={t('donation.qrAlt')} />
                         <p className="donation-upi__number">7904705601</p>
                       </div>
+                      <p className="donation-upi__bank-note">{t('donation.authorizedBankAccount')}</p>
                     </div>
                     <div className="donation-upi__details">
                       <h4>{settings.organizationName}</h4>
@@ -165,6 +170,7 @@ export function DonationPayment() {
                       <div className="donation-copy-row"><code>{settings.upiId}</code><button type="button" onClick={() => copyValue(settings.upiId, 'UPI ID')}>{t('donation.copyUpi')}</button></div>
                       <a className="donation-upi__open" href={upiLink}>{t('donation.openUpi')}</a>
                       <small>{t('donation.noAutoVerification')}</small>
+                      <small>{t('donation.failedUpiHelp')}</small>
                     </div>
                   </section>
                 ) : (
@@ -175,6 +181,7 @@ export function DonationPayment() {
                       <div><dt>{t('donation.bankName')}</dt><dd>{settings.bankName}</dd></div>
                       <div><dt>{t('donation.accountNumber')}</dt><dd><span>{settings.accountNumber}</span><button type="button" onClick={() => copyValue(settings.accountNumber, t('donation.accountNumber'))}>{t('donation.copy')}</button></dd></div>
                       <div><dt>{t('donation.ifsc')}</dt><dd><span>{settings.ifsc}</span><button type="button" onClick={() => copyValue(settings.ifsc, 'IFSC')}>{t('donation.copy')}</button></dd></div>
+                      {settings.swiftCode && <div><dt>{t('donation.swiftCode')}</dt><dd><span>{settings.swiftCode}</span><button type="button" onClick={() => copyValue(settings.swiftCode, t('donation.swiftCode'))}>{t('donation.copy')}</button></dd></div>}
                       <div><dt>{t('donation.branch')}</dt><dd>{settings.branch}</dd></div>
                       {settings.accountType && <div><dt>{t('donation.accountType')}</dt><dd>{settings.accountType}</dd></div>}
                     </dl>

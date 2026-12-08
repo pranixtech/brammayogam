@@ -8,7 +8,7 @@ import {
 
 const EMPTY_SETTINGS = {
   organizationName: '', upiId: '', bankName: '', accountName: '',
-  accountNumber: '', ifsc: '', branch: '', accountType: '', qrImage: null,
+  accountNumber: '', ifsc: '', swiftCode: '', branch: '', accountType: '', qrImage: null,
 }
 
 export function AdminBankDetailsManager() {
@@ -110,6 +110,7 @@ export function AdminBankDetailsManager() {
           <label><span>Bank name</span><input name="bankName" value={settings.bankName} maxLength={160} required onChange={updateSetting} /></label>
           <label><span>Account number</span><input name="accountNumber" value={settings.accountNumber} maxLength={34} required onChange={updateSetting} /></label>
           <label><span>IFSC</span><input name="ifsc" value={settings.ifsc} maxLength={20} required onChange={updateSetting} /></label>
+          <label><span>SWIFT Code (BIC) · optional</span><input name="swiftCode" value={settings.swiftCode ?? ''} maxLength={11} autoCapitalize="characters" onChange={updateSetting} /></label>
           <label><span>Branch</span><input name="branch" value={settings.branch} maxLength={160} required onChange={updateSetting} /></label>
           <label><span>Account type</span><input name="accountType" value={settings.accountType} maxLength={80} placeholder="Savings / Current" onChange={updateSetting} /></label>
         </div>

@@ -191,6 +191,7 @@ export async function initializeDatabase() {
       account_name TEXT NOT NULL,
       account_number TEXT NOT NULL,
       ifsc TEXT NOT NULL,
+      swift_code TEXT NOT NULL DEFAULT '',
       branch TEXT NOT NULL,
       account_type TEXT NOT NULL DEFAULT '',
       updated_by TEXT,
@@ -198,6 +199,7 @@ export async function initializeDatabase() {
     );
 
     ALTER TABLE donation_settings ADD COLUMN IF NOT EXISTS qr_file_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE donation_settings ADD COLUMN IF NOT EXISTS swift_code TEXT NOT NULL DEFAULT '';
 
     INSERT INTO donation_settings
       (id, organization_name, upi_id, bank_name, account_name, account_number, ifsc, branch, account_type)

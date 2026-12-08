@@ -28,6 +28,7 @@
 .donation-upi__qr-placeholder { color: var(--color-muted); font-weight: 800; }
 .donation-upi__qr-block { display: grid; align-content: start; }
 .donation-upi__number { position: absolute; top: 85%; left: 50%; margin: 8px 0 0; color: #1f1f1f; font-size: clamp(13px, 2vw, 18px); font-weight: 800; letter-spacing: 0.08em; text-align: center; transform: translate(-50%, -50%); white-space: nowrap; }
+.donation-upi__bank-note { margin: 12px 0 0; color: var(--color-wine); font-size: 12px; font-weight: 700; line-height: 1.5; text-align: center; }
 .donation-upi__details h4 { margin: 0; color: var(--color-wine); font-size: 22px; }
 .donation-upi__details > p { margin: 8px 0 18px; color: var(--color-muted); line-height: 1.6; }
 .donation-copy-row { display: flex; min-width: 0; align-items: stretch; }

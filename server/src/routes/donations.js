@@ -65,6 +65,7 @@ function toSettings(row) {
     accountName: row.account_name,
     accountNumber: row.account_number,
     ifsc: row.ifsc,
+    swiftCode: row.swift_code,
     branch: row.branch,
     accountType: row.account_type,
     qrImage: row.qr_file_name ? `/uploads/${row.qr_file_name}` : null,
@@ -92,7 +93,7 @@ function toDonation(row) {
 router.get('/donation-settings', async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT organization_name, upi_id, bank_name, account_name, account_number, ifsc, branch, account_type, qr_file_name
+      `SELECT organization_name, upi_id, bank_name, account_name, account_number, ifsc, swift_code, branch, account_type, qr_file_name
        FROM donation_settings WHERE id = 1`,
     )
     response.set('Cache-Control', 'no-store, no-cache, must-revalidate')
@@ -139,7 +140,7 @@ router.post('/donations', submissionLimiter, async (request, response, next) => 
 router.get('/admin/donation-settings', authenticateAdmin, async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT organization_name, upi_id, bank_name, account_name, account_number, ifsc, branch, account_type, qr_file_name
+      `SELECT organization_name, upi_id, bank_name, account_name, account_number, ifsc, swift_code, branch, account_type, qr_file_name
        FROM donation_settings WHERE id = 1`,
     )
     return response.json({ settings: toSettings(rows[0]) })
@@ -155,6 +156,7 @@ router.put('/admin/donation-settings', authenticateAdmin, async (request, respon
   const accountName = cleanText(request.body?.accountName, 160)
   const accountNumber = String(request.body?.accountNumber ?? '').trim().replace(/\s+/g, '').slice(0, 34)
   const ifsc = String(request.body?.ifsc ?? '').trim().toUpperCase().slice(0, 20)
+  const swiftCode = String(request.body?.swiftCode ?? '').trim().toUpperCase()
   const branch = cleanText(request.body?.branch, 160)
   const accountType = cleanText(request.body?.accountType, 80)
 
@@ -163,17 +165,18 @@ router.put('/admin/donation-settings', authenticateAdmin, async (request, respon
   if (bankName.length < 2 || accountName.length < 2) return response.status(400).json({ message: 'Enter the bank and account names.' })
   if (!/^[A-Z0-9]{6,34}$/i.test(accountNumber)) return response.status(400).json({ message: 'Enter a valid account number.' })
   if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return response.status(400).json({ message: 'Enter a valid IFSC code.' })
+  if (swiftCode && !/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(swiftCode)) return response.status(400).json({ message: 'Enter a valid 8 or 11 character SWIFT/BIC code.' })
   if (branch.length < 2) return response.status(400).json({ message: 'Enter the bank branch.' })
 
   try {
     const { rows } = await pool.query(
       `UPDATE donation_settings
        SET organization_name = $1, upi_id = $2, bank_name = $3, account_name = $4,
-           account_number = $5, ifsc = $6, branch = $7, account_type = $8,
-           updated_by = $9, updated_at = NOW()
+           account_number = $5, ifsc = $6, swift_code = $7, branch = $8, account_type = $9,
+           updated_by = $10, updated_at = NOW()
        WHERE id = 1
-       RETURNING organization_name, upi_id, bank_name, account_name, account_number, ifsc, branch, account_type, qr_file_name`,
-      [organizationName, upiId, bankName, accountName, accountNumber, ifsc, branch, accountType, request.admin.username],
+       RETURNING organization_name, upi_id, bank_name, account_name, account_number, ifsc, swift_code, branch, account_type, qr_file_name`,
+      [organizationName, upiId, bankName, accountName, accountNumber, ifsc, swiftCode, branch, accountType, request.admin.username],
     )
     return response.json({ settings: toSettings(rows[0]) })
   } catch (error) {
@@ -202,7 +205,7 @@ router.post('/admin/donation-settings/qr', authenticateAdmin, qrUpload.single('q
       `UPDATE donation_settings
        SET qr_file_name = $1, updated_by = $2, updated_at = NOW()
        WHERE id = 1
-       RETURNING organization_name, upi_id, bank_name, account_name, account_number, ifsc, branch, account_type, qr_file_name`,
+       RETURNING organization_name, upi_id, bank_name, account_name, account_number, ifsc, swift_code, branch, account_type, qr_file_name`,
       [fileName, request.admin.username],
     )
     const previousFileName = existing.rows[0]?.qr_file_name
