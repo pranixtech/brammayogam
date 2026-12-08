@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../../i18n/useLanguage'
 import registrationPaymentQr from '../../assets/class-registration-upi-qr.png'
@@ -29,17 +29,6 @@ export function DonationPayment() {
 
   const numericAmount = Number(amount)
   const validAmount = Number.isFinite(numericAmount) && numericAmount >= 1 && numericAmount <= 500000
-  const upiLink = useMemo(() => {
-    if (!settings) return ''
-    const parameters = [
-      `pa=${encodeURIComponent(settings.upiId)}`,
-      `pn=${encodeURIComponent(settings.organizationName)}`,
-      'cu=INR',
-    ]
-    if (validAmount) parameters.push(`am=${numericAmount.toFixed(2)}`)
-    return `upi://pay?${parameters.join('&')}`
-  }, [numericAmount, settings, validAmount])
-
   useEffect(() => {
     let controller
     const loadSettings = () => {
@@ -168,7 +157,6 @@ export function DonationPayment() {
                       <h4>{settings.organizationName}</h4>
                       <p>{t('donation.scanQr')}</p>
                       <div className="donation-copy-row"><code>{settings.upiId}</code><button type="button" onClick={() => copyValue(settings.upiId, 'UPI ID')}>{t('donation.copyUpi')}</button></div>
-                      <a className="donation-upi__open" href={upiLink}>{t('donation.openUpi')}</a>
                       <small>{t('donation.noAutoVerification')}</small>
                       <small>{t('donation.failedUpiHelp')}</small>
                     </div>
