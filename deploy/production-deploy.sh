@@ -32,6 +32,12 @@ fi
 test -s "$APP_DIR/.env"
 install -d -m 700 "$BACKUP_DIR"
 
+# Build the API from the release before replacing the live source. This catches
+# missing imports and other image-build failures while the current site stays up.
+API_IMAGE=$(docker build --quiet -f "$RELEASE_DIR/source/server/Dockerfile" \
+  "$RELEASE_DIR/source/server")
+docker run --rm --network none "$API_IMAGE" node --input-type=module -e "await import('./src/app.js')"
+
 # Keep a database snapshot on the VPS before deploying new application code.
 docker compose -f "$APP_DIR/docker-compose.vps.yml" --project-directory "$APP_DIR" \
   exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \

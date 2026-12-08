@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
-import { getCountryOptions } from '../../../src/data/countries.js'
+import { getCountryOptions } from '../data/countries.js'
 
 const router = Router()
 const PAGE_SIZE = 25
