@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getCountryName } from '../../data/countries'
 import { getAdminUsers, setAdminUserAccess } from '../../services/adminUsersApi'
 
@@ -13,9 +13,7 @@ function formatPhone(value) {
 
 export function AdminUsersManager() {
   const [searchInput, setSearchInput] = useState('')
-  const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [refreshKey, setRefreshKey] = useState(0)
   const [users, setUsers] = useState([])
   const [hasMore, setHasMore] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -23,32 +21,39 @@ export function AdminUsersManager() {
   const [reason, setReason] = useState('')
   const [busyId, setBusyId] = useState('')
   const [message, setMessage] = useState({ type: '', text: '' })
+  const activeRequest = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    getAdminUsers(search, page, controller.signal)
-      .then((payload) => {
-        setUsers(payload.users)
-        setHasMore(payload.hasMore)
-        setMessage({ type: '', text: '' })
-      })
-      .catch((error) => {
-        if (error.name !== 'AbortError') {
+    activeRequest.current = controller
+    const timer = window.setTimeout(() => {
+      getAdminUsers(searchInput.trim(), page, controller.signal)
+        .then((payload) => {
+          if (controller.signal.aborted) return
+          setUsers(payload.users)
+          setHasMore(payload.hasMore)
+          setMessage({ type: '', text: '' })
+        })
+        .catch((error) => {
+          if (controller.signal.aborted || error.name === 'AbortError') return
           setUsers([])
           setHasMore(false)
           setMessage({ type: 'error', text: error.message })
-        }
-      })
-      .finally(() => { if (!controller.signal.aborted) setIsLoading(false) })
-    return () => controller.abort()
-  }, [search, page, refreshKey])
+        })
+        .finally(() => { if (!controller.signal.aborted) setIsLoading(false) })
+    }, searchInput.trim() ? 250 : 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+      if (activeRequest.current === controller) activeRequest.current = null
+    }
+  }, [searchInput, page])
 
-  const searchUsers = (event) => {
-    event.preventDefault()
+  const changeSearch = (value) => {
+    activeRequest.current?.abort()
     setIsLoading(true)
     setPage(1)
-    setSearch(searchInput.trim())
-    setRefreshKey((current) => current + 1)
+    setSearchInput(value)
     setEditingId('')
   }
 
@@ -73,14 +78,13 @@ export function AdminUsersManager() {
         <p>Search accounts and manage sign-in access. A blocked user sees the reason when they try to sign in.</p>
       </div>
 
-      <form className="admin-users__search" role="search" onSubmit={searchUsers}>
-        <label htmlFor="admin-users-search">Search users</label>
+      <div className="admin-users__search" role="search">
+        <label htmlFor="admin-users-search">Filter users</label>
         <div>
-          <input id="admin-users-search" type="search" value={searchInput} maxLength={100} placeholder="Name, phone, WhatsApp, email, city, country or registration ID" onChange={(event) => setSearchInput(event.target.value)} />
-          <button type="submit">Search</button>
-          {search && <button type="button" onClick={() => { setSearchInput(''); setSearch(''); setPage(1); setRefreshKey((current) => current + 1); setIsLoading(true) }}>Clear</button>}
+          <input id="admin-users-search" type="search" value={searchInput} maxLength={100} placeholder="Name, phone, WhatsApp, email, city, country or registration ID" onChange={(event) => changeSearch(event.target.value)} />
+          {searchInput && <button type="button" onClick={() => changeSearch('')}>Clear</button>}
         </div>
-      </form>
+      </div>
 
       {message.text && <p className={`admin-message admin-message--${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
       {isLoading ? <p className="admin-empty-state" role="status">Loading users…</p> : users.length ? (
