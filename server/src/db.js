@@ -202,8 +202,12 @@ export async function initializeDatabase() {
     INSERT INTO donation_settings
       (id, organization_name, upi_id, bank_name, account_name, account_number, ifsc, branch, account_type)
     VALUES
-      (1, 'Brahmam Foundation', 'organization@upi', 'YOUR BANK', 'Brahmam Foundation', '000000000000', 'ABCD0123456', 'YOUR BRANCH', 'Savings')
+      (1, 'Brahmam Foundation', '7904705601@axl', 'YOUR BANK', 'Brahmam Foundation', '000000000000', 'ABCD0123456', 'YOUR BRANCH', 'Savings')
     ON CONFLICT (id) DO NOTHING;
+
+    UPDATE donation_settings
+       SET upi_id = '7904705601@axl', updated_at = NOW()
+     WHERE id = 1 AND upi_id = 'organization@upi';
 
     CREATE TABLE IF NOT EXISTS donations (
       id BIGSERIAL PRIMARY KEY,
