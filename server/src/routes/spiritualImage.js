@@ -5,8 +5,9 @@ import { Router } from 'express'
 import multer from 'multer'
 import sharp from 'sharp'
 import { config } from '../config.js'
-import { DEFAULT_AADHI_NATHAR_DESCRIPTION } from '../data/spiritualImage.js'
+import { DEFAULT_AADHI_NATHAR_DESCRIPTION, DEFAULT_AADHI_NATHAR_DESCRIPTION_EN } from '../data/spiritualImage.js'
 import { pool } from '../db.js'
+import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 
 const router = Router()
@@ -22,9 +23,15 @@ const upload = multer({
 
 function toSpiritualImage(row) {
   const fileName = String(row?.file_name ?? '').trim()
+  const description = String(row?.description ?? '').trim() || DEFAULT_AADHI_NATHAR_DESCRIPTION
+  const isTamil = /[\u0B80-\u0BFF]/.test(description)
   return {
     image: fileName ? `/uploads/${fileName}` : '/aadhi-nathar.jpeg',
-    description: String(row?.description ?? '').trim() || DEFAULT_AADHI_NATHAR_DESCRIPTION,
+    description,
+    translations: Object.keys(row?.translations || {}).length ? row.translations : {
+      en: { description: !isTamil ? description : description === DEFAULT_AADHI_NATHAR_DESCRIPTION ? DEFAULT_AADHI_NATHAR_DESCRIPTION_EN : '' },
+      ta: { description: isTamil ? description : '' },
+    },
     updatedAt: row?.updated_at ?? null,
     isDefault: !fileName,
   }
@@ -32,7 +39,7 @@ function toSpiritualImage(row) {
 
 router.get('/spiritual-image', async (_request, response, next) => {
   try {
-    const { rows } = await pool.query('SELECT file_name, description, updated_at FROM homepage_spiritual_image WHERE id = 1')
+    const { rows } = await pool.query('SELECT file_name, description, translations, updated_at FROM homepage_spiritual_image WHERE id = 1')
     response.set('Cache-Control', 'no-store, no-cache, must-revalidate')
     return response.json({ spiritualImage: toSpiritualImage(rows[0]) })
   } catch (error) {
@@ -67,7 +74,7 @@ router.post('/admin/spiritual-image', authenticateAdmin, upload.single('image'),
              original_name = EXCLUDED.original_name,
              file_size = EXCLUDED.file_size,
              updated_at = NOW()
-       RETURNING file_name, description, updated_at`,
+       RETURNING file_name, description, translations, updated_at`,
       [fileName, file.originalname, metadata.size],
     )
     await client.query('COMMIT')
@@ -85,19 +92,21 @@ router.post('/admin/spiritual-image', authenticateAdmin, upload.single('image'),
 })
 
 router.put('/admin/spiritual-image/description', authenticateAdmin, async (request, response, next) => {
-  const description = String(request.body?.description ?? '').trim()
-  if (description.length < 20 || description.length > 5000) {
-    return response.status(400).json({ message: 'Enter an Aadhi Nathar description between 20 and 5,000 characters.' })
+  const translations = cleanTranslations(request.body?.translations, { description: { required: true, maxLength: 5000 } })
+  const description = legacyValue(translations, 'description')
+  if (!translations || translations.en.description.length < 20 || translations.ta.description.length < 20) {
+    return response.status(400).json({ message: 'Enter Tamil and English descriptions between 20 and 5,000 characters.' })
   }
   try {
     const { rows } = await pool.query(
-      `INSERT INTO homepage_spiritual_image (id, description, updated_at)
-       VALUES (1, $1, NOW())
+      `INSERT INTO homepage_spiritual_image (id, description, translations, updated_at)
+       VALUES (1, $1, $2::jsonb, NOW())
        ON CONFLICT (id) DO UPDATE
          SET description = EXCLUDED.description,
+             translations = EXCLUDED.translations,
              updated_at = NOW()
-       RETURNING file_name, description, updated_at`,
-      [description],
+       RETURNING file_name, description, translations, updated_at`,
+      [description, JSON.stringify(translations)],
     )
     return response.json({ spiritualImage: toSpiritualImage(rows[0]) })
   } catch (error) {
@@ -119,7 +128,7 @@ router.delete('/admin/spiritual-image', authenticateAdmin, async (_request, resp
                 file_size = NULL,
                 updated_at = NOW()
           WHERE id = 1
-          RETURNING file_name, description, updated_at
+          RETURNING file_name, description, translations, updated_at
        )
        SELECT updated.*, existing.old_file_name
          FROM updated CROSS JOIN existing`,

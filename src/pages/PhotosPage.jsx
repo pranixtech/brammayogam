@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getGalleryPhotos, subscribeToGalleryUpdates } from '../services/galleryApi'
 import { useLanguage } from '../i18n/useLanguage'
+import { localizedValue } from '../i18n/localizedContent'
 
 const PHOTO_CATEGORIES = [
   {
@@ -35,7 +36,7 @@ function getInitialCategoryId() {
 }
 
 export function PhotosPage() {
-  const { t } = useLanguage()
+  const { language, t } = useLanguage()
   const [activeCategoryId, setActiveCategoryId] = useState(getInitialCategoryId)
   const [uploadedPhotos, setUploadedPhotos] = useState([])
   const [isLoading, setIsLoading] = useState(true)
@@ -174,10 +175,10 @@ export function PhotosPage() {
                   <button
                     className="photo-gallery-card__button"
                     type="button"
-                    aria-label={`${t('photos.preview')} ${photo.alt}`}
+                    aria-label={`${t('photos.preview')} ${localizedValue(photo, 'alt', language)}`}
                     onClick={() => setPreviewPhoto(photo)}
                   >
-                    <img src={photo.src} alt={photo.alt} loading="lazy" />
+                    <img src={photo.src} alt={localizedValue(photo, 'alt', language)} loading="lazy" />
                   </button>
                 </figure>
               ))}
@@ -254,8 +255,8 @@ export function PhotosPage() {
             >
               <span aria-hidden="true">×</span>
             </button>
-            <img src={previewPhoto.src} alt={previewPhoto.alt} />
-            <p>{previewPhoto.alt}</p>
+            <img src={previewPhoto.src} alt={localizedValue(previewPhoto, 'alt', language)} />
+            <p>{localizedValue(previewPhoto, 'alt', language)}</p>
           </div>
         </div>
       )}

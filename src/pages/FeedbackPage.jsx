@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useLanguage } from '../i18n/useLanguage'
+import { localizedValue } from '../i18n/localizedContent'
 import { getFeedback } from '../services/submissionsApi'
 
 export function FeedbackPage() {
-  const { t } = useLanguage()
+  const { language, t } = useLanguage()
   const [feedback, setFeedback] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
@@ -38,7 +39,9 @@ export function FeedbackPage() {
         <p className="feedback-page__state feedback-page__state--error" role="alert">{error}</p>
       ) : feedback.length > 0 ? (
         <div className="feedback-list">
-          {feedback.map((item) => (
+          {feedback.map((item) => {
+            const message = localizedValue(item, 'message', language)
+            return (
             <article className="feedback-card" key={item.id}>
               <div className="feedback-card__rating" aria-label={`${item.rating} / 5`}>
                 <span aria-hidden="true">{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</span>
@@ -49,13 +52,13 @@ export function FeedbackPage() {
               {item.mediaType === 'audio' && item.mediaUrl && (
                 <audio className="feedback-card__media" src={item.mediaUrl} controls preload="metadata" />
               )}
-              {item.message && <blockquote>“{item.message}”</blockquote>}
+              {message && <blockquote>“{message}”</blockquote>}
               <footer>
                 <strong>{item.fullName}</strong>
                 {item.roleOrLocation && <span>{item.roleOrLocation}</span>}
               </footer>
             </article>
-          ))}
+          )})}
         </div>
       ) : (
         <p className="feedback-page__state">{t('forms.feedbackEmpty')}</p>

@@ -30,6 +30,7 @@ export async function initializeDatabase() {
       file_name TEXT NOT NULL UNIQUE,
       original_name TEXT NOT NULL,
       alt_text TEXT NOT NULL DEFAULT '',
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       width INTEGER,
       height INTEGER,
       file_size INTEGER NOT NULL,
@@ -43,6 +44,7 @@ export async function initializeDatabase() {
       id BIGSERIAL PRIMARY KEY,
       youtube_id TEXT NOT NULL UNIQUE,
       title TEXT NOT NULL,
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
@@ -53,6 +55,7 @@ export async function initializeDatabase() {
       id BIGSERIAL PRIMARY KEY,
       youtube_id TEXT NOT NULL UNIQUE,
       title TEXT NOT NULL,
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
@@ -74,6 +77,7 @@ export async function initializeDatabase() {
       id BIGSERIAL PRIMARY KEY,
       youtube_id TEXT NOT NULL UNIQUE,
       title TEXT NOT NULL,
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
@@ -86,6 +90,7 @@ export async function initializeDatabase() {
       original_name TEXT,
       file_size BIGINT,
       description TEXT NOT NULL DEFAULT '',
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
@@ -101,6 +106,7 @@ export async function initializeDatabase() {
       id BIGSERIAL PRIMARY KEY,
       title TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       media_type TEXT NOT NULL CHECK (media_type IN ('image', 'video')),
       file_name TEXT NOT NULL UNIQUE,
       original_name TEXT NOT NULL,
@@ -114,6 +120,7 @@ export async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS upcoming_classes (
       id BIGSERIAL PRIMARY KEY,
       title TEXT NOT NULL,
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       meeting_url TEXT NOT NULL DEFAULT '',
       fee_amount NUMERIC(10, 2) CHECK (fee_amount > 0),
       non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
@@ -165,6 +172,7 @@ export async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS annathanam_contributions (
       id BIGSERIAL PRIMARY KEY,
       quote TEXT NOT NULL,
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       media_type TEXT NOT NULL CHECK (media_type IN ('image', 'video')),
       file_name TEXT NOT NULL UNIQUE,
       original_name TEXT NOT NULL,
@@ -283,6 +291,7 @@ export async function initializeDatabase() {
       role_or_location TEXT NOT NULL DEFAULT '',
       rating INTEGER NOT NULL DEFAULT 5 CHECK (rating BETWEEN 1 AND 5),
       message TEXT NOT NULL,
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
@@ -309,6 +318,7 @@ export async function initializeDatabase() {
       fee_amount NUMERIC(10, 2) CHECK (fee_amount > 0),
       non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
       benefits JSONB NOT NULL DEFAULT '[]'::jsonb,
+      translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       sort_order INTEGER NOT NULL DEFAULT 0,
       is_published BOOLEAN NOT NULL DEFAULT TRUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -317,6 +327,17 @@ export async function initializeDatabase() {
 
     CREATE INDEX IF NOT EXISTS deeksha_programs_public_idx
       ON deeksha_programs (is_published, sort_order, id);
+
+    ALTER TABLE photos ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE youtube_videos ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE homepage_youtube_videos ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE guru_interview_videos ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE homepage_spiritual_image ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE upcoming_activities ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE annathanam_contributions ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE published_feedback ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb;
 
     CREATE TABLE IF NOT EXISTS deeksha_submissions (
       id BIGSERIAL PRIMARY KEY,

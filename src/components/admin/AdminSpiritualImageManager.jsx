@@ -10,7 +10,7 @@ import {
 export function AdminSpiritualImageManager() {
   const [spiritualImage, setSpiritualImage] = useState(null)
   const [file, setFile] = useState(null)
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState({ en: '', ta: '' })
   const [message, setMessage] = useState({ type: '', text: '' })
   const [isLoading, setIsLoading] = useState(true)
   const [isUploading, setIsUploading] = useState(false)
@@ -22,7 +22,7 @@ export function AdminSpiritualImageManager() {
     getSpiritualImage(controller.signal)
       .then((payload) => {
         setSpiritualImage(payload.spiritualImage)
-        setDescription(payload.spiritualImage.description)
+        setDescription({ en: payload.spiritualImage.translations?.en?.description || payload.spiritualImage.description, ta: payload.spiritualImage.translations?.ta?.description || payload.spiritualImage.description })
       })
       .catch((error) => {
         if (error.name !== 'AbortError') setMessage({ type: 'error', text: error.message })
@@ -76,9 +76,9 @@ export function AdminSpiritualImageManager() {
     setIsUploading(true)
     setMessage({ type: '', text: '' })
     try {
-      const payload = await updateSpiritualImageDescription(description)
+      const payload = await updateSpiritualImageDescription({ en: { description: description.en }, ta: { description: description.ta } })
       setSpiritualImage(payload.spiritualImage)
-      setDescription(payload.spiritualImage.description)
+      setDescription({ en: payload.spiritualImage.translations?.en?.description || payload.spiritualImage.description, ta: payload.spiritualImage.translations?.ta?.description || payload.spiritualImage.description })
       notifySpiritualImageUpdated()
       setMessage({ type: 'success', text: 'Aadhi Nathar description updated successfully.' })
     } catch (error) {
@@ -109,14 +109,13 @@ export function AdminSpiritualImageManager() {
       <form className="admin-upload admin-spiritual-description" onSubmit={handleDescriptionSave}>
         <div className="admin-upload__heading">
           <div><p className="section-kicker">Homepage content</p><h2>Aadhi Nathar Description</h2></div>
-          <p>This Tamil description is displayed with the Aadhi Nathar image on the public homepage.</p>
+          <p>Store the English and Tamil descriptions separately. The public language selector chooses the matching version.</p>
         </div>
-        <label>
-          <span>Description</span>
-          <textarea value={description} minLength={20} maxLength={5000} rows={9} required onChange={(event) => setDescription(event.target.value)} />
-          <small>{description.length.toLocaleString('en-IN')} / 5,000 characters</small>
-        </label>
-        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || description.trim().length < 20}>{isUploading ? 'Saving…' : 'Save description'}</button>
+        <div className="admin-i18n-grid">
+          <label><span>English description</span><textarea value={description.en} minLength={20} maxLength={5000} rows={9} required onChange={(event) => setDescription((value) => ({ ...value, en: event.target.value }))} /></label>
+          <label><span>தமிழ் விளக்கம்</span><textarea value={description.ta} minLength={20} maxLength={5000} rows={9} required onChange={(event) => setDescription((value) => ({ ...value, ta: event.target.value }))} /></label>
+        </div>
+        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || description.en.trim().length < 20 || description.ta.trim().length < 20}>{isUploading ? 'Saving…' : 'Save descriptions'}</button>
       </form>
 
       {message.text && <p className={`admin-message admin-message--${message.type}`} role="status">{message.text}</p>}

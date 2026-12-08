@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { editableValue } from '../../i18n/localizedContent'
 import {
   createAdminFeedback,
   deleteAdminFeedback,
@@ -6,7 +7,7 @@ import {
   updateAdminFeedback,
 } from '../../services/submissionsApi'
 
-const EMPTY_FORM = { fullName: '', roleOrLocation: '', rating: '5', message: '' }
+const EMPTY_FORM = { fullName: '', roleOrLocation: '', rating: '5', messageEn: '', messageTa: '' }
 
 function FeedbackMedia({ item, className = '' }) {
   if (!item.mediaUrl) return null
@@ -63,8 +64,8 @@ export function AdminFeedbackManager() {
     setStatus({ type: '', text: '' })
     try {
       const payload = editingId
-        ? await updateAdminFeedback(editingId, { ...form, media: mediaFile })
-        : await createAdminFeedback({ ...form, media: mediaFile })
+        ? await updateAdminFeedback(editingId, { ...form, translations: { en: { message: form.messageEn }, ta: { message: form.messageTa } }, media: mediaFile })
+        : await createAdminFeedback({ ...form, translations: { en: { message: form.messageEn }, ta: { message: form.messageTa } }, media: mediaFile })
       setItems((current) => editingId
         ? current.map((item) => item.id === editingId ? payload.feedback : item)
         : [payload.feedback, ...current])
@@ -84,7 +85,8 @@ export function AdminFeedbackManager() {
       fullName: item.fullName,
       roleOrLocation: item.roleOrLocation,
       rating: String(item.rating),
-      message: item.message,
+      messageEn: editableValue(item, 'message', 'en'),
+      messageTa: editableValue(item, 'message', 'ta'),
     })
     setStatus({ type: '', text: '' })
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -130,10 +132,8 @@ export function AdminFeedbackManager() {
               {[5, 4, 3, 2, 1].map((rating) => <option value={rating} key={rating}>{rating} / 5</option>)}
             </select>
           </label>
-          <label className="admin-feedback__message">
-            <span>Caption <small>(optional)</small></span>
-            <textarea name="message" value={form.message} maxLength="2000" rows="4" placeholder="Add a short caption for this feedback." onChange={updateField} />
-          </label>
+          <label className="admin-feedback__message"><span>Caption (English)</span><textarea name="messageEn" value={form.messageEn} maxLength="2000" rows="4" onChange={updateField} /></label>
+          <label className="admin-feedback__message"><span>தலைப்பு (தமிழ்)</span><textarea name="messageTa" value={form.messageTa} maxLength="2000" rows="4" onChange={updateField} /></label>
           <label className="admin-feedback__media">
             <span>{editingId ? 'Replace audio or video' : 'Feedback audio or video *'}</span>
             <input

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { editableValue } from '../../i18n/localizedContent'
 import { getCountryName } from '../../data/countries'
 import {
   createDeekshaProgram,
@@ -9,7 +10,8 @@ import {
 } from '../../services/deekshaApi'
 
 const EMPTY_FORM = {
-  title: '', subtitle: '', description: '', meetingUrl: '', benefitsText: '', feeAmount: '', nonRefundable: false,
+  titleEn: '', titleTa: '', subtitleEn: '', subtitleTa: '', descriptionEn: '', descriptionTa: '',
+  benefitsTextEn: '', benefitsTextTa: '', meetingUrl: '', feeAmount: '', nonRefundable: false,
   sortOrder: '0', isPublished: true, image: '',
 }
 
@@ -96,10 +98,10 @@ export function AdminDeekshaManager() {
     setIsSaving(true)
     setStatus({ type: '', text: '' })
     const payload = {
-      title: form.title,
-      subtitle: form.subtitle,
-      description: form.description,
-      benefits: form.benefitsText.split('\n').map((item) => item.trim()).filter(Boolean),
+      translations: {
+        en: { title: form.titleEn, subtitle: form.subtitleEn, description: form.descriptionEn, benefits: form.benefitsTextEn.split('\n').map((item) => item.trim()).filter(Boolean) },
+        ta: { title: form.titleTa, subtitle: form.subtitleTa, description: form.descriptionTa, benefits: form.benefitsTextTa.split('\n').map((item) => item.trim()).filter(Boolean) },
+      },
       meetingUrl: form.meetingUrl,
       feeAmount: form.feeAmount,
       nonRefundable: form.nonRefundable,
@@ -129,11 +131,15 @@ export function AdminDeekshaManager() {
   const editProgram = (program) => {
     setEditingId(program.id)
     setForm({
-      title: program.title,
-      subtitle: program.subtitle,
-      description: program.description,
+      titleEn: editableValue(program, 'title', 'en'),
+      titleTa: editableValue(program, 'title', 'ta'),
+      subtitleEn: editableValue(program, 'subtitle', 'en'),
+      subtitleTa: editableValue(program, 'subtitle', 'ta'),
+      descriptionEn: editableValue(program, 'description', 'en'),
+      descriptionTa: editableValue(program, 'description', 'ta'),
       meetingUrl: program.meetingUrl || '',
-      benefitsText: (program.benefits || []).join('\n'),
+      benefitsTextEn: editableValue(program, 'benefits', 'en').join('\n'),
+      benefitsTextTa: editableValue(program, 'benefits', 'ta').join('\n'),
       feeAmount: program.feeAmount == null ? '' : String(program.feeAmount),
       nonRefundable: program.nonRefundable,
       sortOrder: String(program.sortOrder),
@@ -166,8 +172,18 @@ export function AdminDeekshaManager() {
           {editingId && <button className="admin-button admin-button--quiet" type="button" onClick={resetForm}>Cancel edit</button>}
         </div>
         <div className="admin-deeksha__fields">
-          <label><span>Program title *</span><input name="title" value={form.title} maxLength="160" required onChange={updateField} /></label>
-          <label><span>Subtitle</span><input name="subtitle" value={form.subtitle} maxLength="240" onChange={updateField} /></label>
+          <fieldset className="admin-i18n-panel"><legend>English content</legend>
+            <label><span>Program title *</span><input name="titleEn" value={form.titleEn} maxLength="160" required onChange={updateField} /></label>
+            <label><span>Subtitle</span><input name="subtitleEn" value={form.subtitleEn} maxLength="240" onChange={updateField} /></label>
+            <label><span>Description</span><textarea name="descriptionEn" value={form.descriptionEn} maxLength="2000" rows="4" onChange={updateField} /></label>
+            <label><span>Benefits <small>one per line</small></span><textarea name="benefitsTextEn" value={form.benefitsTextEn} rows="8" onChange={updateField} /></label>
+          </fieldset>
+          <fieldset className="admin-i18n-panel"><legend>தமிழ் உள்ளடக்கம்</legend>
+            <label><span>திட்டத்தின் தலைப்பு *</span><input name="titleTa" value={form.titleTa} maxLength="160" required onChange={updateField} /></label>
+            <label><span>துணைத் தலைப்பு</span><input name="subtitleTa" value={form.subtitleTa} maxLength="240" onChange={updateField} /></label>
+            <label><span>விளக்கம்</span><textarea name="descriptionTa" value={form.descriptionTa} maxLength="2000" rows="4" onChange={updateField} /></label>
+            <label><span>பலன்கள் <small>ஒரு வரிக்கு ஒன்று</small></span><textarea name="benefitsTextTa" value={form.benefitsTextTa} rows="8" onChange={updateField} /></label>
+          </fieldset>
           <label className="is-wide admin-deeksha__image-field">
             <span>Program image {!editingId && '*'} <small>{editingId ? 'choose a new image only to replace the current one' : 'JPG, PNG or WebP · maximum 10 MB'}</small></span>
             <input key={imageInputKey} type="file" accept="image/jpeg,image/png,image/webp" required={!editingId} onChange={selectImage} />
@@ -176,8 +192,6 @@ export function AdminDeekshaManager() {
           <label><span>Zoom / Google Meet link <small>optional, shown only in the signed-in user dashboard</small></span><input name="meetingUrl" type="url" value={form.meetingUrl} placeholder="https://meet.google.com/..." onChange={updateField} /></label>
           <label><span>Program fee (₹) *</span><input name="feeAmount" type="number" value={form.feeAmount} min="1" max="500000" step="0.01" required onChange={updateField} /></label>
           <label className="admin-deeksha__published"><input type="checkbox" name="nonRefundable" checked={form.nonRefundable} onChange={updateField} /><span>Fee is non-refundable</span></label>
-          <label className="is-wide"><span>Description</span><textarea name="description" value={form.description} maxLength="2000" rows="4" onChange={updateField} /></label>
-          <label className="is-wide"><span>Benefits <small>one benefit per line</small></span><textarea name="benefitsText" value={form.benefitsText} rows="10" onChange={updateField} /></label>
           <label><span>Display order</span><input type="number" name="sortOrder" value={form.sortOrder} min="0" max="10000" required onChange={updateField} /></label>
           <label className="admin-deeksha__published"><input type="checkbox" name="isPublished" checked={form.isPublished} onChange={updateField} /><span>Published on user page</span></label>
         </div>

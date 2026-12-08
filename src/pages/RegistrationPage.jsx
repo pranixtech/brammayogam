@@ -5,6 +5,7 @@ import { getCountryName, getCountryOptions } from '../data/countries'
 import { confirmRegistrationPayment, createRegistrationPaymentOrder } from '../services/submissionsApi'
 import { getUpcomingClasses, subscribeToUpcomingClasses } from '../services/classesApi'
 import { useLanguage } from '../i18n/useLanguage'
+import { localizedValue } from '../i18n/localizedContent'
 import { getUserDashboard } from '../services/userDashboardApi'
 
 const EMPTY_FORM = { fullName: '', email: '', phone: '', city: '', country: '', message: '', classId: '', consent: false }
@@ -233,7 +234,7 @@ export function RegistrationPage() {
       setPaymentStep('opening')
       await loadRazorpayCheckout()
       const order = await createRegistrationPaymentOrder(form)
-      const payment = await openRazorpayCheckout(order, order.classTitle)
+      const payment = await openRazorpayCheckout(order, localizedValue(selectedClass, 'title', language) || order.classTitle)
       setPaymentStep('verifying')
       await confirmRegistrationPayment({
         pendingRegistrationId: order.pendingRegistrationId,
@@ -277,12 +278,12 @@ export function RegistrationPage() {
                     role="listitem"
                     key={item.id}
                   >
-                    <button className="class-selector__media" type="button" aria-label={`${t('forms.previewClass')}: ${item.title}`} onClick={() => setPreviewClass(item)}>
-                      <img src={item.image} alt={item.title} loading="lazy" />
+                    <button className="class-selector__media" type="button" aria-label={`${t('forms.previewClass')}: ${localizedValue(item, 'title', language)}`} onClick={() => setPreviewClass(item)}>
+                      <img src={item.image} alt={localizedValue(item, 'title', language)} loading="lazy" />
                       <span className="class-selector__preview-label"><span aria-hidden="true">↗</span>{t('forms.previewClass')}</span>
                     </button>
                     <div className="class-selector__details">
-                      <h3>{item.title}</h3>
+                      <h3>{localizedValue(item, 'title', language)}</h3>
                       {item.feeAmount != null && (
                         <div className="class-selector__fee">
                           <span>{t('forms.classFee')} <strong>{formatClassFee(item.feeAmount)}</strong></span>
@@ -408,12 +409,12 @@ export function RegistrationPage() {
           <div className="class-preview-modal__card">
             <button className="class-preview-modal__close" type="button" aria-label={t('forms.closePreview')} onClick={() => setPreviewClass(null)}>×</button>
             <div className="class-preview-modal__media">
-              <img src={previewClass.image} alt={previewClass.title} />
+              <img src={previewClass.image} alt={localizedValue(previewClass, 'title', language)} />
             </div>
             <div className="class-preview-modal__footer">
               <div>
                 <p>{t('forms.classPreview')}</p>
-                <h2 id="class-preview-title">{previewClass.title}</h2>
+                <h2 id="class-preview-title">{localizedValue(previewClass, 'title', language)}</h2>
                 {previewClass.feeAmount != null && (
                   <p className="class-preview-modal__fee">
                     {t('forms.classFee')}: {formatClassFee(previewClass.feeAmount)}

@@ -26,11 +26,8 @@ export function getAdminDeekshaPrograms(signal) {
 
 function createProgramFormData(details) {
   const formData = new FormData()
-  formData.append('title', details.title)
-  formData.append('subtitle', details.subtitle)
-  formData.append('description', details.description)
+  formData.append('translations', JSON.stringify(details.translations))
   formData.append('meetingUrl', details.meetingUrl)
-  formData.append('benefits', JSON.stringify(details.benefits))
   formData.append('feeAmount', String(details.feeAmount))
   formData.append('nonRefundable', String(details.nonRefundable))
   formData.append('sortOrder', String(details.sortOrder))

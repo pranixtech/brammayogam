@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/min'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { useLanguage } from '../i18n/useLanguage'
+import { localizedValue } from '../i18n/localizedContent'
 import { logoutUser } from '../services/userAuthApi'
 import { getUserDashboard, updateUserWhatsapp } from '../services/userDashboardApi'
 
@@ -170,7 +171,7 @@ export function UserDashboardPage() {
                     {registration.paymentStatus === 'APPROVED' ? 'Registration approved' : registration.paymentStatus === 'REGISTERED' ? 'Registration received' : registration.paymentStatus === 'VERIFIED' ? 'Payment verified' : 'Payment pending'}
                   </b>
                 </div>
-                <h3>{registration.classTitle || 'Online class registration'}</h3>
+                <h3>{localizedValue({ title: registration.classTitle, translations: registration.classTranslations }, 'title', language) || 'Online class registration'}</h3>
                 <p>Submitted {formatDate(registration.createdAt)}{registration.paymentMethod ? ` · ${registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : registration.paymentMethod === 'RAZORPAY' ? 'Razorpay' : 'UPI'}` : ' · No payment collected at registration'}</p>
                 {registration.feeAmount != null && <p>Class fee: ₹{Number(registration.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}{registration.nonRefundable && ' · Non-refundable'}</p>}
                 {['VERIFIED', 'APPROVED'].includes(registration.paymentStatus) ? (
@@ -197,11 +198,14 @@ export function UserDashboardPage() {
                 <p>Submitted {formatDate(submission.createdAt)}</p>
                 {submission.feeAmount != null && <p>Paid ₹{Number(submission.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })} via {submission.paymentMethod || 'Razorpay'}</p>}
                 <ul className="user-dashboard__programs">
-                  {(submission.selectedPrograms || []).map((program) => <li key={`${submission.id}-${program.id}`}>{program.title}</li>)}
+                  {(submission.selectedPrograms || []).map((program) => {
+                    const content = (submission.programContent || []).find((item) => String(item.id) === String(program.id)) || program
+                    return <li key={`${submission.id}-${program.id}`}>{localizedValue(content, 'title', language)}</li>
+                  })}
                 </ul>
                 {submission.meetingLinks?.length ? (
                   <div className="user-dashboard__meeting-list">
-                    {submission.meetingLinks.map((program) => <MeetingLink key={program.id} url={program.meetingUrl} label={program.title} />)}
+                    {submission.meetingLinks.map((program) => <MeetingLink key={program.id} url={program.meetingUrl} label={localizedValue(program, 'title', language)} />)}
                   </div>
                 ) : <small>Your Deeksha meeting details will be shared by the team when they are available.</small>}
               </article>

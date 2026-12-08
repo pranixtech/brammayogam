@@ -61,7 +61,9 @@ export function getAdminFeedback(signal) {
 
 export function createAdminFeedback(details) {
   const formData = new FormData()
+  formData.append('translations', JSON.stringify(details.translations))
   Object.entries(details).forEach(([key, value]) => {
+    if (key === 'translations') return
     if (value === null || value === undefined) return
     formData.append(key, value instanceof File ? value : String(value))
   })
@@ -73,7 +75,9 @@ export function createAdminFeedback(details) {
 
 export function updateAdminFeedback(id, details) {
   const formData = new FormData()
+  formData.append('translations', JSON.stringify(details.translations))
   Object.entries(details).forEach(([key, value]) => {
+    if (key === 'translations') return
     if (value === null || value === undefined) return
     formData.append(key, value instanceof File ? value : String(value))
   })

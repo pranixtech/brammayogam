@@ -6,6 +6,7 @@ import multer from 'multer'
 import sharp from 'sharp'
 import { config } from '../config.js'
 import { pool } from '../db.js'
+import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 
 const router = Router()
@@ -35,6 +36,7 @@ function toActivity(row) {
     id: String(row.id),
     title: row.title,
     description: row.description,
+    translations: row.translations || {},
     mediaType: row.media_type,
     src: `/uploads/${row.file_name}`,
     createdAt: row.created_at,
@@ -58,7 +60,7 @@ async function isValidVideo(file) {
 router.get('/activities', async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, title, description, media_type, file_name, created_at
+      `SELECT id, title, description, translations, media_type, file_name, created_at
        FROM upcoming_activities ORDER BY created_at DESC, id DESC`,
     )
     response.set('Cache-Control', 'no-store, no-cache, must-revalidate')
@@ -70,14 +72,17 @@ router.get('/activities', async (_request, response, next) => {
 
 router.post('/admin/activities', authenticateAdmin, upload.single('media'), async (request, response, next) => {
   const file = request.file
-  const title = String(request.body?.title ?? '').trim().slice(0, 160)
-  const description = String(request.body?.description ?? '').trim().slice(0, 500)
+  const translations = cleanTranslations(request.body?.translations, {
+    title: { required: true, maxLength: 160 }, description: { maxLength: 500 },
+  })
+  const title = legacyValue(translations, 'title')
+  const description = legacyValue(translations, 'description')
   const mediaType = file && mediaTypes[file.mimetype]?.type
 
   if (!file) return response.status(400).json({ message: 'Choose a JPG, PNG, WebP, MP4 or WebM file.' })
   if (!title) {
     await fs.unlink(file.path).catch(() => undefined)
-    return response.status(400).json({ message: 'Enter a title for the activity.' })
+    return response.status(400).json({ message: 'Enter activity titles in English and Tamil. Complete optional details in both languages or leave both empty.' })
   }
 
   let finalPath = file.path
@@ -108,10 +113,10 @@ router.post('/admin/activities', authenticateAdmin, upload.single('media'), asyn
     const fileName = path.basename(finalPath)
     const fileSize = (await fs.stat(finalPath)).size
     const { rows } = await pool.query(
-      `INSERT INTO upcoming_activities (title, description, media_type, file_name, original_name, file_size)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, title, description, media_type, file_name, created_at`,
-      [title, description, mediaType, fileName, file.originalname, fileSize],
+      `INSERT INTO upcoming_activities (title, description, translations, media_type, file_name, original_name, file_size)
+       VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7)
+       RETURNING id, title, description, translations, media_type, file_name, created_at`,
+      [title, description, JSON.stringify(translations), mediaType, fileName, file.originalname, fileSize],
     )
     return response.status(201).json({ activity: toActivity(rows[0]) })
   } catch (error) {

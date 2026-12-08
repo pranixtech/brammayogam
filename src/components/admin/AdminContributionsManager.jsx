@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { editableValue } from '../../i18n/localizedContent'
 import {
   deleteContribution,
   getContributions,
@@ -11,13 +12,13 @@ const MAX_CONTRIBUTIONS = 5
 
 export function AdminContributionsManager() {
   const [contributions, setContributions] = useState([])
-  const [quote, setQuote] = useState('')
+  const [quote, setQuote] = useState({ en: '', ta: '' })
   const [file, setFile] = useState(null)
   const [message, setMessage] = useState({ type: '', text: '' })
   const [isLoading, setIsLoading] = useState(true)
   const [isUploading, setIsUploading] = useState(false)
   const [editingId, setEditingId] = useState(null)
-  const [editQuote, setEditQuote] = useState('')
+  const [editQuote, setEditQuote] = useState({ en: '', ta: '' })
   const [editFile, setEditFile] = useState(null)
   const [isUpdating, setIsUpdating] = useState(false)
   const fileInput = useRef(null)
@@ -39,21 +40,21 @@ export function AdminContributionsManager() {
 
   const handleUpload = async (event) => {
     event.preventDefault()
-    if (!file || !quote.trim() || isAtLimit) return
+    if (!file || !quote.en.trim() || !quote.ta.trim() || isAtLimit) return
     if (file.size > 100 * 1024 * 1024) {
       setMessage({ type: 'error', text: 'Choose a file that is 100 MB or smaller.' })
       return
     }
 
     const formData = new FormData()
-    formData.append('quote', quote.trim())
+    formData.append('translations', JSON.stringify({ en: { quote: quote.en }, ta: { quote: quote.ta } }))
     formData.append('media', file)
     setIsUploading(true)
     setMessage({ type: '', text: '' })
     try {
       const { contribution } = await uploadContribution(formData)
       setContributions((current) => [...current, contribution])
-      setQuote('')
+      setQuote({ en: '', ta: '' })
       setFile(null)
       if (fileInput.current) fileInput.current.value = ''
       notifyContributionsUpdated()
@@ -80,7 +81,7 @@ export function AdminContributionsManager() {
 
   const startEditing = (contribution) => {
     setEditingId(contribution.id)
-    setEditQuote(contribution.quote)
+    setEditQuote({ en: editableValue(contribution, 'quote', 'en'), ta: editableValue(contribution, 'quote', 'ta') })
     setEditFile(null)
     setMessage({ type: '', text: '' })
     if (editFileInput.current) editFileInput.current.value = ''
@@ -88,21 +89,21 @@ export function AdminContributionsManager() {
 
   const cancelEditing = () => {
     setEditingId(null)
-    setEditQuote('')
+    setEditQuote({ en: '', ta: '' })
     setEditFile(null)
     if (editFileInput.current) editFileInput.current.value = ''
   }
 
   const handleUpdate = async (event) => {
     event.preventDefault()
-    if (!editingId || !editQuote.trim()) return
+    if (!editingId || !editQuote.en.trim() || !editQuote.ta.trim()) return
     if (editFile && editFile.size > 100 * 1024 * 1024) {
       setMessage({ type: 'error', text: 'Choose a replacement file that is 100 MB or smaller.' })
       return
     }
 
     const formData = new FormData()
-    formData.append('quote', editQuote.trim())
+    formData.append('translations', JSON.stringify({ en: { quote: editQuote.en }, ta: { quote: editQuote.ta } }))
     if (editFile) formData.append('media', editFile)
     setIsUpdating(true)
     setMessage({ type: '', text: '' })
@@ -135,18 +136,8 @@ export function AdminContributionsManager() {
         ) : (
           <>
             <div className="admin-contributions__fields">
-              <label className="admin-activities__field">
-                <span>Quote below the media</span>
-                <textarea
-                  value={quote}
-                  maxLength={1000}
-                  rows={5}
-                  required
-                  placeholder="Enter the complete quote"
-                  onChange={(event) => setQuote(event.target.value)}
-                />
-                <small>{quote.length}/1000 characters</small>
-              </label>
+              <fieldset className="admin-i18n-panel"><legend>English</legend><label><span>Quote *</span><textarea value={quote.en} maxLength={1000} rows={5} required onChange={(event) => setQuote((value) => ({ ...value, en: event.target.value }))} /></label></fieldset>
+              <fieldset className="admin-i18n-panel"><legend>தமிழ்</legend><label><span>மேற்கோள் *</span><textarea value={quote.ta} maxLength={1000} rows={5} required onChange={(event) => setQuote((value) => ({ ...value, ta: event.target.value }))} /></label></fieldset>
               <label className="admin-activities__field admin-activities__file">
                 <span>Image or video file</span>
                 <input
@@ -159,7 +150,7 @@ export function AdminContributionsManager() {
                 <small>JPG, PNG, WebP, MP4 or WebM · up to 100 MB · {MAX_CONTRIBUTIONS - contributions.length} slot{MAX_CONTRIBUTIONS - contributions.length === 1 ? '' : 's'} remaining</small>
               </label>
             </div>
-            <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || !file || !quote.trim()}>
+            <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || !file || !quote.en.trim() || !quote.ta.trim()}>
               {isUploading ? 'Publishing…' : 'Publish contribution'}
             </button>
           </>
@@ -184,17 +175,8 @@ export function AdminContributionsManager() {
                 </div>
                 {editingId === contribution.id ? (
                   <form className="admin-contributions__edit" onSubmit={handleUpdate}>
-                    <label className="admin-activities__field">
-                      <span>Quote below the media</span>
-                      <textarea
-                        value={editQuote}
-                        maxLength={1000}
-                        rows={5}
-                        required
-                        onChange={(event) => setEditQuote(event.target.value)}
-                      />
-                      <small>{editQuote.length}/1000 characters</small>
-                    </label>
+                    <fieldset className="admin-i18n-panel"><legend>English</legend><label><span>Quote *</span><textarea value={editQuote.en} maxLength={1000} rows={5} required onChange={(event) => setEditQuote((value) => ({ ...value, en: event.target.value }))} /></label></fieldset>
+                    <fieldset className="admin-i18n-panel"><legend>தமிழ்</legend><label><span>மேற்கோள் *</span><textarea value={editQuote.ta} maxLength={1000} rows={5} required onChange={(event) => setEditQuote((value) => ({ ...value, ta: event.target.value }))} /></label></fieldset>
                     <label className="admin-activities__field admin-activities__file">
                       <span>Replace image or video (optional)</span>
                       <input
@@ -206,7 +188,7 @@ export function AdminContributionsManager() {
                       <small>Leave empty to keep the current media.</small>
                     </label>
                     <div className="admin-contributions__edit-actions">
-                      <button className="admin-button admin-button--primary" type="submit" disabled={isUpdating || !editQuote.trim()}>
+                      <button className="admin-button admin-button--primary" type="submit" disabled={isUpdating || !editQuote.en.trim() || !editQuote.ta.trim()}>
                         {isUpdating ? 'Saving…' : 'Save changes'}
                       </button>
                       <button className="admin-button admin-button--quiet" type="button" disabled={isUpdating} onClick={cancelEditing}>Cancel</button>

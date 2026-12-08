@@ -6,6 +6,7 @@ import multer from 'multer'
 import sharp from 'sharp'
 import { config } from '../config.js'
 import { pool } from '../db.js'
+import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 
 const MAX_CONTRIBUTIONS = 5
@@ -35,6 +36,7 @@ function toContribution(row) {
   return {
     id: String(row.id),
     quote: row.quote,
+    translations: row.translations || {},
     mediaType: row.media_type,
     src: `/uploads/${row.file_name}`,
     createdAt: row.created_at,
@@ -58,7 +60,7 @@ async function isValidVideo(file) {
 router.get('/contributions', async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, quote, media_type, file_name, created_at
+      `SELECT id, quote, translations, media_type, file_name, created_at
        FROM annathanam_contributions ORDER BY created_at ASC, id ASC LIMIT $1`,
       [MAX_CONTRIBUTIONS],
     )
@@ -71,7 +73,8 @@ router.get('/contributions', async (_request, response, next) => {
 
 router.post('/admin/contributions', authenticateAdmin, upload.single('media'), async (request, response, next) => {
   const file = request.file
-  const quote = String(request.body?.quote ?? '').trim().slice(0, 1000)
+  const translations = cleanTranslations(request.body?.translations, { quote: { required: true, maxLength: 1000 } })
+  const quote = legacyValue(translations, 'quote')
   const mediaType = file && mediaTypes[file.mimetype]?.type
 
   if (!file) return response.status(400).json({ message: 'Choose a JPG, PNG, WebP, MP4 or WebM file.' })
@@ -119,10 +122,10 @@ router.post('/admin/contributions', authenticateAdmin, upload.single('media'), a
     }
 
     const { rows } = await client.query(
-      `INSERT INTO annathanam_contributions (quote, media_type, file_name, original_name, file_size)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, quote, media_type, file_name, created_at`,
-      [quote, mediaType, fileName, file.originalname, fileSize],
+      `INSERT INTO annathanam_contributions (quote, translations, media_type, file_name, original_name, file_size)
+       VALUES ($1, $2::jsonb, $3, $4, $5, $6)
+       RETURNING id, quote, translations, media_type, file_name, created_at`,
+      [quote, JSON.stringify(translations), mediaType, fileName, file.originalname, fileSize],
     )
     await client.query('COMMIT')
     return response.status(201).json({ contribution: toContribution(rows[0]), limit: MAX_CONTRIBUTIONS })
@@ -139,7 +142,8 @@ router.post('/admin/contributions', authenticateAdmin, upload.single('media'), a
 
 router.patch('/admin/contributions/:id', authenticateAdmin, upload.single('media'), async (request, response, next) => {
   const file = request.file
-  const quote = String(request.body?.quote ?? '').trim()
+  const translations = cleanTranslations(request.body?.translations, { quote: { required: true, maxLength: 1000 } })
+  const quote = legacyValue(translations, 'quote')
   const mediaType = file && mediaTypes[file.mimetype]?.type
 
   if (!quote) {
@@ -191,17 +195,17 @@ router.patch('/admin/contributions/:id', authenticateAdmin, upload.single('media
       const fileSize = (await fs.stat(finalPath)).size
       result = await pool.query(
         `UPDATE annathanam_contributions
-         SET quote = $1, media_type = $2, file_name = $3, original_name = $4, file_size = $5
-         WHERE id = $6
-         RETURNING id, quote, media_type, file_name, created_at`,
-        [quote, mediaType, fileName, file.originalname, fileSize, request.params.id],
+         SET quote = $1, translations = $2::jsonb, media_type = $3, file_name = $4, original_name = $5, file_size = $6
+         WHERE id = $7
+         RETURNING id, quote, translations, media_type, file_name, created_at`,
+        [quote, JSON.stringify(translations), mediaType, fileName, file.originalname, fileSize, request.params.id],
       )
       await fs.unlink(path.join(config.uploadDirectory, existing.rows[0].file_name)).catch(() => undefined)
     } else {
       result = await pool.query(
-        `UPDATE annathanam_contributions SET quote = $1 WHERE id = $2
-         RETURNING id, quote, media_type, file_name, created_at`,
-        [quote, request.params.id],
+        `UPDATE annathanam_contributions SET quote = $1, translations = $2::jsonb WHERE id = $3
+         RETURNING id, quote, translations, media_type, file_name, created_at`,
+        [quote, JSON.stringify(translations), request.params.id],
       )
     }
 

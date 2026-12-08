@@ -24,7 +24,7 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
     const classes = await pool.query(
         `SELECT cr.id, cr.class_id AS "classId", cr.class_title AS "classTitle", cr.payment_status AS "paymentStatus",
           cr.payment_method AS "paymentMethod", cr.fee_amount AS "feeAmount",
-          cr.non_refundable AS "nonRefundable", cr.created_at AS "createdAt",
+          cr.non_refundable AS "nonRefundable", cr.created_at AS "createdAt", uc.translations AS "classTranslations",
           CASE WHEN cr.payment_status IN ('VERIFIED', 'APPROVED') THEN COALESCE(uc.meeting_url, '') ELSE '' END AS "meetingUrl"
          FROM class_registrations cr
          LEFT JOIN upcoming_classes uc ON uc.id = cr.class_id
@@ -39,11 +39,18 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
           ds.razorpay_payment_id AS "razorpayPaymentId",
           COALESCE(
             jsonb_agg(
-              jsonb_build_object('id', dp.id, 'title', dp.title, 'meetingUrl', dp.meeting_url)
+              jsonb_build_object('id', dp.id, 'title', dp.title, 'translations', dp.translations, 'meetingUrl', dp.meeting_url)
               ORDER BY dp.sort_order ASC, dp.id ASC
             ) FILTER (WHERE ds.payment_status = 'VERIFIED' AND dp.id IS NOT NULL AND dp.meeting_url <> ''),
             '[]'::jsonb
           ) AS "meetingLinks"
+          , COALESCE(
+            jsonb_agg(
+              jsonb_build_object('id', dp.id, 'title', dp.title, 'translations', dp.translations)
+              ORDER BY dp.sort_order ASC, dp.id ASC
+            ) FILTER (WHERE dp.id IS NOT NULL),
+            '[]'::jsonb
+          ) AS "programContent"
          FROM deeksha_submissions ds
          LEFT JOIN LATERAL jsonb_array_elements(ds.selected_programs) AS selected_program ON TRUE
          LEFT JOIN deeksha_programs dp

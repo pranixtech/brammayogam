@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AdminVideoManager } from '../components/admin/AdminVideoManager'
+import { AdminTranslationsEditor } from '../components/admin/AdminTranslationsEditor'
 import { AdminActivitiesManager } from '../components/admin/AdminActivitiesManager'
 import { AdminAdsManager } from '../components/admin/AdminAdsManager'
 import { AdminContributionsManager } from '../components/admin/AdminContributionsManager'
@@ -143,7 +144,7 @@ function AdminDashboard({ admin, onLogout }) {
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].id)
   const [photos, setPhotos] = useState([])
   const [selectedFiles, setSelectedFiles] = useState([])
-  const [altText, setAltText] = useState('')
+  const [altText, setAltText] = useState({ en: '', ta: '' })
   const [message, setMessage] = useState({ type: '', text: '' })
   const [isLoading, setIsLoading] = useState(true)
   const [isUploading, setIsUploading] = useState(false)
@@ -202,7 +203,7 @@ function AdminDashboard({ admin, onLogout }) {
     setMessage({ type: '', text: '' })
     const formData = new FormData()
     formData.append('categoryId', activeCategory)
-    formData.append('altText', altText)
+    formData.append('translations', JSON.stringify({ en: { alt: altText.en }, ta: { alt: altText.ta } }))
     selectedFiles.forEach((file) => formData.append('images', file))
 
     try {
@@ -210,7 +211,7 @@ function AdminDashboard({ admin, onLogout }) {
       setPhotos((current) => [...payload.photos, ...current])
       notifyGalleryUpdated(activeCategory)
       setSelectedFiles([])
-      setAltText('')
+      setAltText({ en: '', ta: '' })
       if (fileInputRef.current) fileInputRef.current.value = ''
       setMessage({ type: 'success', text: `${payload.photos.length} photo${payload.photos.length === 1 ? '' : 's'} uploaded successfully.` })
     } catch (requestError) {
@@ -341,15 +342,8 @@ function AdminDashboard({ admin, onLogout }) {
                 onChange={(event) => setSelectedFiles(Array.from(event.target.files ?? []))}
               />
             </label>
-            <label className="admin-alt-field">
-              <span>Image description <small>(optional)</small></span>
-              <input
-                value={altText}
-                maxLength="240"
-                placeholder="Describe the moment for accessibility"
-                onChange={(event) => setAltText(event.target.value)}
-              />
-            </label>
+            <label className="admin-alt-field"><span>Image description (English)</span><input value={altText.en} maxLength="240" onChange={(event) => setAltText((value) => ({ ...value, en: event.target.value }))} /></label>
+            <label className="admin-alt-field"><span>பட விளக்கம் (தமிழ்)</span><input value={altText.ta} maxLength="240" onChange={(event) => setAltText((value) => ({ ...value, ta: event.target.value }))} /></label>
             <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || selectedFiles.length === 0}>
               {isUploading ? 'Uploading…' : 'Upload photos'}
             </button>
@@ -373,6 +367,7 @@ function AdminDashboard({ admin, onLogout }) {
                   <div>
                     <p>{photo.alt}</p>
                     <button type="button" onClick={() => handleDelete(photo)}>Delete</button>
+                    <AdminTranslationsEditor item={photo} resource="photos" fields={[{ key: 'alt', label: 'Image description', maxLength: 240 }]} onSaved={(updated) => { setPhotos((current) => current.map((entry) => entry.id === updated.id ? updated : entry)); notifyGalleryUpdated(activeCategory) }} />
                   </div>
                 </article>
               ))}

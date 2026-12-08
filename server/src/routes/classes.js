@@ -6,6 +6,7 @@ import multer from 'multer'
 import sharp from 'sharp'
 import { config } from '../config.js'
 import { pool } from '../db.js'
+import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 
 const router = Router()
@@ -28,6 +29,7 @@ function toUpcomingClass(row) {
   return {
     id: String(row.id),
     title: row.title,
+    translations: row.translations || {},
     feeAmount: row.fee_amount === null ? null : Number(row.fee_amount),
     nonRefundable: row.non_refundable,
     image: `/uploads/${row.file_name}`,
@@ -69,7 +71,7 @@ function cleanNonRefundable(value) {
 router.get('/upcoming-classes', async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id, title, fee_amount, non_refundable, file_name, created_at FROM upcoming_classes ORDER BY created_at DESC, id DESC LIMIT 10',
+      'SELECT id, title, translations, fee_amount, non_refundable, file_name, created_at FROM upcoming_classes ORDER BY created_at DESC, id DESC LIMIT 10',
     )
     response.set('Cache-Control', 'no-store, no-cache, must-revalidate')
     return response.json({ classes: rows.map(toUpcomingClass) })
@@ -81,7 +83,7 @@ router.get('/upcoming-classes', async (_request, response, next) => {
 router.get('/admin/upcoming-classes', authenticateAdmin, async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id, title, meeting_url, fee_amount, non_refundable, file_name, created_at FROM upcoming_classes ORDER BY created_at DESC, id DESC LIMIT 10',
+      'SELECT id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at FROM upcoming_classes ORDER BY created_at DESC, id DESC LIMIT 10',
     )
     response.set('Cache-Control', 'no-store')
     return response.json({ classes: rows.map(toAdminUpcomingClass) })
@@ -92,7 +94,8 @@ router.get('/admin/upcoming-classes', authenticateAdmin, async (_request, respon
 
 router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image'), async (request, response, next) => {
   const file = request.file
-  const title = String(request.body?.title ?? '').trim().slice(0, 120)
+  const translations = cleanTranslations(request.body?.translations, { title: { required: true, maxLength: 120 } })
+  const title = legacyValue(translations, 'title')
   const meetingUrl = cleanMeetingUrl(request.body?.meetingUrl)
   const feeAmount = cleanFeeAmount(request.body?.feeAmount)
   const nonRefundable = cleanNonRefundable(request.body?.nonRefundable)
@@ -132,10 +135,10 @@ router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image')
     }
     const fileSize = (await fs.stat(webpPath)).size
     const { rows } = await client.query(
-      `INSERT INTO upcoming_classes (title, meeting_url, fee_amount, non_refundable, file_name, original_name, file_size)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, title, meeting_url, fee_amount, non_refundable, file_name, created_at`,
-      [title, meetingUrl, feeAmount, nonRefundable, webpName, file.originalname, fileSize],
+      `INSERT INTO upcoming_classes (title, translations, meeting_url, fee_amount, non_refundable, file_name, original_name, file_size)
+       VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7, $8)
+       RETURNING id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at`,
+      [title, JSON.stringify(translations), meetingUrl, feeAmount, nonRefundable, webpName, file.originalname, fileSize],
     )
     await client.query('COMMIT')
     return response.status(201).json({ upcomingClass: toAdminUpcomingClass(rows[0]) })
@@ -151,7 +154,8 @@ router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image')
 
 router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('image'), async (request, response, next) => {
   const file = request.file
-  const title = String(request.body?.title ?? '').trim().slice(0, 120)
+  const translations = cleanTranslations(request.body?.translations, { title: { required: true, maxLength: 120 } })
+  const title = legacyValue(translations, 'title')
   const meetingUrl = cleanMeetingUrl(request.body?.meetingUrl)
   const feeAmount = cleanFeeAmount(request.body?.feeAmount)
   const nonRefundable = cleanNonRefundable(request.body?.nonRefundable)
@@ -197,11 +201,11 @@ router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('imag
         }
     const { rows } = await pool.query(
       `UPDATE upcoming_classes
-       SET title = $1, meeting_url = $2, fee_amount = $3, non_refundable = $4,
-           file_name = $5, original_name = $6, file_size = $7
-       WHERE id = $8
-       RETURNING id, title, meeting_url, fee_amount, non_refundable, file_name, created_at`,
-      [title, meetingUrl, feeAmount, nonRefundable, image.fileName, image.originalName, image.fileSize, request.params.id],
+       SET title = $1, translations = $2::jsonb, meeting_url = $3, fee_amount = $4, non_refundable = $5,
+           file_name = $6, original_name = $7, file_size = $8
+       WHERE id = $9
+       RETURNING id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at`,
+      [title, JSON.stringify(translations), meetingUrl, feeAmount, nonRefundable, image.fileName, image.originalName, image.fileSize, request.params.id],
     )
     if (!rows[0]) {
       if (webpPath) await fs.unlink(webpPath).catch(() => undefined)
@@ -224,7 +228,7 @@ router.patch('/admin/upcoming-classes/:id/meeting-link', authenticateAdmin, asyn
   try {
     const { rows } = await pool.query(
       `UPDATE upcoming_classes SET meeting_url = $1 WHERE id = $2
-       RETURNING id, title, meeting_url, fee_amount, non_refundable, file_name, created_at`,
+       RETURNING id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at`,
       [meetingUrl, request.params.id],
     )
     if (!rows[0]) return response.status(404).json({ message: 'Upcoming class not found.' })
@@ -243,7 +247,7 @@ router.patch('/admin/upcoming-classes/:id/fees', authenticateAdmin, async (reque
   try {
     const { rows } = await pool.query(
       `UPDATE upcoming_classes SET fee_amount = $1, non_refundable = $2 WHERE id = $3
-       RETURNING id, title, meeting_url, fee_amount, non_refundable, file_name, created_at`,
+       RETURNING id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at`,
       [feeAmount, nonRefundable, request.params.id],
     )
     if (!rows[0]) return response.status(404).json({ message: 'Upcoming class not found.' })

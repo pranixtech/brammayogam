@@ -3,6 +3,7 @@ import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { confirmDeekshaPayment, createDeekshaPaymentOrder, getDeekshaPrograms } from '../services/deekshaApi'
 import { useLanguage } from '../i18n/useLanguage'
+import { localizedValue } from '../i18n/localizedContent'
 import { getUserDashboard } from '../services/userDashboardApi'
 
 const EMPTY_FORM = {
@@ -168,7 +169,7 @@ export function DeekshaPage() {
       setPaymentStep('opening')
       await loadRazorpayCheckout()
       const order = await createDeekshaPaymentOrder({ ...form, programIds: selectedIds })
-      const payment = await openRazorpayCheckout(order)
+      const payment = await openRazorpayCheckout({ ...order, description: selectedPrograms.map((program) => localizedValue(program, 'title', language)).join(', ').slice(0, 250) })
       setPaymentStep('verifying')
       await confirmDeekshaPayment({
         pendingDeekshaId: order.pendingDeekshaId,
@@ -207,6 +208,10 @@ export function DeekshaPage() {
             </div>
             <div className="deeksha-program-grid">
               {programs.map((program, index) => {
+                const title = localizedValue(program, 'title', language)
+                const subtitle = localizedValue(program, 'subtitle', language)
+                const description = localizedValue(program, 'description', language)
+                const benefits = localizedValue(program, 'benefits', language)
                 const isSelected = selectedIds.includes(String(program.id))
                 const isPaid = paidProgramIds.has(String(program.id))
                 const feeMissing = program.feeAmount == null
@@ -214,21 +219,21 @@ export function DeekshaPage() {
                   <article className={`deeksha-program-card${isSelected ? ' is-selected' : ''}${isPaid ? ' is-paid' : ''}`} key={program.id}>
                     {program.image && (
                       <div className="deeksha-program-card__image">
-                        <img src={program.image} alt={program.title} loading="lazy" />
+                        <img src={program.image} alt={title} loading="lazy" />
                       </div>
                     )}
                     <div className="deeksha-program-card__select">
                       <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
                       <strong>{isPaid ? 'Already paid' : feeMissing ? 'Fee unavailable' : isSelected ? 'Selected' : 'Select Deeksha'}</strong>
                     </div>
-                    <h3>{program.title}</h3>
-                    {program.subtitle && <h4>{program.subtitle}</h4>}
+                    <h3>{title}</h3>
+                    {subtitle && <h4>{subtitle}</h4>}
                     <p className="deeksha-program-card__fee">{program.feeAmount == null ? 'Fee not configured' : `Program fee ${formatFee(program.feeAmount)}`}{program.nonRefundable ? ' · Non-refundable' : ''}</p>
-                    {program.description && <p>{program.description}</p>}
-                    {program.benefits?.length > 0 && (
+                    {description && <p>{description}</p>}
+                    {benefits?.length > 0 && (
                       <details>
                         <summary>Spiritual Benefits &amp; Areas of Focus</summary>
-                        <ul>{program.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul>
+                        <ul>{benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul>
                       </details>
                     )}
                     {!isPaid && !feeMissing && (

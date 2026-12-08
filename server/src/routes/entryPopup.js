@@ -12,6 +12,7 @@ function toEntryPopup(row) {
     id: String(row.id),
     classId: String(row.class_id),
     title: row.title,
+    translations: row.translations || {},
     feeAmount: row.fee_amount === null ? null : Number(row.fee_amount),
     nonRefundable: row.non_refundable,
     image: `/uploads/${row.file_name}`,
@@ -21,7 +22,7 @@ function toEntryPopup(row) {
 
 const popupSelect = `
   SELECT popup.id, popup.class_id, popup.updated_at,
-         upcoming.title, upcoming.fee_amount, upcoming.non_refundable, upcoming.file_name
+         upcoming.title, upcoming.translations, upcoming.fee_amount, upcoming.non_refundable, upcoming.file_name
   FROM site_entry_popup popup
   INNER JOIN upcoming_classes upcoming ON upcoming.id = popup.class_id
   WHERE popup.id = 1

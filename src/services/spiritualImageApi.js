@@ -15,11 +15,11 @@ export function restoreDefaultSpiritualImage() {
   return request('/api/admin/spiritual-image', { method: 'DELETE' })
 }
 
-export function updateSpiritualImageDescription(description) {
+export function updateSpiritualImageDescription(translations) {
   return request('/api/admin/spiritual-image/description', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ description }),
+    body: JSON.stringify({ translations }),
   })
 }
 

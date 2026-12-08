@@ -10,10 +10,12 @@ import multer from 'multer'
 import sharp from 'sharp'
 import { config } from './config.js'
 import { pool } from './db.js'
+import { cleanTranslations, legacyValue } from './localizedContent.js'
 import { ADMIN_COOKIE_NAME, authenticateAdmin } from './middleware/authenticateAdmin.js'
 import { activitiesRouter } from './routes/activities.js'
 import { adsRouter } from './routes/ads.js'
 import { classesRouter } from './routes/classes.js'
+import { contentTranslationsRouter } from './routes/contentTranslations.js'
 import { contributionsRouter } from './routes/contributions.js'
 import { donationsRouter } from './routes/donations.js'
 import { deekshaRouter } from './routes/deeksha.js'
@@ -160,6 +162,7 @@ function toPhoto(row) {
     categoryId: row.category_id,
     src: `/uploads/${row.file_name}`,
     alt: row.alt_text,
+    translations: row.translations || {},
     width: row.width,
     height: row.height,
     createdAt: row.created_at,
@@ -194,6 +197,7 @@ function toVideo(row) {
     id: String(row.id),
     youtubeId: row.youtube_id,
     title: row.title,
+    translations: row.translations || {},
     url: `https://www.youtube.com/watch?v=${row.youtube_id}`,
     embedUrl: `https://www.youtube-nocookie.com/embed/${row.youtube_id}`,
     thumbnail: `https://i.ytimg.com/vi/${row.youtube_id}/hqdefault.jpg`,
@@ -229,6 +233,7 @@ export async function createApp() {
   app.use('/api', activitiesRouter)
   app.use('/api', adsRouter)
   app.use('/api', classesRouter)
+  app.use('/api', contentTranslationsRouter)
   app.use('/api', contributionsRouter)
   app.use('/api', donationsRouter)
   app.use('/api', deekshaRouter)
@@ -300,7 +305,7 @@ export async function createApp() {
         where = 'WHERE category_id = $1'
       }
       const { rows } = await pool.query(
-        `SELECT id, category_id, file_name, alt_text, width, height, created_at
+        `SELECT id, category_id, file_name, alt_text, translations, width, height, created_at
          FROM photos ${where} ORDER BY created_at DESC, id DESC`,
         parameters,
       )
@@ -314,7 +319,7 @@ export async function createApp() {
   app.get('/api/videos', async (_request, response, next) => {
     try {
       const { rows } = await pool.query(
-        'SELECT id, youtube_id, title, created_at FROM youtube_videos ORDER BY created_at DESC, id DESC',
+        'SELECT id, youtube_id, title, translations, created_at FROM youtube_videos ORDER BY created_at DESC, id DESC',
       )
       response.set('Cache-Control', 'no-store, no-cache, must-revalidate')
       response.json({ videos: rows.map(toVideo) })
@@ -326,7 +331,7 @@ export async function createApp() {
   app.get('/api/home-videos', async (_request, response, next) => {
     try {
       const { rows } = await pool.query(
-        'SELECT id, youtube_id, title, created_at FROM homepage_youtube_videos ORDER BY created_at DESC, id DESC LIMIT 4',
+        'SELECT id, youtube_id, title, translations, created_at FROM homepage_youtube_videos ORDER BY created_at DESC, id DESC LIMIT 4',
       )
       response.set('Cache-Control', 'no-store, no-cache, must-revalidate')
       response.json({ videos: rows.map(toVideo) })
@@ -338,7 +343,7 @@ export async function createApp() {
   app.get('/api/guru-interviews', async (_request, response, next) => {
     try {
       const { rows } = await pool.query(
-        'SELECT id, youtube_id, title, created_at FROM guru_interview_videos ORDER BY created_at DESC, id DESC LIMIT 3',
+        'SELECT id, youtube_id, title, translations, created_at FROM guru_interview_videos ORDER BY created_at DESC, id DESC LIMIT 3',
       )
       response.set('Cache-Control', 'no-store, no-cache, must-revalidate')
       response.json({ videos: rows.map(toVideo) })
@@ -385,11 +390,12 @@ export async function createApp() {
   app.post('/api/admin/photos', authenticateAdmin, upload.array('images', 20), async (request, response, next) => {
     const files = request.files ?? []
     const categoryId = String(request.body.categoryId ?? '')
-    const altText = String(request.body.altText ?? '').trim().slice(0, 240)
+    const translations = cleanTranslations(request.body?.translations, { alt: { maxLength: 240 } })
     const writtenFiles = []
     let client
 
     if (files.length === 0) return response.status(400).json({ message: 'Select at least one image.' })
+    if (!translations) return response.status(400).json({ message: 'Enter valid English and Tamil image descriptions, or leave both empty.' })
 
     try {
       const category = await pool.query('SELECT id, label FROM photo_categories WHERE id = $1', [categoryId])
@@ -408,12 +414,14 @@ export async function createApp() {
         const metadata = await image.toFile(outputPath)
         writtenFiles.push(outputPath)
 
-        const imageAlt = altText || `${category.rows[0].label} gallery image ${index + 1}`
+        const fallbackAlt = `${category.rows[0].label} gallery image ${index + 1}`
+        const imageTranslations = translations || { en: { alt: fallbackAlt }, ta: { alt: fallbackAlt } }
+        const imageAlt = legacyValue(imageTranslations, 'alt', fallbackAlt)
         const { rows } = await client.query(
-          `INSERT INTO photos (category_id, file_name, original_name, alt_text, width, height, file_size)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
-           RETURNING id, category_id, file_name, alt_text, width, height, created_at`,
-          [categoryId, fileName, file.originalname, imageAlt, metadata.width, metadata.height, metadata.size],
+          `INSERT INTO photos (category_id, file_name, original_name, alt_text, translations, width, height, file_size)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8)
+           RETURNING id, category_id, file_name, alt_text, translations, width, height, created_at`,
+          [categoryId, fileName, file.originalname, imageAlt, JSON.stringify(imageTranslations), metadata.width, metadata.height, metadata.size],
         )
         insertedPhotos.push(toPhoto(rows[0]))
       }
@@ -445,16 +453,17 @@ export async function createApp() {
 
   app.post('/api/admin/videos', authenticateAdmin, async (request, response, next) => {
     const youtubeId = extractYouTubeId(request.body?.url)
-    const title = String(request.body?.title ?? '').trim().slice(0, 160)
+    const translations = cleanTranslations(request.body?.translations, { title: { required: true, maxLength: 160 } })
+    const title = legacyValue(translations, 'title')
     if (!youtubeId) return response.status(400).json({ message: 'Enter a valid YouTube video link.' })
     if (!title) return response.status(400).json({ message: 'Enter a title for the video.' })
 
     try {
       const { rows } = await pool.query(
-        `INSERT INTO youtube_videos (youtube_id, title)
-         VALUES ($1, $2)
-         RETURNING id, youtube_id, title, created_at`,
-        [youtubeId, title],
+        `INSERT INTO youtube_videos (youtube_id, title, translations)
+         VALUES ($1, $2, $3::jsonb)
+         RETURNING id, youtube_id, title, translations, created_at`,
+        [youtubeId, title, JSON.stringify(translations)],
       )
       return response.status(201).json({ video: toVideo(rows[0]) })
     } catch (error) {
@@ -475,7 +484,8 @@ export async function createApp() {
 
   app.post('/api/admin/home-videos', authenticateAdmin, async (request, response, next) => {
     const youtubeId = extractYouTubeId(request.body?.url)
-    const title = String(request.body?.title ?? '').trim().slice(0, 160)
+    const translations = cleanTranslations(request.body?.translations, { title: { required: true, maxLength: 160 } })
+    const title = legacyValue(translations, 'title')
     if (!youtubeId) return response.status(400).json({ message: 'Enter a valid YouTube video link.' })
     if (!title) return response.status(400).json({ message: 'Enter a title for the video.' })
 
@@ -491,10 +501,10 @@ export async function createApp() {
       }
 
       const { rows } = await client.query(
-        `INSERT INTO homepage_youtube_videos (youtube_id, title)
-         VALUES ($1, $2)
-         RETURNING id, youtube_id, title, created_at`,
-        [youtubeId, title],
+        `INSERT INTO homepage_youtube_videos (youtube_id, title, translations)
+         VALUES ($1, $2, $3::jsonb)
+         RETURNING id, youtube_id, title, translations, created_at`,
+        [youtubeId, title, JSON.stringify(translations)],
       )
       await client.query('COMMIT')
       return response.status(201).json({ video: toVideo(rows[0]) })
@@ -519,7 +529,8 @@ export async function createApp() {
 
   app.post('/api/admin/guru-interviews', authenticateAdmin, async (request, response, next) => {
     const youtubeId = extractYouTubeId(request.body?.url)
-    const title = String(request.body?.title ?? '').trim().slice(0, 160)
+    const translations = cleanTranslations(request.body?.translations, { title: { required: true, maxLength: 160 } })
+    const title = legacyValue(translations, 'title')
     if (!youtubeId) return response.status(400).json({ message: 'Enter a valid YouTube video link.' })
     if (!title) return response.status(400).json({ message: 'Enter a title for the interview.' })
 
@@ -534,10 +545,10 @@ export async function createApp() {
         return response.status(409).json({ message: 'Three Guru interview videos are already published. Delete one before adding another.' })
       }
       const { rows } = await client.query(
-        `INSERT INTO guru_interview_videos (youtube_id, title)
-         VALUES ($1, $2)
-         RETURNING id, youtube_id, title, created_at`,
-        [youtubeId, title],
+        `INSERT INTO guru_interview_videos (youtube_id, title, translations)
+         VALUES ($1, $2, $3::jsonb)
+         RETURNING id, youtube_id, title, translations, created_at`,
+        [youtubeId, title, JSON.stringify(translations)],
       )
       await client.query('COMMIT')
       return response.status(201).json({ video: toVideo(rows[0]) })

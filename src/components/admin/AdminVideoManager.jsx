@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AdminTranslationsEditor } from './AdminTranslationsEditor'
 
 export function AdminVideoManager({
   addVideo,
@@ -14,7 +15,7 @@ export function AdminVideoManager({
   sectionId,
 }) {
   const [videos, setVideos] = useState([])
-  const [form, setForm] = useState({ title: '', url: '' })
+  const [form, setForm] = useState({ titleEn: '', titleTa: '', url: '' })
   const [message, setMessage] = useState({ type: '', text: '' })
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -38,9 +39,9 @@ export function AdminVideoManager({
     setMessage({ type: '', text: '' })
     setIsSubmitting(true)
     try {
-      const payload = await addVideo(form)
+      const payload = await addVideo({ url: form.url, translations: { en: { title: form.titleEn }, ta: { title: form.titleTa } } })
       setVideos((current) => [payload.video, ...current])
-      setForm({ title: '', url: '' })
+      setForm({ titleEn: '', titleTa: '', url: '' })
       notifyUpdated()
       setMessage({ type: 'success', text: 'YouTube video added successfully.' })
     } catch (requestError) {
@@ -75,16 +76,17 @@ export function AdminVideoManager({
         </div>
         <div className="admin-video-fields">
           <label className="admin-alt-field">
-            <span>Video title</span>
+            <span>Video title (English)</span>
             <input
-              value={form.title}
+              value={form.titleEn}
               maxLength="160"
               placeholder="Enter the title shown with the video"
               required
               disabled={isAtLimit}
-              onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
+              onChange={(event) => setForm((current) => ({ ...current, titleEn: event.target.value }))}
             />
           </label>
+          <label className="admin-alt-field"><span>வீடியோ தலைப்பு (தமிழ்)</span><input value={form.titleTa} maxLength="160" required disabled={isAtLimit} onChange={(event) => setForm((current) => ({ ...current, titleTa: event.target.value }))} /></label>
           <label className="admin-alt-field">
             <span>YouTube link</span>
             <input
@@ -119,6 +121,7 @@ export function AdminVideoManager({
                 <div>
                   <p>{video.title}</p>
                   <button type="button" onClick={() => handleDelete(video)}>Delete</button>
+                  <AdminTranslationsEditor item={video} resource={sectionId === 'admin-videos-title' ? 'videos' : sectionId === 'admin-home-videos-title' ? 'home-videos' : 'guru-interviews'} fields={[{ key: 'title', label: 'Title', required: true, maxLength: 160 }]} onSaved={(updated) => { setVideos((current) => current.map((entry) => entry.id === updated.id ? updated : entry)); notifyUpdated() }} />
                 </div>
               </article>
             ))}

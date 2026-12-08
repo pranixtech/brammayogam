@@ -8,6 +8,7 @@ import multer from 'multer'
 import { config } from '../config.js'
 import { finalizeDeekshaPayment } from '../deekshaPayments.js'
 import { pool } from '../db.js'
+import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser, optionallyAuthenticateUser } from '../middleware/authenticateUser.js'
 import {
@@ -130,24 +131,25 @@ function feedbackId(value) {
 function publishedFeedbackFields(body) {
   const fullName = textField(body?.fullName, 120)
   const roleOrLocation = textField(body?.roleOrLocation ?? '', 160)
-  const message = textField(body?.message ?? '', 2000)
+  const translations = cleanTranslations(body?.translations, { message: { maxLength: 2000 } })
+  const message = legacyValue(translations, 'message')
   const rating = Number(body?.rating ?? 5)
 
-  if (!fullName || roleOrLocation === null || message === null) return null
+  if (!fullName || roleOrLocation === null || !translations) return null
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) return null
-  return { fullName, roleOrLocation, message, rating }
+  return { fullName, roleOrLocation, message, translations, rating }
 }
 
 const publishedFeedbackColumns = `
   id, full_name AS "fullName", role_or_location AS "roleOrLocation",
-  rating, message, media_type AS "mediaType",
+  rating, message, translations, media_type AS "mediaType",
   CASE WHEN file_name <> '' THEN '/uploads/' || file_name ELSE NULL END AS "mediaUrl",
   original_name AS "originalName", mime_type AS "mimeType", file_size AS "fileSize",
   created_at AS "createdAt", updated_at AS "updatedAt"`
 
 const publicFeedbackColumns = `
   id, full_name AS "fullName", role_or_location AS "roleOrLocation",
-  rating, message, media_type AS "mediaType", mime_type AS "mimeType",
+  rating, message, translations, media_type AS "mediaType", mime_type AS "mimeType",
   CASE WHEN file_name <> '' THEN '/uploads/' || file_name ELSE NULL END AS "mediaUrl",
   created_at AS "createdAt", updated_at AS "updatedAt"`
 
@@ -806,14 +808,15 @@ router.post('/admin/feedback', authenticateAdmin, feedbackMediaUpload.single('me
     processedMedia = await browserCompatibleFeedbackMedia(file)
     const { rows } = await pool.query(
       `INSERT INTO published_feedback
-        (full_name, role_or_location, rating, message, media_type, file_name, original_name, mime_type, file_size)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        (full_name, role_or_location, rating, message, translations, media_type, file_name, original_name, mime_type, file_size)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10)
        RETURNING ${publishedFeedbackColumns}`,
       [
         fields.fullName,
         fields.roleOrLocation,
         fields.rating,
         fields.message,
+        JSON.stringify(fields.translations),
         processedMedia.type,
         processedMedia.fileName,
         processedMedia.originalName,
@@ -857,15 +860,16 @@ router.put('/admin/feedback/:id', authenticateAdmin, feedbackMediaUpload.single(
       processedMedia = await browserCompatibleFeedbackMedia(file)
       result = await pool.query(
         `UPDATE published_feedback
-         SET full_name = $1, role_or_location = $2, rating = $3, message = $4,
-           media_type = $5, file_name = $6, original_name = $7, mime_type = $8, file_size = $9, updated_at = NOW()
-         WHERE id = $10
+         SET full_name = $1, role_or_location = $2, rating = $3, message = $4, translations = $5::jsonb,
+           media_type = $6, file_name = $7, original_name = $8, mime_type = $9, file_size = $10, updated_at = NOW()
+         WHERE id = $11
          RETURNING ${publishedFeedbackColumns}`,
         [
           fields.fullName,
           fields.roleOrLocation,
           fields.rating,
           fields.message,
+          JSON.stringify(fields.translations),
           processedMedia.type,
           processedMedia.fileName,
           processedMedia.originalName,
@@ -878,10 +882,10 @@ router.put('/admin/feedback/:id', authenticateAdmin, feedbackMediaUpload.single(
     } else {
       result = await pool.query(
         `UPDATE published_feedback
-         SET full_name = $1, role_or_location = $2, rating = $3, message = $4, updated_at = NOW()
-         WHERE id = $5
+         SET full_name = $1, role_or_location = $2, rating = $3, message = $4, translations = $5::jsonb, updated_at = NOW()
+         WHERE id = $6
          RETURNING ${publishedFeedbackColumns}`,
-        [fields.fullName, fields.roleOrLocation, fields.rating, fields.message, id],
+        [fields.fullName, fields.roleOrLocation, fields.rating, fields.message, JSON.stringify(fields.translations), id],
       )
     }
     const { rows } = result

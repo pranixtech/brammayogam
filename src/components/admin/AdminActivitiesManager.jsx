@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { deleteActivity, getActivities, notifyActivitiesUpdated, uploadActivity } from '../../services/activitiesApi'
+import { AdminTranslationsEditor } from './AdminTranslationsEditor'
 
 export function AdminActivitiesManager() {
   const [activities, setActivities] = useState([])
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
+  const [copy, setCopy] = useState({ titleEn: '', titleTa: '', descriptionEn: '', descriptionTa: '' })
   const [file, setFile] = useState(null)
   const [message, setMessage] = useState({ type: '', text: '' })
   const [isLoading, setIsLoading] = useState(true)
@@ -26,23 +26,24 @@ export function AdminActivitiesManager() {
 
   const handleUpload = async (event) => {
     event.preventDefault()
-    if (!file || !title.trim()) return
+    if (!file || !copy.titleEn.trim() || !copy.titleTa.trim()) return
     if (file.size > 100 * 1024 * 1024) {
       setMessage({ type: 'error', text: 'Choose a file that is 100 MB or smaller.' })
       return
     }
 
     const formData = new FormData()
-    formData.append('title', title.trim())
-    formData.append('description', description.trim())
+    formData.append('translations', JSON.stringify({
+      en: { title: copy.titleEn, description: copy.descriptionEn },
+      ta: { title: copy.titleTa, description: copy.descriptionTa },
+    }))
     formData.append('media', file)
     setIsUploading(true)
     setMessage({ type: '', text: '' })
     try {
       const { activity } = await uploadActivity(formData)
       setActivities((current) => [activity, ...current])
-      setTitle('')
-      setDescription('')
+      setCopy({ titleEn: '', titleTa: '', descriptionEn: '', descriptionTa: '' })
       setFile(null)
       if (fileInput.current) fileInput.current.value = ''
       notifyActivitiesUpdated()
@@ -78,21 +79,21 @@ export function AdminActivitiesManager() {
           <p>Upload an image or video file for each activity. The homepage section appears after the first upload.</p>
         </div>
         <div className="admin-activities__fields">
-          <label className="admin-activities__field">
-            <span>Activity title</span>
-            <input value={title} maxLength={160} required placeholder="e.g. Meditation gathering" onChange={(event) => setTitle(event.target.value)} />
-          </label>
-          <label className="admin-activities__field">
-            <span>Details <small>(optional)</small></span>
-            <textarea value={description} maxLength={500} rows={3} placeholder="Date, place or a short description" onChange={(event) => setDescription(event.target.value)} />
-          </label>
+          <fieldset className="admin-i18n-panel"><legend>English</legend>
+            <label><span>Activity title *</span><input value={copy.titleEn} maxLength={160} required onChange={(event) => setCopy((value) => ({ ...value, titleEn: event.target.value }))} /></label>
+            <label><span>Details</span><textarea value={copy.descriptionEn} maxLength={500} rows={3} onChange={(event) => setCopy((value) => ({ ...value, descriptionEn: event.target.value }))} /></label>
+          </fieldset>
+          <fieldset className="admin-i18n-panel"><legend>தமிழ்</legend>
+            <label><span>நிகழ்வு தலைப்பு *</span><input value={copy.titleTa} maxLength={160} required onChange={(event) => setCopy((value) => ({ ...value, titleTa: event.target.value }))} /></label>
+            <label><span>விவரங்கள்</span><textarea value={copy.descriptionTa} maxLength={500} rows={3} onChange={(event) => setCopy((value) => ({ ...value, descriptionTa: event.target.value }))} /></label>
+          </fieldset>
           <label className="admin-activities__field admin-activities__file">
             <span>Image or video file</span>
             <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
             <small>JPG, PNG, WebP, MP4 or WebM · up to 100 MB · no YouTube link</small>
           </label>
         </div>
-        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || !file || !title.trim()}>
+        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || !file || !copy.titleEn.trim() || !copy.titleTa.trim()}>
           {isUploading ? 'Uploading…' : 'Add activity'}
         </button>
       </form>
@@ -115,6 +116,7 @@ export function AdminActivitiesManager() {
                   <div><strong>{activity.title}</strong><p>{activity.description || 'No description'}</p></div>
                   <button type="button" onClick={() => handleDelete(activity)}>Delete</button>
                 </div>
+                <AdminTranslationsEditor item={activity} resource="activities" fields={[{ key: 'title', label: 'Title', required: true, maxLength: 160 }, { key: 'description', label: 'Details', maxLength: 500 }]} onSaved={(updated) => { setActivities((current) => current.map((entry) => entry.id === updated.id ? updated : entry)); notifyActivitiesUpdated() }} />
               </article>
             ))}
           </div>

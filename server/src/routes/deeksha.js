@@ -8,6 +8,7 @@ import sharp from 'sharp'
 import { config } from '../config.js'
 import { finalizeDeekshaPayment } from '../deekshaPayments.js'
 import { pool } from '../db.js'
+import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser } from '../middleware/authenticateUser.js'
 import { dispatchDeekshaPaymentWhatsAppConfirmation } from '../paymentWhatsApp.js'
@@ -44,7 +45,7 @@ const submissionLimiter = rateLimit({
 })
 
 const publicProgramColumns = `
-  id, title, subtitle, description, benefits,
+  id, title, subtitle, description, benefits, translations,
   CASE WHEN file_name <> '' THEN '/uploads/' || file_name ELSE NULL END AS image,
   fee_amount::double precision AS "feeAmount", non_refundable AS "nonRefundable",
   sort_order AS "sortOrder",
@@ -65,20 +66,14 @@ function positiveId(value) {
 }
 
 function cleanProgram(body) {
-  const title = cleanText(body?.title, 160)
-  const subtitle = cleanText(body?.subtitle ?? '', 240)
-  const description = cleanText(body?.description ?? '', 2000)
-  let rawBenefits = []
-  if (Array.isArray(body?.benefits)) rawBenefits = body.benefits
-  else if (typeof body?.benefits === 'string') {
-    try {
-      const parsedBenefits = JSON.parse(body.benefits)
-      if (Array.isArray(parsedBenefits)) rawBenefits = parsedBenefits
-    } catch {
-      return null
-    }
-  }
-  const benefits = rawBenefits.map((item) => cleanText(item, 500)).filter(Boolean).slice(0, 30)
+  const translations = cleanTranslations(body?.translations, {
+    title: { required: true, maxLength: 160 }, subtitle: { maxLength: 240 },
+    description: { maxLength: 2000 }, benefits: { type: 'list', maxLength: 500, maxItems: 30 },
+  })
+  const title = legacyValue(translations, 'title')
+  const subtitle = legacyValue(translations, 'subtitle')
+  const description = legacyValue(translations, 'description')
+  const benefits = translations?.en?.benefits?.length ? translations.en.benefits : (translations?.ta?.benefits || [])
   const sortOrder = Number(body?.sortOrder ?? 0)
   const isPublished = body?.isPublished === true || body?.isPublished === 'true'
   const feeAmount = cleanFeeAmount(body?.feeAmount)
@@ -86,7 +81,7 @@ function cleanProgram(body) {
   const meetingUrl = cleanMeetingUrl(body?.meetingUrl)
   if (!title || subtitle === null || description === null || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) return null
   if (meetingUrl === null || feeAmount === null || nonRefundable === null) return null
-  return { title, subtitle, description, benefits, sortOrder, isPublished, meetingUrl, feeAmount, nonRefundable }
+  return { title, subtitle, description, benefits, translations, sortOrder, isPublished, meetingUrl, feeAmount, nonRefundable }
 }
 
 function cleanFeeAmount(value) {
@@ -345,7 +340,7 @@ router.post('/admin/deeksha-programs', authenticateAdmin, deekshaImageUpload.sin
   const fields = cleanProgram(request.body)
   if (!fields) {
     await removeUploadedFile(request.file?.path)
-    return response.status(400).json({ message: 'Enter valid Deeksha program details.' })
+    return response.status(400).json({ message: 'Enter valid Deeksha details in English and Tamil. Complete optional content in both languages or leave both empty.' })
   }
   if (!request.file) return response.status(400).json({ message: 'Choose an image for this Deeksha program.' })
 
@@ -354,9 +349,9 @@ router.post('/admin/deeksha-programs', authenticateAdmin, deekshaImageUpload.sin
     convertedImage = await convertDeekshaImage(request.file)
     const { rows } = await pool.query(
       `INSERT INTO deeksha_programs
-        (title, subtitle, description, meeting_url, benefits, sort_order, is_published,
+        (title, subtitle, description, meeting_url, benefits, translations, sort_order, is_published,
          file_name, original_name, file_size, fee_amount, non_refundable)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11, $12, $13)
        RETURNING ${adminProgramColumns}`,
       [
         fields.title,
@@ -364,6 +359,7 @@ router.post('/admin/deeksha-programs', authenticateAdmin, deekshaImageUpload.sin
         fields.description,
         fields.meetingUrl,
         JSON.stringify(fields.benefits),
+        JSON.stringify(fields.translations),
         fields.sortOrder,
         fields.isPublished,
         convertedImage.fileName,
@@ -389,7 +385,7 @@ router.put('/admin/deeksha-programs/:id', authenticateAdmin, deekshaImageUpload.
   }
   if (!fields) {
     await removeUploadedFile(request.file?.path)
-    return response.status(400).json({ message: 'Enter valid Deeksha program details.' })
+    return response.status(400).json({ message: 'Enter valid Deeksha details in English and Tamil. Complete optional content in both languages or leave both empty.' })
   }
 
   let convertedImage
@@ -410,9 +406,9 @@ router.put('/admin/deeksha-programs/:id', authenticateAdmin, deekshaImageUpload.
     const { rows } = await pool.query(
       `UPDATE deeksha_programs
        SET title = $1, subtitle = $2, description = $3, meeting_url = $4, benefits = $5::jsonb,
-         sort_order = $6, is_published = $7, file_name = $8, original_name = $9, file_size = $10,
-         fee_amount = $11, non_refundable = $12, updated_at = NOW()
-       WHERE id = $13
+         translations = $6::jsonb, sort_order = $7, is_published = $8, file_name = $9, original_name = $10, file_size = $11,
+         fee_amount = $12, non_refundable = $13, updated_at = NOW()
+       WHERE id = $14
        RETURNING ${adminProgramColumns}`,
       [
         fields.title,
@@ -420,6 +416,7 @@ router.put('/admin/deeksha-programs/:id', authenticateAdmin, deekshaImageUpload.
         fields.description,
         fields.meetingUrl,
         JSON.stringify(fields.benefits),
+        JSON.stringify(fields.translations),
         fields.sortOrder,
         fields.isPublished,
         imageDetails.fileName,

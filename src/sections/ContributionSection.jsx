@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { getContributions, subscribeToContributions } from '../services/contributionsApi'
 import { useLanguage } from '../i18n/useLanguage'
 import { DonationPayment } from '../components/payments/DonationPayment'
+import { localizedValue } from '../i18n/localizedContent'
 
 export function ContributionSection() {
-  const { t } = useLanguage()
+  const { language, t } = useLanguage()
   const [contributions, setContributions] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [activeSlide, setActiveSlide] = useState(0)
@@ -61,7 +62,7 @@ export function ContributionSection() {
           aria-label={t('contribution.slider')}
         >
           <article className="contribution-card" key={contribution.id} aria-live="polite">
-            <blockquote>{contribution.quote}</blockquote>
+            <blockquote>{localizedValue(contribution, 'quote', language)}</blockquote>
             <div className="contribution-card__media">
               {contribution.mediaType === 'image' && (
                 <img src={contribution.src} alt={`${t('contribution.mediaAlt')} ${displayedSlide + 1}`} />

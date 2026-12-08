@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getEntryPopup } from '../../services/entryPopupApi'
 import { useLanguage } from '../../i18n/useLanguage'
+import { localizedValue } from '../../i18n/localizedContent'
 
 function popupSessionKey(popup) {
   return `brahmam-entry-popup:${popup.id}:${popup.updatedAt}`
@@ -52,7 +53,7 @@ export function SiteEntryPopup() {
     }}>
       <section className="site-entry-popup__dialog" role="dialog" aria-modal="true" aria-label="Brahmam Foundation announcement">
         <button type="button" className="site-entry-popup__close" aria-label="Close announcement" onClick={() => setPopup(null)}>×</button>
-        <img src={popup.image} alt={popup.title} />
+        <img src={popup.image} alt={localizedValue(popup, 'title', language)} />
         <div className="site-entry-popup__footer">
           <Link to={`/registration?classId=${encodeURIComponent(popup.classId)}`} onClick={() => setPopup(null)}>
             {language === 'ta' ? 'பதிவு செய்யவும்' : 'Register'}

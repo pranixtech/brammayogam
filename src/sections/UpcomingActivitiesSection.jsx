@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { getActivities, subscribeToActivities } from '../services/activitiesApi'
 import { useLanguage } from '../i18n/useLanguage'
+import { localizedValue } from '../i18n/localizedContent'
 
 export function UpcomingActivitiesSection() {
-  const { t } = useLanguage()
+  const { language, t } = useLanguage()
   const [activities, setActivities] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
@@ -52,19 +53,22 @@ export function UpcomingActivitiesSection() {
 
         {error && <p className="upcoming-activities__notice" role="status">{t('activities.error')}</p>}
         <div className="upcoming-activities__grid" aria-live="polite">
-          {activities.map((activity) => (
+          {activities.map((activity) => {
+            const title = localizedValue(activity, 'title', language)
+            const description = localizedValue(activity, 'description', language)
+            return (
             <article className="upcoming-activity" key={activity.id}>
               <div className="upcoming-activity__media">
-                {activity.mediaType === 'image' && <img src={activity.src} alt={activity.title} loading="lazy" />}
-                {activity.mediaType === 'video' && <video src={activity.src} controls preload="metadata" playsInline aria-label={activity.title} />}
+                {activity.mediaType === 'image' && <img src={activity.src} alt={title} loading="lazy" />}
+                {activity.mediaType === 'video' && <video src={activity.src} controls preload="metadata" playsInline aria-label={title} />}
               </div>
               <div className="upcoming-activity__copy">
                 <span className="section-kicker">{t('activities.item')}</span>
-                <h3>{activity.title}</h3>
-                {activity.description && <p>{activity.description}</p>}
+                <h3>{title}</h3>
+                {description && <p>{description}</p>}
               </div>
             </article>
-          ))}
+          )})}
         </div>
       </div>
     </section>
