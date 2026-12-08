@@ -255,12 +255,18 @@
 .admin-feedback__fields textarea { resize: vertical; line-height: 1.6; }
 .admin-i18n-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .admin-translations-editor { min-width: 0; width: 100%; padding: 16px; }
-.admin-translations-editor > p { font-size: 13px; line-height: 1.6; }
+.admin-photo-card .admin-translations-editor, .admin-video-card .admin-translations-editor { padding: 12px 0 4px; border-top: 1px solid var(--color-line); }
+.admin-activities__card .admin-translations-editor { padding: 16px; border-top: 1px solid var(--color-line); }
+.admin-photo-card .admin-translations-editor .admin-i18n-grid, .admin-video-card .admin-translations-editor .admin-i18n-grid, .admin-activities__card .admin-translations-editor .admin-i18n-grid { grid-template-columns: 1fr; gap: 12px; }
+.admin-classes__card .admin-i18n-grid { grid-template-columns: 1fr; gap: 10px; }
+.admin-translations-editor > p { display: block; margin: 0 0 12px; overflow: visible; font-size: 13px; line-height: 1.6; -webkit-line-clamp: unset; }
 .admin-translations-editor > button { margin-top: 12px; margin-right: 8px; }
 .admin-i18n-panel { min-width: 0; margin: 0; padding: 18px; border: 1px solid rgba(221, 153, 52, 0.34); border-radius: 8px; background: rgba(255, 253, 247, 0.72); }
+.admin-photo-card .admin-i18n-panel, .admin-video-card .admin-i18n-panel, .admin-activities__card .admin-i18n-panel { padding: 12px; }
+.admin-spiritual-description .admin-i18n-grid > label { display: grid; min-width: 0; gap: 9px; color: var(--color-ink); font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
 .admin-i18n-panel legend { padding: 0 8px; color: var(--color-saffron); font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
 .admin-i18n-panel label { display: grid; gap: 8px; margin-top: 12px; }
-.admin-i18n-panel input, .admin-i18n-panel textarea { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-line); background: #fff; color: var(--color-ink); font: 14px var(--font-body); }
+.admin-i18n-panel input, .admin-i18n-panel textarea { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-line); background: #fff; color: var(--color-ink); font: 14px var(--font-body); resize: vertical; }
 .admin-feedback__fields input:focus,
 .admin-feedback__fields select:focus,
 .admin-feedback__fields textarea:focus { border-color: var(--color-saffron); box-shadow: 0 0 0 3px rgba(221, 153, 52, 0.12); }

@@ -364,7 +364,7 @@ function AdminDashboard({ admin, onLogout }) {
               {photos.map((photo) => (
                 <article className="admin-photo-card" key={photo.id}>
                   <img src={photo.src} alt={photo.alt} loading="lazy" />
-                  <div>
+                  <div className="admin-photo-card__details">
                     <p>{photo.alt}</p>
                     <button type="button" onClick={() => handleDelete(photo)}>Delete</button>
                     <AdminTranslationsEditor item={photo} resource="photos" fields={[{ key: 'alt', label: 'Image description', maxLength: 240 }]} onSaved={(updated) => { setPhotos((current) => current.map((entry) => entry.id === updated.id ? updated : entry)); notifyGalleryUpdated(activeCategory) }} />

@@ -118,7 +118,7 @@ export function AdminVideoManager({
             {videos.map((video) => (
               <article className="admin-video-card" key={video.id}>
                 <img src={video.thumbnail} alt="" loading="lazy" />
-                <div>
+                <div className="admin-video-card__details">
                   <p>{video.title}</p>
                   <button type="button" onClick={() => handleDelete(video)}>Delete</button>
                   <AdminTranslationsEditor item={video} resource={sectionId === 'admin-videos-title' ? 'videos' : sectionId === 'admin-home-videos-title' ? 'home-videos' : 'guru-interviews'} fields={[{ key: 'title', label: 'Title', required: true, maxLength: 160 }]} onSaved={(updated) => { setVideos((current) => current.map((entry) => entry.id === updated.id ? updated : entry)); notifyUpdated() }} />

@@ -17,7 +17,8 @@
 .upcoming-activity__copy h3 { margin: 14px 0 0; color: var(--color-ink); font-family: var(--font-display); font-size: clamp(22px, 2.2vw, 30px); font-weight: 400; line-height: 1.2; overflow-wrap: anywhere; }
 .upcoming-activity__copy p { margin: 14px 0 0; color: var(--color-muted); font-family: var(--font-serif); font-size: 15px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 
-.admin-activities__fields { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 16px; margin-bottom: 24px; align-items: start; }
+.admin-activities__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; align-items: start; }
+.admin-activities__file { grid-column: 1 / -1; }
 .admin-activities__field { display: grid; gap: 10px; color: var(--color-ink); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
 .admin-activities__field small { color: var(--color-muted); font-weight: 500; letter-spacing: 0; }
 .admin-activities__field input, .admin-activities__field textarea { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid rgba(120, 91, 63, 0.27); border-radius: 3px; background: #fff; color: var(--color-ink); font: 15px var(--font-body); }
@@ -31,6 +32,7 @@
 .admin-activities__card-copy strong { color: var(--color-ink); font-family: var(--font-serif); font-size: 15px; overflow-wrap: anywhere; }
 .admin-activities__card-copy p { margin: 8px 0 0; color: var(--color-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .admin-activities__card-copy button { padding: 4px; border: 0; background: transparent; color: #a43d2c; cursor: pointer; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.admin-activities__card > button { margin: 0 16px 16px; padding: 6px 0; border: 0; background: transparent; color: #a43d2c; cursor: pointer; font-size: 10px; font-weight: 700; text-transform: uppercase; }
 
 .admin-classes__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .admin-classes__card { overflow: hidden; border: 1px solid var(--color-line); background: #fffdf8; }
