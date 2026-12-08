@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken'
 import { config } from '../config.js'
 import { pool } from '../db.js'
 import { USER_COOKIE_NAME } from '../middleware/authenticateUser.js'
+import { blockedAccountError, sendBlockedAccount } from '../userAccess.js'
 import { dispatchWelcomeWhatsApp } from '../welcomeWhatsApp.js'
 
 const router = Router()
@@ -276,11 +277,11 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
     try {
       await client.query('BEGIN')
       const byFirebase = await client.query(
-        'SELECT id, full_name, phone, whatsapp_number, email, firebase_uid FROM user_accounts WHERE firebase_uid = $1 FOR UPDATE',
+        'SELECT id, full_name, phone, whatsapp_number, email, firebase_uid, is_blocked, blocked_reason FROM user_accounts WHERE firebase_uid = $1 FOR UPDATE',
         [identity.sub],
       )
       const byEmail = await client.query(
-        'SELECT id, full_name, phone, whatsapp_number, email, firebase_uid FROM user_accounts WHERE lower(email) = lower($1) FOR UPDATE',
+        'SELECT id, full_name, phone, whatsapp_number, email, firebase_uid, is_blocked, blocked_reason FROM user_accounts WHERE lower(email) = lower($1) FOR UPDATE',
         [email],
       )
       if (byFirebase.rows[0] && byEmail.rows[0] && String(byFirebase.rows[0].id) !== String(byEmail.rows[0].id)) {
@@ -288,6 +289,7 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
       }
 
       const existing = byFirebase.rows[0] || byEmail.rows[0]
+      if (existing?.is_blocked) throw blockedAccountError(existing.blocked_reason)
       if (!existing && mode !== 'REGISTER') {
         throw Object.assign(new Error('No account is linked to this Google email. Register first.'), { statusCode: 404 })
       }
@@ -345,7 +347,7 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
       },
     })
   } catch (error) {
-    if (error.statusCode) return response.status(error.statusCode).json({ message: error.message })
+    if (error.statusCode) return response.status(error.statusCode).json({ code: error.code, message: error.message })
     if (['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(error.name)) {
       return response.status(401).json({ message: 'Google sign-in token is invalid or expired.' })
     }
@@ -372,12 +374,13 @@ router.post('/auth/otp/request', otpRequestLimiter, async (request, response, ne
   if (!phone || !blackSmsRecipient(phone)) return response.status(400).json({ message: 'Enter a valid Indian mobile number.' })
 
   try {
-    const lookup = await pool.query('SELECT id, phone, email FROM user_accounts WHERE phone = $1', [phone])
+    const lookup = await pool.query('SELECT id, phone, email, is_blocked, blocked_reason FROM user_accounts WHERE phone = $1', [phone])
     const existing = lookup.rows[0]
     if (purpose === 'REGISTER') {
       const duplicate = await pool.query('SELECT id FROM user_accounts WHERE phone = $1 OR lower(email) = lower($2)', [phone, requestedEmail])
       if (duplicate.rows[0]) return response.status(409).json({ message: 'An account already exists for these details. Please log in or reset your password.' })
     } else if (!existing) return response.status(404).json({ message: 'No account was found for this contact. Please register first.' })
+    else if (existing.is_blocked) return response.status(403).json({ message: 'This account is unavailable. Contact the site administrator.' })
 
     const deliveryChannel = verificationMethod
     const accountPhone = purpose === 'REGISTER' ? phone : existing.phone
@@ -481,6 +484,11 @@ router.post('/auth/otp/verify', otpVerifyLimiter, async (request, response, next
         await client.query('ROLLBACK')
         return response.status(400).json({ message: 'This password reset request is incomplete. Please try again.' })
       }
+      const access = await client.query('SELECT is_blocked, blocked_reason FROM user_accounts WHERE phone = $1 FOR UPDATE', [challenge.phone])
+      if (access.rows[0]?.is_blocked) {
+        await client.query('ROLLBACK')
+        return sendBlockedAccount(response, access.rows[0].blocked_reason)
+      }
       const result = ['SMS', 'WHATSAPP'].includes(challenge.delivery_channel)
         ? await client.query('UPDATE user_accounts SET password_hash = $1, password_salt = $2, updated_at = NOW() WHERE phone = $3 RETURNING id, full_name, phone, whatsapp_number, email, created_at', [challenge.password_hash, challenge.password_salt, challenge.phone])
         : await client.query('UPDATE user_accounts SET password_hash = $1, password_salt = $2, updated_at = NOW() WHERE lower(email) = lower($3) RETURNING id, full_name, phone, whatsapp_number, email, created_at', [challenge.password_hash, challenge.password_salt, challenge.email])
@@ -518,8 +526,8 @@ router.post('/auth/login', passwordLoginLimiter, async (request, response, next)
 
   try {
     const result = email
-      ? await pool.query('SELECT id, full_name, phone, whatsapp_number, email, password_hash, password_salt, created_at FROM user_accounts WHERE lower(email) = lower($1)', [email])
-      : await pool.query('SELECT id, full_name, phone, whatsapp_number, email, password_hash, password_salt, created_at FROM user_accounts WHERE phone = $1', [phone])
+      ? await pool.query('SELECT id, full_name, phone, whatsapp_number, email, password_hash, password_salt, is_blocked, blocked_reason, created_at FROM user_accounts WHERE lower(email) = lower($1)', [email])
+      : await pool.query('SELECT id, full_name, phone, whatsapp_number, email, password_hash, password_salt, is_blocked, blocked_reason, created_at FROM user_accounts WHERE phone = $1', [phone])
     const user = result.rows[0]
     if (!user?.password_hash || !user.password_salt) {
       return response.status(401).json({ message: 'Invalid mobile number, email address or password.' })
@@ -528,6 +536,7 @@ router.post('/auth/login', passwordLoginLimiter, async (request, response, next)
     if (!safeEqual(candidateHash, user.password_hash)) {
       return response.status(401).json({ message: 'Invalid mobile number, email address or password.' })
     }
+    if (user.is_blocked) return sendBlockedAccount(response, user.blocked_reason)
     setUserCookie(response, user)
     return response.json({ user: { id: String(user.id), fullName: user.full_name, phone: user.phone ? `+${user.phone}` : null, whatsappNumber: user.whatsapp_number ? `+${user.whatsapp_number}` : null, email: user.email ?? null } })
   } catch (error) {
@@ -542,8 +551,9 @@ router.get('/auth/session', async (request, response, next) => {
     const payload = jwt.verify(token, config.jwtSecret, {
       algorithms: ['HS256'], issuer: 'brahmam-foundation', audience: 'brahmam-user',
     })
-    const { rows } = await pool.query('SELECT id, full_name, phone, whatsapp_number, email FROM user_accounts WHERE id = $1', [payload.id])
+    const { rows } = await pool.query('SELECT id, full_name, phone, whatsapp_number, email, is_blocked, blocked_reason FROM user_accounts WHERE id = $1', [payload.id])
     if (!rows[0]) return response.status(401).json({ message: 'User account not found.' })
+    if (rows[0].is_blocked) return sendBlockedAccount(response, rows[0].blocked_reason)
     return response.json({ user: { id: String(rows[0].id), fullName: rows[0].full_name, phone: rows[0].phone ? `+${rows[0].phone}` : null, whatsappNumber: rows[0].whatsapp_number ? `+${rows[0].whatsapp_number}` : null, email: rows[0].email ?? null } })
   } catch (error) {
     if (error.name !== 'JsonWebTokenError' && error.name !== 'TokenExpiredError') return next(error)

@@ -1,0 +1,38 @@
+.admin-users { min-width: 0; }
+.admin-users__search { margin-bottom: 28px; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--color-line); background: #fffdf8; }
+.admin-users__search > label, .admin-users__block > label { display: block; margin-bottom: 10px; color: var(--color-ink); font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.admin-users__search > div { display: flex; min-width: 0; gap: 10px; }
+.admin-users__search input, .admin-users__block textarea { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: 4px; background: #fff; color: var(--color-ink); font: 14px var(--font-body); }
+.admin-users__search input { min-height: 44px; flex: 1 1 auto; }
+.admin-users__search button, .admin-users__actions button, .admin-users__block button, .admin-users__pagination button { min-height: 42px; padding: 9px 16px; border: 1px solid var(--color-saffron); border-radius: 4px; background: transparent; color: var(--color-wine); cursor: pointer; font: 800 11px var(--font-body); letter-spacing: 0.04em; text-transform: uppercase; }
+.admin-users__search button[type='submit'], .admin-users__block button[type='submit'] { background: var(--color-saffron); color: #fff; }
+.admin-users button:disabled { cursor: not-allowed; opacity: 0.55; }
+.admin-users__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.admin-users__card { min-width: 0; padding: clamp(18px, 3vw, 26px); border: 1px solid var(--color-line); background: #fffdf8; box-shadow: 0 12px 38px rgba(73, 42, 24, 0.05); overflow-wrap: anywhere; }
+.admin-users__card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.admin-users__card h3 { margin: 0; color: var(--color-wine); font-size: 20px; line-height: 1.3; }
+.admin-users__card header span { display: inline-block; margin-top: 6px; color: var(--color-muted); font-size: 12px; font-weight: 700; }
+.admin-users__status { flex: 0 0 auto; padding: 6px 9px; border-radius: 999px; background: #eaf4e9; color: #23623a; font-size: 10px; text-transform: uppercase; }
+.admin-users__status.is-blocked { background: #fff0ed; color: #9a3426; }
+.admin-users__card dl { display: grid; margin: 22px 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.admin-users__card dt { margin-bottom: 5px; color: var(--color-muted); font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.admin-users__card dd { margin: 0; color: var(--color-ink); font-size: 13px; line-height: 1.5; }
+.admin-users__reason { margin: 20px 0 0; padding: 14px; border: 1px solid #e7baaa; border-radius: 4px; background: #fff6f2; color: var(--color-ink); font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+.admin-users__reason small { display: block; margin-top: 8px; color: var(--color-muted); font-size: 11px; }
+.admin-users__actions { display: flex; margin-top: 20px; gap: 10px; }
+.admin-users__block { margin-top: 16px; padding: 16px; border: 1px solid var(--color-line); border-radius: 4px; background: #fffaf0; }
+.admin-users__block textarea { display: block; resize: vertical; }
+.admin-users__block > div { display: flex; margin-top: 12px; flex-wrap: wrap; gap: 10px; }
+.admin-users__pagination { display: flex; margin-top: 24px; align-items: center; justify-content: center; gap: 14px; color: var(--color-muted); font-size: 12px; }
+
+@media (max-width: 850px) {
+  .admin-users__list { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 620px) {
+  .admin-users__search > div { flex-wrap: wrap; }
+  .admin-users__search input { flex-basis: 100%; }
+  .admin-users__card dl { grid-template-columns: 1fr; }
+  .admin-users__card h3 { font-size: 18px; }
+  .admin-users__pagination { flex-wrap: wrap; }
+}

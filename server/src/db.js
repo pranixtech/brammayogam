@@ -376,6 +376,10 @@ export async function initializeDatabase() {
       password_salt TEXT,
       phone_verified_at TIMESTAMPTZ,
       email_verified_at TIMESTAMPTZ,
+      is_blocked BOOLEAN NOT NULL DEFAULT FALSE,
+      blocked_reason TEXT NOT NULL DEFAULT '',
+      blocked_at TIMESTAMPTZ,
+      blocked_by TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
@@ -529,6 +533,10 @@ export async function initializeDatabase() {
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS password_hash TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS password_salt TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS registration_code TEXT;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS blocked_reason TEXT NOT NULL DEFAULT '';
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS blocked_at TIMESTAMPTZ;
+    ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS blocked_by TEXT;
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS welcome_whatsapp_status TEXT NOT NULL DEFAULT 'NOT_REQUESTED'
       CHECK (welcome_whatsapp_status IN ('NOT_REQUESTED', 'PENDING', 'SENDING', 'SENT', 'FAILED'));
     ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS welcome_whatsapp_attempts INTEGER NOT NULL DEFAULT 0;

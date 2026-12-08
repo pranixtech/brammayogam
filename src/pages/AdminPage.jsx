@@ -13,6 +13,7 @@ import { AdminFeedbackManager } from '../components/admin/AdminFeedbackManager'
 import { AdminDeekshaManager } from '../components/admin/AdminDeekshaManager'
 import { AdminEntryPopupManager } from '../components/admin/AdminEntryPopupManager'
 import { AdminSpiritualImageManager } from '../components/admin/AdminSpiritualImageManager'
+import { AdminUsersManager } from '../components/admin/AdminUsersManager'
 import { AdminHeroImagesManager } from '../components/admin/AdminHeroImagesManager'
 import { MainLogo } from '../components/common/MainLogo'
 import {
@@ -63,6 +64,7 @@ const MANAGER_TABS = [
   { id: 'bank-details', label: 'Bank Details', group: 'Payments', icon: '▣' },
   { id: 'classes', label: 'Upcoming Classes', group: 'Programs', icon: '◇' },
   { id: 'registrations', label: 'Registrations', group: 'Programs', icon: '✓' },
+  { id: 'users', label: 'User', group: 'Accounts', icon: '♙' },
   { id: 'deeksha', label: 'Deeksha', group: 'Programs', icon: 'ॐ' },
   { id: 'feedback', label: 'Feedback', group: 'Community', icon: '♬' },
 ]
@@ -440,6 +442,7 @@ function AdminDashboard({ admin, onLogout }) {
         {activeManager === 'classes' && <AdminClassesManager />}
 
         {activeManager === 'registrations' && <AdminSubmissionsPanel kind="registrations" focusRegistrationId={focusedRegistrationId} key={focusedRegistrationId || 'registrations'} />}
+        {activeManager === 'users' && <AdminUsersManager />}
         {activeManager === 'deeksha' && <AdminDeekshaManager />}
         {activeManager === 'feedback' && <AdminFeedbackManager />}
       </section>

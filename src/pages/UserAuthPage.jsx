@@ -50,7 +50,7 @@ export function UserAuthPage({ mode }) {
   const [devOtp, setDevOtp] = useState('')
   const [googleRegistration, setGoogleRegistration] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => location.state?.blockedMessage ?? '')
   const countryOptions = useMemo(() => getCountryOptions(language), [language])
   const callingCodeOptions = useMemo(() => countryOptions.flatMap(({ code }) => {
     try {
@@ -66,7 +66,9 @@ export function UserAuthPage({ mode }) {
       .then(({ user }) => {
         if (active && user) navigate(returnTo, { replace: true })
       })
-      .catch(() => {})
+      .catch((sessionError) => {
+        if (active && sessionError.code === 'ACCOUNT_BLOCKED') setError(sessionError.message)
+      })
     return () => { active = false }
   }, [navigate, returnTo])
 
