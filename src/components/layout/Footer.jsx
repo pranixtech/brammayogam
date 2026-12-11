@@ -25,17 +25,6 @@ export function Footer() {
           </div>
         </section>
 
-        <section className="site-footer__address" aria-labelledby="footer-address-title">
-          <h2 id="footer-address-title">Address</h2>
-          <address>
-            <strong>Brahmam Foundation,</strong>
-            <span>115C, Nainar Koil Street,</span>
-            <span>Pudu Gummidipoondi, Gummidipoondi Post,</span>
-            <span>Tiruvallur District, Chennai – 601 201,</span>
-            <span>Tamil Nadu, India.</span>
-          </address>
-        </section>
-
         <nav className="site-footer__policies" aria-labelledby="footer-policies-title">
           <h2 id="footer-policies-title">Important Links</h2>
           <ul>

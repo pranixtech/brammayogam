@@ -57,13 +57,6 @@ export function LegalPage({ policy }) {
                 </div>
               ))}
             </dl>
-            <address>
-              Brahmam Foundation,<br />
-              115C, Nainar Koil Street,<br />
-              Pudu Gummidipoondi, Gummidipoondi Post,<br />
-              Tiruvallur District, Chennai – 601 201,<br />
-              Tamil Nadu, India.
-            </address>
           </section>
         </div>
       </div>
