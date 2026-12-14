@@ -5,7 +5,7 @@ export const TRANSLATIONS = {
     navigation: {
       label: 'Main navigation', open: 'Open navigation', close: 'Close navigation',
       journey: 'The journey', bio: 'Bio', quotes: 'Quotes', contribution: 'Contribution', teachings: 'Teachings', yogam: 'Brahma Yogam',
-      class: 'Upcoming Classes', registration: 'Upcoming Classes', feedback: 'Feedback', deeksha: 'Deeksha', book: 'Book',
+      class: 'Upcoming Classes', registration: 'Upcoming Classes', appointment: 'Appointment', feedback: 'Feedback', deeksha: 'Deeksha', book: 'Book',
       gallery: 'Gallery', photos: 'Photos', videos: 'Videos', purpose: 'Our purpose',
     },
     hero: {
@@ -66,6 +66,13 @@ export const TRANSLATIONS = {
       action: 'Return to stillness',
     },
     footer: { quote: 'Knowing oneself is the beginning of wisdom.' },
+    appointment: {
+      kicker: 'Connect with us', title: 'Request an appointment.', intro: 'Share a few details about your visit. We will continue the request in WhatsApp.',
+      formTitle: 'Your details', formNote: 'All fields are required. Submitting opens WhatsApp with your message ready to send.',
+      name: 'Name *', phone: 'Phone number *', purpose: 'Purpose of appointment *', description: 'Short description *',
+      namePlaceholder: 'Your full name', phonePlaceholder: 'Your phone number', purposePlaceholder: 'Reason for your appointment', descriptionPlaceholder: 'Briefly describe what you would like to discuss',
+      submit: 'Submit', requiredError: 'Please complete every field.', phoneError: 'Enter a valid phone number.', sendNote: 'After WhatsApp opens, tap Send to deliver your appointment request to 8438313532.',
+    },
     whatsapp: { label: 'Chat with Brahmam Foundation on WhatsApp', community: 'JOIN OUR WHATSAPP COMMUNITY' },
     photos: {
       kicker: 'Moments along the path', title: 'Photo', titleEmphasis: 'gallery.', description: 'Explore moments from the Brahmam Foundation journey through spiritual practice, learning and service.',
@@ -95,7 +102,7 @@ export const TRANSLATIONS = {
     navigation: {
       label: 'முதன்மை வழிசெலுத்தல்', open: 'வழிசெலுத்தலைத் திறக்கவும்', close: 'வழிசெலுத்தலை மூடவும்',
       journey: 'ஆன்மீகப் பயணம்', bio: 'வாழ்க்கை வரலாறு', quotes: 'பொன்மொழிகள்', contribution: 'பங்களிப்பு', teachings: 'போதனைகள்', yogam: 'பிரம்ம யோகம்',
-      class: 'வரவிருக்கும் வகுப்புகள்', registration: 'வரவிருக்கும் வகுப்புகள்', feedback: 'கருத்துப் பதிவு', deeksha: 'தீட்சை', book: 'நூல்',
+      class: 'வரவிருக்கும் வகுப்புகள்', registration: 'வரவிருக்கும் வகுப்புகள்', appointment: 'சந்திப்பு', feedback: 'கருத்துப் பதிவு', deeksha: 'தீட்சை', book: 'நூல்',
       gallery: 'காட்சியகம்', photos: 'புகைப்படங்கள்', videos: 'காணொளிகள்', purpose: 'எங்கள் நோக்கம்',
     },
     hero: {
@@ -156,6 +163,13 @@ export const TRANSLATIONS = {
       action: 'அமைதி நிலைக்குத் திரும்புங்கள்',
     },
     footer: { quote: 'தன்னை அறிவதே ஞானத்தின் தொடக்கம்.' },
+    appointment: {
+      kicker: 'எங்களைத் தொடர்புகொள்ளுங்கள்', title: 'சந்திப்பைக் கோருங்கள்.', intro: 'உங்கள் சந்திப்பு குறித்த சில விவரங்களைப் பகிருங்கள். உங்கள் கோரிக்கையை WhatsApp வழியாகத் தொடரலாம்.',
+      formTitle: 'உங்கள் விவரங்கள்', formNote: 'அனைத்துப் புலங்களும் அவசியம். சமர்ப்பித்ததும் உங்கள் தகவல்களுடன் WhatsApp திறக்கும்.',
+      name: 'பெயர் *', phone: 'தொலைபேசி எண் *', purpose: 'சந்திப்பின் நோக்கம் *', description: 'சுருக்கமான விளக்கம் *',
+      namePlaceholder: 'உங்கள் முழுப் பெயர்', phonePlaceholder: 'உங்கள் தொலைபேசி எண்', purposePlaceholder: 'சந்திப்பிற்கான காரணம்', descriptionPlaceholder: 'நீங்கள் பேச விரும்புவதைச் சுருக்கமாக எழுதுங்கள்',
+      submit: 'சமர்ப்பிக்கவும்', requiredError: 'அனைத்துப் புலங்களையும் நிரப்புங்கள்.', phoneError: 'சரியான தொலைபேசி எண்ணை உள்ளிடுங்கள்.', sendNote: 'WhatsApp திறந்ததும் Send அழுத்தி உங்கள் கோரிக்கையை 8438313532 என்ற எண்ணிற்கு அனுப்புங்கள்.',
+    },
     whatsapp: { label: 'பிரம்மம் அறக்கட்டளையுடன் வாட்ஸ்அப்பில் உரையாடவும்', community: 'எங்கள் WhatsApp சமூகத்தில் இணையுங்கள்' },
     photos: {
       kicker: 'பாதையின் தருணங்கள்', title: 'புகைப்படக்', titleEmphasis: 'காட்சியகம்', description: 'ஆன்மீகப் பயிற்சி, கற்றல் மற்றும் சேவையின் வழியே பிரம்மம் அறக்கட்டளையின் பயணத் தருணங்களைக் காணுங்கள்.',

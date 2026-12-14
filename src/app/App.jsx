@@ -7,6 +7,7 @@ import { RequireUser } from '../components/common/RequireUser'
 import { SiteEntryPopup } from '../components/common/SiteEntryPopup'
 import { ComingSoonPage } from '../pages/ComingSoonPage'
 import { AdminPage } from '../pages/AdminPage'
+import { AppointmentPage } from '../pages/AppointmentPage'
 import { BioPage } from '../pages/BioPage'
 import { FeedbackPage } from '../pages/FeedbackPage'
 import { DeekshaPage } from '../pages/DeekshaPage'
@@ -22,7 +23,7 @@ import { privacyPolicy, refundPolicy, termsAndConditions } from '../data/legalPo
 import { useLanguage } from '../i18n/useLanguage'
 
 const PAGE_TITLE_KEYS = {
-  '/class': 'class', '/registration': 'registration', '/feedback': 'feedback', '/deeksha': 'deeksha',
+  '/class': 'class', '/registration': 'registration', '/appointment': 'appointment', '/feedback': 'feedback', '/deeksha': 'deeksha',
   '/book': 'book', '/photos': 'photos', '/videos': 'videos', '/yogam': 'yogam', '/bio': 'bio',
 }
 
@@ -70,6 +71,7 @@ export default function App() {
           <Route path="/bio" element={<BioPage />} />
           <Route path="/class" element={<ComingSoonPage titleKey="class" action={{ href: '/registration', labelKey: 'comingSoon.register' }} />} />
           <Route path="/registration" element={<RegistrationPage />} />
+          <Route path="/appointment" element={<AppointmentPage />} />
           <Route path="/login" element={<UserAuthPage mode="login" />} />
           <Route path="/register" element={<UserAuthPage mode="register" />} />
           <Route path="/reset-password" element={<UserAuthPage mode="reset" />} />
