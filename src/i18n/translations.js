@@ -67,11 +67,11 @@ export const TRANSLATIONS = {
     },
     footer: { quote: 'Knowing oneself is the beginning of wisdom.' },
     appointment: {
-      kicker: 'Connect with us', title: 'Request an appointment.', intro: 'Share a few details about your visit. We will continue the request in WhatsApp.',
-      formTitle: 'Your details', formNote: 'All fields are required. Submitting opens WhatsApp with your message ready to send.',
+      kicker: 'Connect with us', title: 'Request an appointment.', intro: 'Share a few details about your visit. Our team will receive your request directly.',
+      formTitle: 'Your details', formNote: 'All fields are required. Submit your request here; no WhatsApp redirect is needed.',
       name: 'Name *', phone: 'Phone number *', purpose: 'Purpose of appointment *', description: 'Short description *',
       namePlaceholder: 'Your full name', phonePlaceholder: 'Your phone number', purposePlaceholder: 'Reason for your appointment', descriptionPlaceholder: 'Briefly describe what you would like to discuss',
-      submit: 'Submit', requiredError: 'Please complete every field.', phoneError: 'Enter a valid phone number.', sendNote: 'After WhatsApp opens, tap Send to deliver your appointment request to 8438313532.',
+      submit: 'Submit', sending: 'Sending…', requiredError: 'Please complete every field.', phoneError: 'Enter a valid phone number.', sendError: 'Unable to send your request right now. Please try again later.', success: 'Your appointment request has been submitted. Our team will contact you soon.',
     },
     whatsapp: { label: 'Chat with Brahmam Foundation on WhatsApp', community: 'JOIN OUR WHATSAPP COMMUNITY' },
     photos: {
@@ -164,11 +164,11 @@ export const TRANSLATIONS = {
     },
     footer: { quote: 'தன்னை அறிவதே ஞானத்தின் தொடக்கம்.' },
     appointment: {
-      kicker: 'எங்களைத் தொடர்புகொள்ளுங்கள்', title: 'சந்திப்பைக் கோருங்கள்.', intro: 'உங்கள் சந்திப்பு குறித்த சில விவரங்களைப் பகிருங்கள். உங்கள் கோரிக்கையை WhatsApp வழியாகத் தொடரலாம்.',
-      formTitle: 'உங்கள் விவரங்கள்', formNote: 'அனைத்துப் புலங்களும் அவசியம். சமர்ப்பித்ததும் உங்கள் தகவல்களுடன் WhatsApp திறக்கும்.',
+      kicker: 'எங்களைத் தொடர்புகொள்ளுங்கள்', title: 'சந்திப்பைக் கோருங்கள்.', intro: 'உங்கள் சந்திப்பு குறித்த சில விவரங்களைப் பகிருங்கள். உங்கள் கோரிக்கை எங்கள் குழுவுக்கு நேரடியாகச் செல்லும்.',
+      formTitle: 'உங்கள் விவரங்கள்', formNote: 'அனைத்துப் புலங்களும் அவசியம். இங்கேயே சமர்ப்பிக்கலாம்; WhatsApp திறக்கப்படாது.',
       name: 'பெயர் *', phone: 'தொலைபேசி எண் *', purpose: 'சந்திப்பின் நோக்கம் *', description: 'சுருக்கமான விளக்கம் *',
       namePlaceholder: 'உங்கள் முழுப் பெயர்', phonePlaceholder: 'உங்கள் தொலைபேசி எண்', purposePlaceholder: 'சந்திப்பிற்கான காரணம்', descriptionPlaceholder: 'நீங்கள் பேச விரும்புவதைச் சுருக்கமாக எழுதுங்கள்',
-      submit: 'சமர்ப்பிக்கவும்', requiredError: 'அனைத்துப் புலங்களையும் நிரப்புங்கள்.', phoneError: 'சரியான தொலைபேசி எண்ணை உள்ளிடுங்கள்.', sendNote: 'WhatsApp திறந்ததும் Send அழுத்தி உங்கள் கோரிக்கையை 8438313532 என்ற எண்ணிற்கு அனுப்புங்கள்.',
+      submit: 'சமர்ப்பிக்கவும்', sending: 'அனுப்பப்படுகிறது…', requiredError: 'அனைத்துப் புலங்களையும் நிரப்புங்கள்.', phoneError: 'சரியான தொலைபேசி எண்ணை உள்ளிடுங்கள்.', sendError: 'உங்கள் கோரிக்கையை தற்போது அனுப்ப முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயலவும்.', success: 'உங்கள் சந்திப்புக் கோரிக்கை சமர்ப்பிக்கப்பட்டது. எங்கள் குழு விரைவில் உங்களைத் தொடர்புகொள்ளும்.',
     },
     whatsapp: { label: 'பிரம்மம் அறக்கட்டளையுடன் வாட்ஸ்அப்பில் உரையாடவும்', community: 'எங்கள் WhatsApp சமூகத்தில் இணையுங்கள்' },
     photos: {

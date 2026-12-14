@@ -1,24 +1,9 @@
 import { useState } from 'react'
 import { useLanguage } from '../i18n/useLanguage'
-
-const APPOINTMENT_WHATSAPP_NUMBER = '918438313532'
-
-function appointmentMessage({ name, phone, purpose, description }, language) {
-  const labels = language === 'ta'
-    ? ['சந்திப்பு கோரிக்கை', 'பெயர்', 'தொலைபேசி எண்', 'சந்திப்பின் நோக்கம்', 'சுருக்கமான விளக்கம்']
-    : ['Appointment request', 'Name', 'Phone number', 'Purpose of appointment', 'Short description']
-
-  return [
-    labels[0],
-    `${labels[1]}: ${name}`,
-    `${labels[2]}: ${phone}`,
-    `${labels[3]}: ${purpose}`,
-    `${labels[4]}: ${description}`,
-  ].join('\n')
-}
+import { submitAppointmentRequest } from '../services/appointmentsApi'
 
 export function AppointmentPage() {
-  const { language, t } = useLanguage()
+  const { t } = useLanguage()
   const [details, setDetails] = useState({ name: '', phone: '', purpose: '', description: '' })
   const [status, setStatus] = useState('')
 
@@ -28,8 +13,9 @@ export function AppointmentPage() {
     if (status) setStatus('')
   }
 
-  function submitAppointment(event) {
+  async function submitAppointment(event) {
     event.preventDefault()
+    if (status === 'sending') return
     const values = Object.fromEntries(Object.entries(details).map(([key, value]) => [key, value.trim()]))
     if (Object.values(values).some((value) => !value)) {
       setStatus('error')
@@ -40,12 +26,14 @@ export function AppointmentPage() {
       return
     }
 
-    const message = appointmentMessage(values, language)
-    const whatsappUrl = `https://wa.me/${APPOINTMENT_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
-    setStatus('ready')
-    const newWindow = window.open(whatsappUrl, '_blank')
-    if (newWindow) newWindow.opener = null
-    else window.location.assign(whatsappUrl)
+    setStatus('sending')
+    try {
+      await submitAppointmentRequest(values)
+      setDetails({ name: '', phone: '', purpose: '', description: '' })
+      setStatus('sent')
+    } catch {
+      setStatus('sendError')
+    }
   }
 
   return (
@@ -77,10 +65,11 @@ export function AppointmentPage() {
               {t('appointment.description')}
               <textarea name="description" value={details.description} onChange={updateField} placeholder={t('appointment.descriptionPlaceholder')} maxLength={600} rows={5} required />
             </label>
-            <button className="submission-form__submit submission-form__full" type="submit">{t('appointment.submit')}</button>
+            <button className="submission-form__submit submission-form__full" type="submit" disabled={status === 'sending'}>{t(status === 'sending' ? 'appointment.sending' : 'appointment.submit')}</button>
             {status === 'error' && <p className="submission-status submission-status--error submission-form__full" role="alert">{t('appointment.requiredError')}</p>}
             {status === 'invalidPhone' && <p className="submission-status submission-status--error submission-form__full" role="alert">{t('appointment.phoneError')}</p>}
-            {status === 'ready' && <p className="submission-status submission-status--success submission-form__full" role="status">{t('appointment.sendNote')}</p>}
+            {status === 'sendError' && <p className="submission-status submission-status--error submission-form__full" role="alert">{t('appointment.sendError')}</p>}
+            {status === 'sent' && <p className="submission-status submission-status--success submission-form__full" role="status">{t('appointment.success')}</p>}
           </form>
         </div>
       </div>

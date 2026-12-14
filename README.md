@@ -96,6 +96,34 @@ use `To be announced` because upcoming classes do not yet store schedule fields.
 Delivery is idempotent and audited on the class registration; failed messages
 are retried when the API restarts. Keep the access token server-side only.
 
+## Appointment requests
+
+The `/appointment` form sends requests from the API directly to the configured
+WhatsApp recipient through Meta Cloud API. The recipient defaults to
+`918438313532` and can be changed with `WHATSAPP_APPOINTMENT_RECIPIENT`.
+The existing `WHATSAPP_CLOUD_ACCESS_TOKEN` and `WHATSAPP_CLOUD_PHONE_NUMBER_ID`
+are required. Requests are limited to five per IP per hour, and the form shows
+success only when Meta returns a message ID.
+
+The form uses the `brahmam_appointment_request` Meta template. It must be
+approved and active in WhatsApp Manager before appointment delivery works.
+`WHATSAPP_APPOINTMENT_TEMPLATE_NAME` can override the template name. The body
+has four positional variables in this order: name, phone number, purpose,
+description:
+
+```text
+New appointment request received.
+Name: {{1}}
+Phone number: {{2}}
+Purpose: {{3}}
+Description: {{4}}
+Please review this request.
+```
+
+Set `WHATSAPP_APPOINTMENT_TEMPLATE_LANGUAGE` to the approved template's language
+code (default `en`). A rejected request remains on the form with an error and
+can be retried.
+
 ## Production deployment
 
 Pushes to `main` automatically deploy through `.github/workflows/deploy-production.yml`.
