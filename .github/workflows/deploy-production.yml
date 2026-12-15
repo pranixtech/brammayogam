@@ -1,8 +1,6 @@
 name: Deploy production
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,10 +12,14 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        with:
+          ref: refs/heads/main
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -40,7 +42,9 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"
 
-      - name: Deploy pushed commit
+      - name: Deploy checked main commit
+        env:
+          DEPLOY_SHA: ${{ steps.checkout.outputs.commit }}
         run: |
           ssh \
             -i "$HOME/.ssh/id_ed25519" \
@@ -48,7 +52,7 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=20 \
             root@160.250.204.230 \
-            "deploy ${GITHUB_SHA}"
+            "deploy ${DEPLOY_SHA}"
 
       - name: Verify public HTTPS endpoint
         run: curl --fail --silent --show-error https://brahmamfoundation.in/api/health

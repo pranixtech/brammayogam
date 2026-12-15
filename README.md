@@ -126,9 +126,18 @@ can be retried.
 
 ## Production deployment
 
-Pushes to `main` automatically deploy through `.github/workflows/deploy-production.yml`.
-The workflow uses a repository secret for an SSH key restricted to the root-owned
-`deploy/production-deploy.sh` command on the VPS. That command verifies the
+In GitHub Actions, select **Deploy production**, choose **Run workflow**, and
+select `main`. Only manual runs on `main` can deploy. The workflow checks out
+the latest commit on `main` and sends that same SHA after checks pass.
+
+Configure two GitHub Actions secrets in the repository.
+
+- `VPS_DEPLOY_KEY` holds the private SSH key whose public key is restricted
+  to the root-owned `deploy/production-deploy.sh` command on the VPS.
+- `VPS_KNOWN_HOSTS` holds the verified SSH known_hosts entry for
+  `160.250.204.230`. Confirm the host key through a trusted channel.
+
+The VPS command verifies the
 requested commit is the current `main` tip, saves a PostgreSQL backup in
 `/root/bramma-yogam-backups`, synchronizes source files, rebuilds Docker
 services, and checks the API health endpoint. The production `.env`, database
