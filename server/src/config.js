@@ -41,7 +41,7 @@ export const config = {
   whatsappPaymentTemplateLanguage: process.env.WHATSAPP_PAYMENT_TEMPLATE_LANGUAGE ?? 'en',
   whatsappWelcomeTemplateName: process.env.WHATSAPP_WELCOME_TEMPLATE_NAME ?? 'welcome_note',
   whatsappWelcomeTemplateLanguage: process.env.WHATSAPP_WELCOME_TEMPLATE_LANGUAGE ?? 'en',
-  whatsappAppointmentRecipient: process.env.WHATSAPP_APPOINTMENT_RECIPIENT ?? '918438313532',
+  whatsappAppointmentRecipient: process.env.WHATSAPP_APPOINTMENT_RECIPIENT ?? '919944026348',
   whatsappAppointmentTemplateName: process.env.WHATSAPP_APPOINTMENT_TEMPLATE_NAME ?? 'brahmam_appointment_request',
   whatsappAppointmentTemplateLanguage: process.env.WHATSAPP_APPOINTMENT_TEMPLATE_LANGUAGE ?? 'en',
 }
