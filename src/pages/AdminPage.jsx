@@ -143,6 +143,7 @@ function LoginForm({ onLogin }) {
 
 function AdminDashboard({ admin, onLogout }) {
   const [activeManager, setActiveManager] = useState('photos')
+  const [isNavigationOpen, setIsNavigationOpen] = useState(false)
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].id)
   const [photos, setPhotos] = useState([])
   const [selectedFiles, setSelectedFiles] = useState([])
@@ -155,6 +156,47 @@ function AdminDashboard({ admin, onLogout }) {
   const [focusedRegistrationId, setFocusedRegistrationId] = useState('')
   const fileInputRef = useRef(null)
   const notificationsRef = useRef(null)
+  const navigationRef = useRef(null)
+  const navigationTriggerRef = useRef(null)
+
+  useEffect(() => {
+    if (!isNavigationOpen) return undefined
+
+    document.body.classList.add('admin-drawer-open')
+    navigationRef.current?.querySelector('.admin-main-tabs__close')?.focus()
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsNavigationOpen(false)
+        navigationTriggerRef.current?.focus()
+      }
+
+      if (event.key !== 'Tab') return
+      const focusable = [...navigationRef.current.querySelectorAll('button')]
+        .filter((button) => button.getClientRects().length > 0)
+      const currentIndex = focusable.indexOf(document.activeElement)
+      if (event.shiftKey && currentIndex === 0) {
+        event.preventDefault()
+        focusable.at(-1)?.focus()
+      } else if (!event.shiftKey && currentIndex === focusable.length - 1) {
+        event.preventDefault()
+        focusable[0]?.focus()
+      }
+    }
+
+    const desktopQuery = window.matchMedia('(min-width: 981px)')
+    const closeOnDesktop = () => {
+      if (desktopQuery.matches) setIsNavigationOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    desktopQuery.addEventListener('change', closeOnDesktop)
+
+    return () => {
+      document.body.classList.remove('admin-drawer-open')
+      window.removeEventListener('keydown', handleKeyDown)
+      desktopQuery.removeEventListener('change', closeOnDesktop)
+    }
+  }, [isNavigationOpen])
 
   useEffect(() => connectAdminNotifications((registration) => {
     if (!registration?.id) return
@@ -179,6 +221,7 @@ function AdminDashboard({ admin, onLogout }) {
       item.id === notification.id ? { ...item, isRead: true } : item
     )))
     setIsNotificationsOpen(false)
+    setIsNavigationOpen(false)
     setFocusedRegistrationId(String(notification.registration.id))
     setActiveManager('registrations')
     window.requestAnimationFrame(() => document.getElementById('admin-registrations-title')?.scrollIntoView({ block: 'start' }))
@@ -239,10 +282,26 @@ function AdminDashboard({ admin, onLogout }) {
   return (
     <div className="admin-dashboard">
       <header className="admin-dashboard__header">
-        <a href="/" className="admin-dashboard__brand" aria-label="Return to Brahmam Foundation">
-          <MainLogo />
-          <span><strong>Brahmam Foundation</strong><small>Site administration</small></span>
-        </a>
+        <div className="admin-dashboard__identity">
+          <button
+            ref={navigationTriggerRef}
+            className="admin-navigation-trigger"
+            type="button"
+            aria-label="Open admin navigation"
+            aria-controls="admin-main-navigation"
+            aria-expanded={isNavigationOpen}
+            onClick={() => {
+              setIsNotificationsOpen(false)
+              setIsNavigationOpen(true)
+            }}
+          >
+            <span aria-hidden="true">☰</span><span>Menu</span>
+          </button>
+          <a href="/" className="admin-dashboard__brand" aria-label="Return to Brahmam Foundation">
+            <MainLogo />
+            <span><strong>Brahmam Foundation</strong><small>Site administration</small></span>
+          </a>
+        </div>
         <div className="admin-dashboard__account">
           <div className="admin-notifications" ref={notificationsRef}>
             <button
@@ -277,6 +336,19 @@ function AdminDashboard({ admin, onLogout }) {
         </div>
       </header>
 
+      {isNavigationOpen && (
+        <button
+          className="admin-navigation-backdrop"
+          type="button"
+          tabIndex={-1}
+          aria-label="Close admin navigation"
+          onClick={() => {
+            setIsNavigationOpen(false)
+            navigationTriggerRef.current?.focus()
+          }}
+        />
+      )}
+
       <section className="admin-dashboard__content">
         <div className="admin-dashboard__intro">
           <div>
@@ -285,14 +357,25 @@ function AdminDashboard({ admin, onLogout }) {
           </div>
         </div>
 
-        <nav className="admin-main-tabs" aria-label="Site management">
+        <nav ref={navigationRef} id="admin-main-navigation" className={`admin-main-tabs${isNavigationOpen ? ' admin-main-tabs--open' : ''}`} aria-label="Site management">
+          <div className="admin-main-tabs__heading">
+            <strong>Site management</strong>
+            <button className="admin-main-tabs__close" type="button" aria-label="Close admin navigation" onClick={() => {
+              setIsNavigationOpen(false)
+              navigationTriggerRef.current?.focus()
+            }}>×</button>
+          </div>
           {MANAGER_TABS.map((tab) => (
             <button
               type="button"
               className={activeManager === tab.id ? 'is-active' : ''}
               aria-pressed={activeManager === tab.id}
               key={tab.id}
-              onClick={() => setActiveManager(tab.id)}
+              onClick={() => {
+                setActiveManager(tab.id)
+                setIsNavigationOpen(false)
+                if (isNavigationOpen) navigationTriggerRef.current?.focus()
+              }}
             >
               <span className="admin-main-tabs__icon" aria-hidden="true">{tab.icon}</span>
               <span className="admin-main-tabs__copy">
