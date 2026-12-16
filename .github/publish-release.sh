@@ -1,26 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$(git write-tree)" == "$CHECKED_TREE" ]]
 current_main() { gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha; }
 [[ "$(current_main)" == "$GITHUB_SHA" ]]
 release="$GITHUB_SHA"
-if ! git diff --cached --quiet; then
-  branch="portal/release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-  git config user.name 'github-actions[bot]'
-  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-  git switch -c "$branch"
-  git commit -m "Portal release $GITHUB_RUN_ID"
-  git push origin "HEAD:refs/heads/$branch"
-  pr=$(gh pr create --base main --head "$branch" --title "Portal release $GITHUB_RUN_ID" --body "Tests, lint and build passed in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
-  echo "$pr" >> "$GITHUB_STEP_SUMMARY"
+if [[ -n "$SOURCE_BRANCH" ]]; then
+  [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+  owner=${GITHUB_REPOSITORY%/*}
+  pulls="repos/$GITHUB_REPOSITORY/pulls"
+  number=$(gh api -X GET "$pulls" -f state=open -f base=main -f head="$owner:$SOURCE_BRANCH" --jq '.[0].number // empty')
+  if [[ -n "$SOURCE_PR" ]]; then
+    [[ "$number" == "$SOURCE_PR" ]] || { echo "Selected PR changed or closed."; exit 1; }
+  elif [[ -z "$number" ]]; then
+    number=$(gh api "$pulls" -f head="$SOURCE_BRANCH" -f base=main -f title="Release $SOURCE_BRANCH" \
+      -f body="Validated in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .number)
+  fi
+  [[ "$number" =~ ^[0-9]+$ ]]
+  echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$number" >> "$GITHUB_STEP_SUMMARY"
   for attempt in {1..50}; do
-    state=$(gh pr view "$pr" --json mergeStateStatus --jq .mergeStateStatus)
-    if [[ "$state" == CLEAN ]]; then break; fi
+    pr=$(gh api "$pulls/$number")
+    jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$SOURCE_BRANCH" --arg sha "$SOURCE_SHA" '
+      .state == "open" and .draft == false and .base.ref == "main" and
+      .head.repo.full_name == $repo and .head.ref == $branch and .head.sha == $sha
+    ' <<< "$pr" >/dev/null
+    state=$(jq -r .mergeable_state <<< "$pr")
+    if [[ "$state" == clean ]]; then break; fi
     sleep 10
   done
-  [[ "$state" == CLEAN && "$(current_main)" == "$GITHUB_SHA" ]]
-  release=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/${pr##*/}/merge" -f sha="$(git rev-parse HEAD)" -f merge_method=merge --jq .sha)
+  [[ "$state" == clean && "$(current_main)" == "$GITHUB_SHA" ]]
+  preview=$(jq -r .merge_commit_sha <<< "$pr")
+  [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$preview" --jq .tree.sha)" == "$CHECKED_TREE" ]]
+  release=$(gh api -X PUT "$pulls/$number/merge" -f sha="$SOURCE_SHA" -f merge_method=merge --jq .sha)
   [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$release" --jq .tree.sha)" == "$CHECKED_TREE" ]]
+else
+  [[ -z "$SOURCE_PR" ]]
 fi
 [[ "$release" == "$(current_main)" ]]
 echo "release=$release" >> "$GITHUB_OUTPUT"
