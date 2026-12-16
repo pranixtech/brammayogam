@@ -20,9 +20,10 @@ export function getFeedback(signal) {
   return request('/api/feedback', { signal, cache: 'no-store' })
 }
 
-export function getAdminRegistrations({ page, search = '', paymentStatus = '', dateFrom = '', dateTo = '', sortBy = 'createdAt', sortDirection = 'desc' }, signal) {
+export function getAdminRegistrations({ page, search = '', classId = '', paymentStatus = '', dateFrom = '', dateTo = '', sortBy = 'createdAt', sortDirection = 'desc' }, signal) {
   const parameters = new URLSearchParams({ page: String(page) })
   if (search.trim()) parameters.set('search', search.trim())
+  if (classId) parameters.set('classId', classId)
   if (paymentStatus) parameters.set('paymentStatus', paymentStatus)
   if (dateFrom) parameters.set('dateFrom', dateFrom)
   if (dateTo) parameters.set('dateTo', dateTo)
