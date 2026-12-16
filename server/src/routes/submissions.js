@@ -587,6 +587,10 @@ router.get('/feedback', async (_request, response, next) => {
 router.get('/admin/registrations', authenticateAdmin, async (request, response, next) => {
   const page = pageFromQuery(request.query.page)
   const search = textField(String(request.query.search ?? ''), 120)
+  const classId = String(request.query.classId ?? '')
+  if (classId && classId !== 'general' && !/^[1-9]\d{0,17}$/.test(classId)) {
+    return response.status(400).json({ message: 'Choose a valid class.' })
+  }
   const paymentStatus = String(request.query.paymentStatus ?? '').trim().toUpperCase()
   const dateFrom = validDateFilter(String(request.query.dateFrom ?? '').trim())
   const dateTo = validDateFilter(String(request.query.dateTo ?? '').trim())
@@ -624,6 +628,12 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
         )`)
       }
     }
+    if (classId === 'general') {
+      filters.push('class_id IS NULL')
+    } else if (classId) {
+      values.push(classId)
+      filters.push(`class_id = $${values.length}`)
+    }
     if (paymentStatus) {
       values.push(paymentStatus)
       filters.push(`payment_status = $${values.length}`)
@@ -641,7 +651,7 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
     const orderDirection = sortDirection.toUpperCase()
     const limitParameter = values.length + 1
     const offsetParameter = values.length + 2
-    const [items, count] = await Promise.all([
+    const [items, count, classes] = await Promise.all([
       pool.query(
         `SELECT id, user_id AS "userId", full_name AS "fullName", email, phone, city, country, message,
           class_id AS "classId", class_title AS "classTitle", fee_amount AS "feeAmount",
@@ -657,9 +667,17 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
         [...values, PAGE_SIZE, (page - 1) * PAGE_SIZE],
       ),
       pool.query(`SELECT COUNT(*)::integer AS total FROM class_registrations ${whereClause}`, values),
+      pool.query(`
+        SELECT class_id AS id, class_title AS title FROM (
+          SELECT DISTINCT ON (class_id) class_id, class_title
+          FROM class_registrations
+          ORDER BY class_id, created_at DESC, id DESC
+        ) latest
+        ORDER BY class_title, class_id
+      `),
     ])
     response.set('Cache-Control', 'no-store')
-    return response.json({ registrations: items.rows, page, pageSize: PAGE_SIZE, total: count.rows[0].total })
+    return response.json({ registrations: items.rows, classes: classes.rows, page, pageSize: PAGE_SIZE, total: count.rows[0].total })
   } catch (error) {
     return next(error)
   }

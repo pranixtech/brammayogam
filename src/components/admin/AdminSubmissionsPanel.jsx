@@ -31,6 +31,8 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
   const initialSearch = focusRegistrationId ? `#${focusRegistrationId}` : ''
   const [searchInput, setSearchInput] = useState(initialSearch)
   const [search, setSearch] = useState(initialSearch)
+  const [classes, setClasses] = useState([])
+  const [classId, setClassId] = useState('')
   const [paymentStatus, setPaymentStatus] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -48,9 +50,10 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
   const [notificationTargetId, setNotificationTargetId] = useState(focusRegistrationId)
   useEffect(() => {
     const controller = new AbortController()
-    getAdminRegistrations({ page, search, paymentStatus, dateFrom, dateTo, sortBy, sortDirection }, controller.signal)
+    getAdminRegistrations({ page, search, classId, paymentStatus, dateFrom, dateTo, sortBy, sortDirection }, controller.signal)
       .then((payload) => {
         setItems(payload.registrations)
+        setClasses(payload.classes)
         setTotal(payload.total)
         setPageSize(payload.pageSize)
         setError('')
@@ -66,7 +69,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
         if (!controller.signal.aborted) setIsLoading(false)
       })
     return () => controller.abort()
-  }, [dateFrom, dateTo, page, paymentStatus, refreshKey, search, sortBy, sortDirection])
+  }, [classId, dateFrom, dateTo, page, paymentStatus, refreshKey, search, sortBy, sortDirection])
 
   useEffect(() => {
     if (!notificationTargetId || !items.some((item) => String(item.id) === notificationTargetId)) return
@@ -127,6 +130,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
   const clearFilters = () => {
     setSearchInput('')
     setSearch('')
+    setClassId('')
     setPaymentStatus('')
     setDateFrom('')
     setDateTo('')
@@ -296,16 +300,14 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
           <span>To date</span>
           <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1); setIsLoading(true) }} />
         </label>
-        {(search || paymentStatus || dateFrom || dateTo || sortBy !== 'createdAt' || sortDirection !== 'desc') && <button className="admin-registration-filters__clear" type="button" onClick={clearFilters}>Clear filters</button>}
+        {(search || classId || paymentStatus || dateFrom || dateTo || sortBy !== 'createdAt' || sortDirection !== 'desc') && <button className="admin-registration-filters__clear" type="button" onClick={clearFilters}>Clear filters</button>}
       </div>
 
       {error && <p className="admin-message admin-message--error" role="alert">{error}</p>}
       {message && <p className="admin-message admin-message--success" role="status">{message}</p>}
       <p className="admin-submissions__count">{total} submission{total === 1 ? '' : 's'}</p>
 
-      {isLoading ? (
-        <p className="admin-empty-state" role="status">Loading submissions…</p>
-      ) : items.length > 0 ? (
+      {(classes.length > 0 || classId || items.length > 0) && (
         <div className="admin-registration-table-wrap">
           <table className="admin-registration-table">
             <thead>
@@ -313,7 +315,24 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                 <th>ID</th>
                 <th><button type="button" onClick={() => changeSort('fullName')}>Registrant <span>{sortIndicator('fullName')}</span></button></th>
                 <th>Contact</th>
-                <th><button type="button" onClick={() => changeSort('classTitle')}>Class <span>{sortIndicator('classTitle')}</span></button></th>
+                <th>
+                  <button type="button" onClick={() => changeSort('classTitle')}>Class <span>{sortIndicator('classTitle')}</span></button>
+                  <select
+                    aria-label="Filter by class"
+                    value={classId}
+                    onChange={(event) => {
+                      setClassId(event.target.value)
+                      changePage(1)
+                    }}
+                  >
+                    <option value="">All classes</option>
+                    {classes.map(({ id, title }) => (
+                      <option key={id ?? 'general'} value={id ?? 'general'}>
+                        {id == null ? 'General enquiry' : `${title} (#${id})`}
+                      </option>
+                    ))}
+                  </select>
+                </th>
                 <th>Location</th>
                 <th>Fee / payment</th>
                 <th>Proof</th>
@@ -323,7 +342,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
+              {!isLoading && items.map((item) => (
                 <tr className={String(item.id) === notificationTargetId ? 'is-notification-target' : undefined} id={`admin-registration-${item.id}`} key={item.id}>
                   <td>#{item.id}</td>
                   <td><strong>{item.fullName}</strong>{item.userId && <small>Account #{item.userId}</small>}{item.message && <small title={item.message}>{item.message}</small>}</td>
@@ -366,7 +385,10 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
             </tbody>
           </table>
         </div>
-      ) : !error ? <p className="admin-empty-state">{PANEL.empty}</p> : null}
+      )}
+      {isLoading ? (
+        <p className="admin-empty-state" role="status">Loading submissions…</p>
+      ) : !error && !items.length && <p className="admin-empty-state">{PANEL.empty}</p>}
 
       {totalPages > 1 && (
         <nav className="admin-submissions__pagination" aria-label={`${PANEL.title} pages`}>

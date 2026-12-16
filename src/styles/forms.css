@@ -191,6 +191,7 @@
 .admin-registration-table { width: 100%; min-width: 1280px; border-collapse: collapse; }
 .admin-registration-table th { padding: 13px 12px; border-bottom: 1px solid var(--color-line); background: #f7efe2; color: var(--color-muted); font-size: 9px; font-weight: 800; letter-spacing: 0.09em; text-align: left; text-transform: uppercase; }
 .admin-registration-table th button { display: inline-flex; padding: 0; border: 0; align-items: center; background: transparent; color: inherit; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; gap: 6px; }
+.admin-registration-table th select { display: block; width: 165px; margin-top: 6px; padding: 7px; border: 1px solid var(--color-line); border-radius: 3px; background: #fffdf8; color: var(--color-ink); font-size: 12px; cursor: pointer; }
 .admin-registration-table th button:hover { color: var(--color-wine); }
 .admin-registration-table th button span { color: var(--color-wine); font-size: 12px; }
 .admin-registration-table td { max-width: 210px; padding: 15px 12px; border-bottom: 1px solid rgba(120, 91, 63, 0.14); color: var(--color-ink); font-size: 12px; line-height: 1.45; vertical-align: top; overflow-wrap: anywhere; }
