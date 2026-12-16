@@ -143,6 +143,7 @@ function LoginForm({ onLogin }) {
 
 function AdminDashboard({ admin, onLogout }) {
   const [activeManager, setActiveManager] = useState('photos')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].id)
   const [photos, setPhotos] = useState([])
@@ -297,6 +298,20 @@ function AdminDashboard({ admin, onLogout }) {
           >
             <span aria-hidden="true">☰</span><span>Menu</span>
           </button>
+          <button
+            className="admin-sidebar-toggle"
+            type="button"
+            aria-controls="admin-main-navigation"
+            aria-expanded={!sidebarCollapsed}
+            onClick={() => setSidebarCollapsed(collapsed => !collapsed)}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <path d="M9 4v16" />
+              <path d={sidebarCollapsed ? 'm14 9 3 3-3 3' : 'm17 9-3 3 3 3'} />
+            </svg>
+            {sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          </button>
           <a href="/" className="admin-dashboard__brand" aria-label="Return to Brahmam Foundation">
             <MainLogo />
             <span><strong>Brahmam Foundation</strong><small>Site administration</small></span>
@@ -349,7 +364,7 @@ function AdminDashboard({ admin, onLogout }) {
         />
       )}
 
-      <section className="admin-dashboard__content">
+      <section className="admin-dashboard__content" data-sidebar-collapsed={sidebarCollapsed}>
         <nav ref={navigationRef} id="admin-main-navigation" className={`admin-main-tabs${isNavigationOpen ? ' admin-main-tabs--open' : ''}`} aria-label="Site management">
           <div className="admin-main-tabs__heading">
             <strong>Site management</strong>
