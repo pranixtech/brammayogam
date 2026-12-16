@@ -2,6 +2,13 @@ name: Deploy production
 
 on:
   workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Optional feature branch containing current main
+        type: string
+      patch_b64:
+        description: Optional base64 Git patch from the portal
+        type: string
 
 permissions:
   contents: read
@@ -11,16 +18,74 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    if: github.repository == 'pranixtech/brammayogam' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      tree: ${{ steps.snapshot.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare release
+        env:
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          PATCH_B64: ${{ inputs.patch_b64 }}
+        run: bash .github/prepare-release.sh
+      - id: snapshot
+        run: echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci
+      - name: Test server
+        working-directory: server
+        run: npm ci && node --test
+      - name: Lint and build
+        run: npm run check
+
+  merge:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
+    outputs:
+      release: ${{ steps.publish.outputs.release }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Recreate checked changes
+        env:
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          PATCH_B64: ${{ inputs.patch_b64 }}
+        run: bash .github/prepare-release.sh
+      - name: Commit, push, open PR and merge checked changes
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKED_TREE: ${{ needs.validate.outputs.tree }}
+        run: bash .github/publish-release.sh
+
   deploy:
+    needs: merge
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         id: checkout
         with:
-          ref: refs/heads/main
-      - uses: actions/setup-node@v4
+          ref: ${{ needs.merge.outputs.release }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -29,6 +94,10 @@ jobs:
           npm ci
           npm run check
 
+      - name: Verify current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(git rev-parse HEAD)" = "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
       - name: Configure pinned SSH connection
         env:
           DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
