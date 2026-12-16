@@ -123,3 +123,55 @@
   .admin-navigation-trigger span:last-child { display: none; }
   .admin-dashboard__account { align-items: center; flex-direction: row; }
 }
+
+@media (min-width: 981px) {
+  .admin-dashboard__content {
+    display: grid;
+    grid-template-columns: clamp(214px, 18vw, 254px) minmax(0, 1fr);
+    gap: clamp(24px, 3vw, 48px);
+    width: min(100% - 48px, 1520px);
+    padding: 28px 0 64px;
+    align-items: start;
+  }
+
+  .admin-main-tabs {
+    position: sticky;
+    top: 18px;
+    max-height: calc(100dvh - 36px);
+    margin: 0;
+    padding: 10px;
+    flex-flow: column nowrap;
+    gap: 3px;
+    overflow-y: auto;
+    background: #fffdf8;
+  }
+
+  .admin-main-tabs__heading {
+    display: block;
+    padding: 12px 10px 16px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-wine);
+    font-size: 11px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+  }
+
+  .admin-main-tabs .admin-main-tabs__close { display: none; }
+  .admin-main-tabs > button { gap: 10px; }
+  .admin-main-tabs__icon { flex-shrink: 0; }
+  .admin-main-tabs__copy strong {
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: normal;
+  }
+  .admin-main-tabs button.is-active {
+    background: var(--color-wine);
+    color: white;
+  }
+  .admin-dashboard__workspace { min-width: 0; }
+  .admin-dashboard__intro { margin: 6px 0 26px; }
+  .admin-dashboard__intro h1 { font-size: clamp(36px, 3.4vw, 52px); }
+}
