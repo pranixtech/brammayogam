@@ -14,7 +14,7 @@ const settings = {
   whatsappCloudAccessToken: 'test-token',
   whatsappCloudPhoneNumberId: '1234567890',
   whatsappCloudApiVersion: 'v27.0',
-  whatsappAppointmentRecipient: '919944026348',
+  whatsappAppointmentRecipient: '919514313331',
   whatsappAppointmentTemplateName: 'brahmam_appointment_request',
   whatsappAppointmentTemplateLanguage: 'en',
 }
@@ -28,7 +28,7 @@ test('validates all appointment fields and the phone number', () => {
 
 test('builds a template payload addressed to the configured recipient', () => {
   const payload = appointmentWhatsAppPayload({ ...details, description: 'Line one\nLine two' }, settings)
-  assert.equal(payload.to, '919944026348')
+  assert.equal(payload.to, '919514313331')
   assert.equal(payload.type, 'template')
   assert.equal(payload.template.components[0].parameters[3].text, 'Line one Line two')
 })
@@ -50,7 +50,7 @@ test('returns the Meta message ID only after Meta accepts the request', async ()
   assert.equal(messageId, 'wamid.test')
   assert.equal(calls.length, 1)
   assert.match(calls[0].url, /\/1234567890\/messages$/)
-  assert.equal(JSON.parse(calls[0].options.body).to, '919944026348')
+  assert.equal(JSON.parse(calls[0].options.body).to, '919514313331')
 })
 
 test('reports when the Meta template is unavailable', async () => {

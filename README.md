@@ -100,7 +100,7 @@ are retried when the API restarts. Keep the access token server-side only.
 
 The `/appointment` form sends requests from the API directly to the configured
 WhatsApp recipient through Meta Cloud API. The recipient defaults to
-`919944026348` and can be changed with `WHATSAPP_APPOINTMENT_RECIPIENT`.
+`919514313331` and can be changed with `WHATSAPP_APPOINTMENT_RECIPIENT`.
 The existing `WHATSAPP_CLOUD_ACCESS_TOKEN` and `WHATSAPP_CLOUD_PHONE_NUMBER_ID`
 are required. Requests are limited to five per IP per hour, and the form shows
 success only when Meta returns a message ID.
