@@ -143,7 +143,6 @@ function LoginForm({ onLogin }) {
 
 function AdminDashboard({ admin, onLogout }) {
   const [activeManager, setActiveManager] = useState('photos')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].id)
   const [photos, setPhotos] = useState([])
@@ -185,17 +184,11 @@ function AdminDashboard({ admin, onLogout }) {
       }
     }
 
-    const desktopQuery = window.matchMedia('(min-width: 981px)')
-    const closeOnDesktop = () => {
-      if (desktopQuery.matches) setIsNavigationOpen(false)
-    }
     window.addEventListener('keydown', handleKeyDown)
-    desktopQuery.addEventListener('change', closeOnDesktop)
 
     return () => {
       document.body.classList.remove('admin-drawer-open')
       window.removeEventListener('keydown', handleKeyDown)
-      desktopQuery.removeEventListener('change', closeOnDesktop)
     }
   }, [isNavigationOpen])
 
@@ -296,21 +289,10 @@ function AdminDashboard({ admin, onLogout }) {
               setIsNavigationOpen(true)
             }}
           >
-            <span aria-hidden="true">☰</span><span>Menu</span>
-          </button>
-          <button
-            className="admin-sidebar-toggle"
-            type="button"
-            aria-controls="admin-main-navigation"
-            aria-expanded={!sidebarCollapsed}
-            onClick={() => setSidebarCollapsed(collapsed => !collapsed)}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <rect x="2" y="4" width="20" height="16" rx="2" />
-              <path d="M9 4v16" />
-              <path d={sidebarCollapsed ? 'm14 9 3 3-3 3' : 'm17 9-3 3 3 3'} />
+            <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M3 6h18M3 12h18M3 18h18" />
             </svg>
-            {sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            <span>Menu</span>
           </button>
           <a href="/" className="admin-dashboard__brand" aria-label="Return to Brahmam Foundation">
             <MainLogo />
@@ -364,8 +346,8 @@ function AdminDashboard({ admin, onLogout }) {
         />
       )}
 
-      <section className="admin-dashboard__content" data-sidebar-collapsed={sidebarCollapsed}>
-        <nav ref={navigationRef} id="admin-main-navigation" className={`admin-main-tabs${isNavigationOpen ? ' admin-main-tabs--open' : ''}`} aria-label="Site management">
+      <section className="admin-dashboard__content">
+        <nav inert={!isNavigationOpen} ref={navigationRef} id="admin-main-navigation" className={`admin-main-tabs${isNavigationOpen ? ' admin-main-tabs--open' : ''}`} aria-label="Site management">
           <div className="admin-main-tabs__heading">
             <strong>Site management</strong>
             <button className="admin-main-tabs__close" type="button" aria-label="Close admin navigation" onClick={() => {
@@ -381,9 +363,9 @@ function AdminDashboard({ admin, onLogout }) {
               key={tab.id}
               onClick={() => {
                 setActiveManager(tab.id)
-                if (!isNavigationOpen) window.scrollTo({ top: 0, behavior: 'instant' })
+                window.scrollTo({ top: 0, behavior: 'instant' })
                 setIsNavigationOpen(false)
-                if (isNavigationOpen) navigationTriggerRef.current?.focus()
+                navigationTriggerRef.current?.focus({ preventScroll: true })
               }}
             >
               <span className="admin-main-tabs__icon" aria-hidden="true">{tab.icon}</span>
