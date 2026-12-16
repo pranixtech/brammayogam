@@ -350,13 +350,6 @@ function AdminDashboard({ admin, onLogout }) {
       )}
 
       <section className="admin-dashboard__content">
-        <div className="admin-dashboard__intro">
-          <div>
-            <p className="section-kicker">Site administration</p>
-            <h1>Manage the site</h1>
-          </div>
-        </div>
-
         <nav ref={navigationRef} id="admin-main-navigation" className={`admin-main-tabs${isNavigationOpen ? ' admin-main-tabs--open' : ''}`} aria-label="Site management">
           <div className="admin-main-tabs__heading">
             <strong>Site management</strong>
@@ -373,6 +366,7 @@ function AdminDashboard({ admin, onLogout }) {
               key={tab.id}
               onClick={() => {
                 setActiveManager(tab.id)
+                if (!isNavigationOpen) window.scrollTo({ top: 0, behavior: 'instant' })
                 setIsNavigationOpen(false)
                 if (isNavigationOpen) navigationTriggerRef.current?.focus()
               }}
@@ -384,6 +378,14 @@ function AdminDashboard({ admin, onLogout }) {
             </button>
           ))}
         </nav>
+
+        <div className="admin-dashboard__workspace">
+        <div className="admin-dashboard__intro">
+          <div>
+            <p className="section-kicker">Site administration</p>
+            <h1>{MANAGER_TABS.find((tab) => tab.id === activeManager)?.label}</h1>
+          </div>
+        </div>
 
         {activeManager === 'photos' && <>
         <nav className="admin-category-tabs" aria-label="Photo categories">
@@ -528,6 +530,7 @@ function AdminDashboard({ admin, onLogout }) {
         {activeManager === 'users' && <AdminUsersManager />}
         {activeManager === 'deeksha' && <AdminDeekshaManager />}
         {activeManager === 'feedback' && <AdminFeedbackManager />}
+        </div>
       </section>
     </div>
   )
