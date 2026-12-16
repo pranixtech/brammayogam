@@ -4,10 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       source_branch:
-        description: Optional feature branch containing current main
+        description: Optional same-repository feature branch
         type: string
-      patch_b64:
-        description: Optional base64 Git patch from the portal
+      source_sha:
+        description: Expected branch commit
+        type: string
+      source_pr:
+        description: Existing pull request number
         type: string
 
 permissions:
@@ -23,6 +26,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
+      head: ${{ steps.prepare.outputs.head }}
       tree: ${{ steps.snapshot.outputs.tree }}
     steps:
       - uses: actions/checkout@v6
@@ -30,9 +34,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Prepare release
+        id: prepare
         env:
           SOURCE_BRANCH: ${{ inputs.source_branch }}
-          PATCH_B64: ${{ inputs.patch_b64 }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: bash .github/prepare-release.sh
       - id: snapshot
         run: echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
@@ -61,16 +66,14 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 0
-      - name: Recreate checked changes
-        env:
-          SOURCE_BRANCH: ${{ inputs.source_branch }}
-          PATCH_B64: ${{ inputs.patch_b64 }}
-        run: bash .github/prepare-release.sh
-      - name: Commit, push, open PR and merge checked changes
+          persist-credentials: false
+      - name: Create or reuse PR and merge checked commit
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          SOURCE_SHA: ${{ needs.validate.outputs.head }}
+          SOURCE_PR: ${{ inputs.source_pr }}
           CHECKED_TREE: ${{ needs.validate.outputs.tree }}
         run: bash .github/publish-release.sh
 
