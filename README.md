@@ -126,9 +126,14 @@ can be retried.
 
 ## Production deployment
 
-In GitHub Actions, select **Deploy production**, choose **Run workflow**, and
-select `main`. Only manual runs on `main` can deploy. The workflow checks out
-the latest commit on `main` and sends that same SHA after checks pass.
+In the Pranix Tech portal, select the GitHub branch or open PR for this
+repository. The production workflow runs on main, validates the proposed
+merge, reuses or opens a pull request and merges only the checked head.
+Resolve conflicts, drafts or required reviews on GitHub before retrying.
+The workflow sends the verified merge SHA to the VPS.
+
+To redeploy current main, select **Deploy production** in GitHub Actions,
+choose **Run workflow** on main and leave the optional inputs blank.
 
 Configure two GitHub Actions secrets in the repository.
 
