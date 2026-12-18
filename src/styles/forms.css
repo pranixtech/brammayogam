@@ -121,6 +121,11 @@
 .class-selector__heading .section-kicker { margin-bottom: 10px; }
 .class-selector__heading h2 { margin: 0; color: var(--color-wine); }
 .class-selector__heading > p:last-child { margin: 10px 0 26px; color: var(--color-muted); font-size: 13px; line-height: 1.55; }
+.class-selector__attendee-choice { display: grid; max-width: 420px; margin-bottom: 22px; gap: 8px; color: var(--color-ink); }
+.class-selector__attendee-choice label { font-size: 13px; font-weight: 700; }
+.class-selector__attendee-choice select { width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid rgba(107, 72, 48, 0.25); border-radius: 6px; background: #fff; color: var(--color-ink); font: inherit; }
+.class-selector__attendee-choice select:focus-visible { outline: 2px solid var(--color-saffron); outline-offset: 2px; }
+.class-selector__attendee-choice small { color: var(--color-muted); font-size: 12px; line-height: 1.5; }
 .class-selector__track { display: flex; margin-inline: -6px; padding: 6px 6px 16px; gap: 18px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline mandatory; scrollbar-width: thin; scrollbar-color: var(--color-saffron) transparent; }
 .class-selector__card { position: relative; display: grid; min-width: min(76vw, 286px); overflow: hidden; border: 1px solid rgba(107, 72, 48, 0.13); border-radius: 12px; background: #fff; color: var(--color-ink); scroll-snap-align: start; box-shadow: 0 12px 34px rgba(73, 42, 24, 0.1); transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
 .class-selector__card:hover { transform: translateY(-2px); box-shadow: 0 18px 42px rgba(73, 42, 24, 0.14); }

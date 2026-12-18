@@ -253,6 +253,9 @@ export async function initializeDatabase() {
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'INR';
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payer_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS attendee_relation TEXT NOT NULL DEFAULT 'SELF';
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS attendee_phone TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_screenshot_file_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT '';
@@ -494,6 +497,9 @@ export async function initializeDatabase() {
       ON class_registration_payment_orders (user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS class_registration_payment_orders_status_created_idx
       ON class_registration_payment_orders (status, created_at DESC);
+    ALTER TABLE class_registration_payment_orders ADD COLUMN IF NOT EXISTS payer_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE class_registration_payment_orders ADD COLUMN IF NOT EXISTS attendee_relation TEXT NOT NULL DEFAULT 'SELF';
+    ALTER TABLE class_registration_payment_orders ADD COLUMN IF NOT EXISTS attendee_phone TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registration_payment_orders ALTER COLUMN user_id DROP NOT NULL;
     DO $migration$
     BEGIN
