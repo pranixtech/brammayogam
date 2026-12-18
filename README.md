@@ -66,6 +66,8 @@ In Firebase Console, enable **Authentication → Sign-in method → Google**, an
 
 Online class registration uses Razorpay Orders and Checkout. The API always reads the class fee from PostgreSQL, creates the order in paise, and creates the registration only after the Razorpay signature and paid order are verified. Add the following server-only values to `.env`:
 
+Admins can set an optional USD price for each upcoming class and Deeksha program. When it is configured, the buyer can choose INR or USD before checkout; the server uses the saved price for the selected currency and verifies the same currency and amount with Razorpay. USD pricing for a multi-program Deeksha selection appears only when every selected program has a USD price. Leave USD prices blank until the exact amounts are approved. International card availability still depends on the live Razorpay account and the buyer's card. If checkout closes or verification is interrupted, the buyer can check the last payment status and resume the same unpaid order without creating a second registration.
+
 ```env
 RAZORPAY_KEY_ID=rzp_test_or_live_key_id
 RAZORPAY_KEY_SECRET=your-key-secret

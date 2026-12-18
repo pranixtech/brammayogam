@@ -44,15 +44,20 @@ async function razorpayRequest(path, options = {}) {
   }
 }
 
-export function createRazorpayOrder({ amount, receipt, notes }) {
+export function createRazorpayOrder({ amount, currency = 'INR', receipt, notes }) {
+  if (!['INR', 'USD'].includes(currency)) throw new Error('Unsupported payment currency.')
   return razorpayRequest('/orders', {
     method: 'POST',
-    body: JSON.stringify({ amount, currency: 'INR', receipt, notes }),
+    body: JSON.stringify({ amount, currency, receipt, notes }),
   })
 }
 
 export function getRazorpayOrder(orderId) {
   return razorpayRequest(`/orders/${encodeURIComponent(orderId)}`)
+}
+
+export function getRazorpayOrderPayments(orderId) {
+  return razorpayRequest(`/orders/${encodeURIComponent(orderId)}/payments`)
 }
 
 function safeHexEqual(first, second) {

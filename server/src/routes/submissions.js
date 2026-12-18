@@ -14,6 +14,7 @@ import { authenticateUser, optionallyAuthenticateUser } from '../middleware/auth
 import {
   createRazorpayOrder,
   getRazorpayOrder,
+  getRazorpayOrderPayments,
   razorpayIsConfigured,
   validCheckoutSignature,
   validWebhookSignature,
@@ -277,25 +278,28 @@ async function registrationPaymentFields(request) {
   const city = textField(request.body?.city, 80)
   const country = String(request.body?.country ?? '').trim().toUpperCase()
   const message = textField(request.body?.message ?? '', 100)
+  const currency = request.body?.currency ?? 'INR'
   const classId = Number(request.body?.classId)
 
-  if (!fullName || !email || !phone || !city || !message || !/^[A-Z]{2}$/.test(country)) {
-    throw requestError('Complete the required fields and keep the purpose under 100 characters.')
+  if (!fullName || !email || !phone || !city || message === null || !/^[A-Z]{2}$/.test(country)) {
+    throw requestError('Complete the required fields and keep the optional purpose under 100 characters.')
   }
   if (!validEmail(email)) throw requestError('Enter a valid email address.')
   if (!validPhone(phone)) throw requestError('Enter a valid phone or WhatsApp number.')
+  if (!['INR', 'USD'].includes(currency)) throw requestError('Choose INR or USD for payment.')
   if (!Number.isSafeInteger(classId) || classId <= 0) throw requestError('Choose a valid upcoming class.')
   if (request.body?.consent !== true) throw requestError('Please agree to be contacted about online classes.')
 
   const classResult = await pool.query(
-    'SELECT title, fee_amount, non_refundable FROM upcoming_classes WHERE id = $1',
+    'SELECT title, fee_amount, fee_usd, non_refundable FROM upcoming_classes WHERE id = $1',
     [classId],
   )
   const upcomingClass = classResult.rows[0]
   if (!upcomingClass) throw requestError('The selected class is no longer available.')
-  if (upcomingClass.fee_amount === null) throw requestError('The class fee has not been configured. Please contact the administrator.', 409)
+  const feeAmount = currency === 'USD' ? upcomingClass.fee_usd : upcomingClass.fee_amount
+  if (feeAmount === null) throw requestError(`The ${currency} class fee is not available. Please choose INR or contact the administrator.`, 409)
 
-  const amountPaise = Math.round(Number(upcomingClass.fee_amount) * 100)
+  const amountPaise = Math.round(Number(feeAmount) * 100)
   if (!Number.isSafeInteger(amountPaise) || amountPaise < 100 || amountPaise > 50_000_000) {
     throw requestError('The configured class fee is invalid. Please contact the administrator.', 409)
   }
@@ -310,7 +314,8 @@ async function registrationPaymentFields(request) {
     message,
     classId,
     classTitle: upcomingClass.title,
-    feeAmount: upcomingClass.fee_amount,
+    feeAmount,
+    currency,
     nonRefundable: upcomingClass.non_refundable,
     amountPaise,
   }
@@ -364,17 +369,17 @@ async function finalizeRazorpayRegistration({ pendingId, orderId, paymentId, ver
         (full_name, email, phone, city, country, message, class_id, class_title,
          fee_amount, non_refundable, payment_method, payment_screenshot_file_name,
          payment_status, payment_verified_by, payment_verified_at,
-         payment_status_updated_by, payment_status_updated_at, user_id,
+         payment_status_updated_by, payment_status_updated_at, user_id, currency,
          razorpay_order_id, razorpay_payment_id, whatsapp_confirmation_status)
        VALUES
         ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'RAZORPAY', '',
-         'VERIFIED', $11, NOW(), $11, NOW(), $12, $13, $14, 'PENDING')
+         'VERIFIED', $11, NOW(), $11, NOW(), $12, $13, $14, $15, 'PENDING')
        RETURNING id, full_name AS "fullName", class_title AS "classTitle",
          payment_status AS "paymentStatus", created_at AS "createdAt"`,
       [
         pending.full_name, pending.email, pending.phone, pending.city, pending.country,
         pending.message, pending.class_id, pending.class_title, pending.fee_amount,
-        pending.non_refundable, verifiedBy, pending.user_id, orderId, paymentId,
+        pending.non_refundable, verifiedBy, pending.user_id, pending.currency, orderId, paymentId,
       ],
     )
     const registration = registrationResult.rows[0]
@@ -408,6 +413,7 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
     const pendingId = crypto.randomUUID()
     const order = await createRazorpayOrder({
       amount: values.amountPaise,
+      currency: values.currency,
       receipt: `class_${pendingId.replaceAll('-', '').slice(0, 24)}`,
       notes: {
         pending_registration_id: pendingId,
@@ -415,19 +421,19 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
         user_id: values.userId ? String(values.userId) : 'guest',
       },
     })
-    if (!order?.id || order.amount !== values.amountPaise || order.currency !== 'INR') {
+    if (!order?.id || order.amount !== values.amountPaise || order.currency !== values.currency) {
       throw requestError('Razorpay returned an invalid order. Please try again.', 502)
     }
 
     await pool.query(
       `INSERT INTO class_registration_payment_orders
         (id, user_id, full_name, email, phone, city, country, message, class_id,
-         class_title, fee_amount, non_refundable, amount_paise, razorpay_order_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+         class_title, fee_amount, non_refundable, amount_paise, currency, razorpay_order_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         pendingId, values.userId, values.fullName, values.email, values.phone,
         values.city, values.country, values.message, values.classId, values.classTitle,
-        values.feeAmount, values.nonRefundable, values.amountPaise, order.id,
+        values.feeAmount, values.nonRefundable, values.amountPaise, values.currency, order.id,
       ],
     )
     response.set('Cache-Control', 'private, no-store')
@@ -436,7 +442,7 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
       keyId: config.razorpayKeyId,
       orderId: order.id,
       amount: values.amountPaise,
-      currency: 'INR',
+      currency: values.currency,
       organizationName: 'Brahmam Foundation',
       classTitle: values.classTitle,
       prefill: { name: values.fullName, email: values.email, contact: values.phone },
@@ -444,6 +450,33 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
   } catch (error) {
     return next(error)
   }
+})
+
+router.post('/registrations/payment-status', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
+  try {
+    const pendingId = String(request.body?.pendingRegistrationId ?? '')
+    const email = String(request.body?.email ?? '').trim().toLowerCase()
+    if (!/^[0-9a-f-]{36}$/i.test(pendingId) || !email) return response.status(400).json({ message: 'Enter your payment reference and email.' })
+    const { rows } = await pool.query(
+      `SELECT id, user_id, email, amount_paise, currency, status, registration_id, razorpay_order_id
+       FROM class_registration_payment_orders WHERE id = $1`, [pendingId],
+    )
+    const pending = rows[0]
+    if (!pending || pending.email.toLowerCase() !== email || (pending.user_id && String(pending.user_id) !== String(request.user?.id ?? ''))) {
+      return response.status(404).json({ message: 'Payment reference not found for this email.' })
+    }
+    if (pending.status === 'VERIFIED') return response.json({ status: 'VERIFIED', registrationId: String(pending.registration_id) })
+    const order = await getRazorpayOrder(pending.razorpay_order_id)
+    if (order.status === 'paid' && order.amount === pending.amount_paise && order.currency === pending.currency) {
+      const payments = await getRazorpayOrderPayments(order.id)
+      const captured = payments.items?.find((item) => item.status === 'captured' && item.order_id === order.id && item.amount === pending.amount_paise && item.currency === pending.currency)
+      if (captured) {
+        const result = await finalizeRazorpayRegistration({ pendingId, orderId: order.id, paymentId: captured.id, verifiedBy: 'Razorpay recovery', expectedUserId: pending.user_id })
+        return response.json({ status: 'VERIFIED', registrationId: result.registrationId })
+      }
+    }
+    return response.json({ status: 'PENDING', gatewayStatus: order.status })
+  } catch (error) { return next(error) }
 })
 
 router.post('/registrations/payment-verify', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
@@ -654,7 +687,7 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
     const [items, count, classes] = await Promise.all([
       pool.query(
         `SELECT id, user_id AS "userId", full_name AS "fullName", email, phone, city, country, message,
-          class_id AS "classId", class_title AS "classTitle", fee_amount AS "feeAmount",
+          class_id AS "classId", class_title AS "classTitle", fee_amount AS "feeAmount", currency,
           non_refundable AS "nonRefundable", payment_method AS "paymentMethod",
           razorpay_order_id AS "razorpayOrderId", razorpay_payment_id AS "razorpayPaymentId",
           payment_status AS "paymentStatus", payment_screenshot_file_name <> '' AS "hasPaymentScreenshot",

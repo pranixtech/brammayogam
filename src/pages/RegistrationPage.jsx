@@ -2,13 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
-import { confirmRegistrationPayment, createRegistrationPaymentOrder } from '../services/submissionsApi'
+import { checkRegistrationPayment, confirmRegistrationPayment, createRegistrationPaymentOrder } from '../services/submissionsApi'
+import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
+import { formatPaymentAmount } from '../utils/paymentAmount'
+import { clearPaymentAttempt, readPaymentAttempt, savePaymentAttempt } from '../utils/paymentAttempt'
 import { getUpcomingClasses, subscribeToUpcomingClasses } from '../services/classesApi'
 import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
 import { getUserDashboard } from '../services/userDashboardApi'
 
 const EMPTY_FORM = { fullName: '', email: '', phone: '', city: '', country: '', message: '', classId: '', consent: false }
+const PAYMENT_ATTEMPT_KEY = 'brahmam-class-payment-attempt'
 const formatClassFee = (amount) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 let razorpayScriptPromise
 
@@ -39,6 +43,7 @@ function loadRazorpayCheckout() {
 function openRazorpayCheckout(order, description) {
   return new Promise((resolve, reject) => {
     let completed = false
+    let lastFailure = ''
     const checkout = new window.Razorpay({
       key: order.keyId,
       amount: order.amount,
@@ -54,13 +59,12 @@ function openRazorpayCheckout(order, description) {
       },
       modal: {
         ondismiss: () => {
-          if (!completed) reject(new Error('Payment was cancelled. Your registration has not been submitted.'))
+          if (!completed) reject(new Error(lastFailure || 'Payment was cancelled. Your registration has not been submitted.'))
         },
       },
     })
     checkout.on('payment.failed', (event) => {
-      completed = true
-      reject(new Error(event?.error?.description || 'Razorpay could not complete the payment. Please try again.'))
+      lastFailure = event?.error?.description || 'Razorpay could not complete the payment. You can try another card in Checkout.'
     })
     checkout.open()
   })
@@ -80,6 +84,8 @@ export function RegistrationPage() {
   const [classesError, setClassesError] = useState('')
   const [showSuccess, setShowSuccess] = useState(false)
   const [paymentStep, setPaymentStep] = useState('')
+  const [currency, setCurrency] = useState('INR')
+  const [pendingPayment, setPendingPayment] = useState(() => readPaymentAttempt(PAYMENT_ATTEMPT_KEY))
   const [previewClass, setPreviewClass] = useState(null)
   const [paidClassIds, setPaidClassIds] = useState(() => new Set())
   const [accountResolved, setAccountResolved] = useState(false)
@@ -88,6 +94,22 @@ export function RegistrationPage() {
   const entrySelectionApplied = useRef(false)
   const countryOptions = useMemo(() => getCountryOptions(language), [language])
   const selectedClass = classes.find((item) => item.id === form.classId)
+  const effectiveCurrency = currency === 'USD' && selectedClass?.feeUsd ? 'USD' : 'INR'
+  const selectedFee = effectiveCurrency === 'USD' ? selectedClass?.feeUsd : selectedClass?.feeAmount
+
+  const checkLastPayment = async () => {
+    if (!pendingPayment) return null
+    const result = await checkRegistrationPayment({ pendingRegistrationId: pendingPayment.order.pendingRegistrationId, email: pendingPayment.email })
+    if (result.status === 'VERIFIED') {
+      clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
+      setPendingPayment(null)
+      setPaidClassIds((current) => new Set([...current, String(pendingPayment.classId)]))
+      setShowSuccess(true)
+    } else {
+      setStatus({ type: 'info', text: result.gatewayStatus === 'paid' ? 'Razorpay received the payment. Please check again shortly before making another payment.' : 'No completed payment was found. You can continue with the same payment order.' })
+    }
+    return result
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -224,7 +246,7 @@ export function RegistrationPage() {
       return
     }
 
-    if (!selectedClass?.feeAmount) {
+    if (!selectedFee) {
       setStatus({ type: 'error', text: t('forms.classFeeMissing') })
       setIsSubmitting(false)
       return
@@ -233,7 +255,19 @@ export function RegistrationPage() {
     try {
       setPaymentStep('opening')
       await loadRazorpayCheckout()
-      const order = await createRegistrationPaymentOrder(form)
+      let order
+      if (pendingPayment) {
+        const result = await checkLastPayment()
+        if (result.status === 'VERIFIED' || result.gatewayStatus === 'paid') return
+      }
+      if (pendingPayment && String(pendingPayment.classId) === String(form.classId) && pendingPayment.currency === effectiveCurrency && pendingPayment.email === form.email.trim().toLowerCase()) {
+        order = pendingPayment.order
+      } else {
+        order = await createRegistrationPaymentOrder({ ...form, currency: effectiveCurrency })
+        const attempt = { order, classId: form.classId, currency: effectiveCurrency, email: form.email.trim().toLowerCase() }
+        savePaymentAttempt(PAYMENT_ATTEMPT_KEY, attempt)
+        setPendingPayment(attempt)
+      }
       const payment = await openRazorpayCheckout(order, localizedValue(selectedClass, 'title', language) || order.classTitle)
       setPaymentStep('verifying')
       await confirmRegistrationPayment({
@@ -242,6 +276,8 @@ export function RegistrationPage() {
         razorpayPaymentId: payment.razorpay_payment_id,
         razorpaySignature: payment.razorpay_signature,
       })
+      clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
+      setPendingPayment(null)
       setPaidClassIds((current) => new Set([...current, String(form.classId)]))
       setForm((current) => ({ ...EMPTY_FORM, fullName: current.fullName, email: current.email, phone: current.phone, city: current.city, country: current.country }))
       setShowSuccess(true)
@@ -319,9 +355,10 @@ export function RegistrationPage() {
             <p>{t('forms.required')}</p>
             <p className="submission-page__payment-note">{t('forms.razorpayPaymentNote')}</p>
             <form className="submission-form" onSubmit={handleSubmit}>
+            {selectedClass?.feeAmount != null && <div className="submission-form__full"><PaymentCurrencyChoice currency={effectiveCurrency} onChange={setCurrency} feeInr={selectedClass.feeAmount} feeUsd={selectedClass.feeUsd} language={language} /></div>}
             {selectedClass?.feeAmount != null && (
               <div className="submission-form__fee-note submission-form__full">
-                <span>{t('forms.classFee')}: <strong>{formatClassFee(selectedClass.feeAmount)}</strong></span>
+                <span>{t('forms.classFee')}: <strong>{formatPaymentAmount(selectedFee, effectiveCurrency)}</strong></span>
                 {selectedClass.nonRefundable && <span>{t('forms.nonRefundable')}</span>}
               </div>
             )}
@@ -364,20 +401,21 @@ export function RegistrationPage() {
             </label>
             <label className="submission-form__full">
               <span>{t('forms.joiningPurpose')}</span>
-              <textarea name="message" value={form.message} maxLength="100" rows="4" required onChange={updateField} />
+              <textarea name="message" value={form.message} maxLength="100" rows="3" onChange={updateField} />
             </label>
             <label className="submission-form__consent submission-form__full">
               <input name="consent" type="checkbox" checked={form.consent} required onChange={updateField} />
               <span>{t('forms.consent')}</span>
             </label>
             {status.text && <p className={`submission-status submission-status--${status.type} submission-form__full`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
+            {pendingPayment && <button className="payment-status-button submission-form__full" type="button" disabled={isSubmitting} onClick={() => { void checkLastPayment().catch((error) => setStatus({ type: 'error', text: error.message })) }}>{language === 'ta' ? 'முந்தைய கட்டண நிலையைச் சரிபார்க்கவும்' : 'Check last payment status'}</button>}
             <button className="submission-form__submit submission-form__full" type="submit" disabled={isSubmitting}>
               {paymentStep === 'opening'
                 ? t('forms.openingRazorpay')
                 : paymentStep === 'verifying'
                   ? t('forms.verifyingPayment')
-                  : selectedClass?.feeAmount
-                    ? `${t('forms.payAndRegister')} ${formatClassFee(selectedClass.feeAmount)}`
+                  : selectedFee
+                    ? `${t('forms.payAndRegister')} ${formatPaymentAmount(selectedFee, effectiveCurrency)}`
                     : t('forms.payAndRegister')}
             </button>
             </form>

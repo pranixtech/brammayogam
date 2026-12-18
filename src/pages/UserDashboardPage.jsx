@@ -173,7 +173,7 @@ export function UserDashboardPage() {
                 </div>
                 <h3>{localizedValue({ title: registration.classTitle, translations: registration.classTranslations }, 'title', language) || 'Online class registration'}</h3>
                 <p>Submitted {formatDate(registration.createdAt)}{registration.paymentMethod ? ` · ${registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : registration.paymentMethod === 'RAZORPAY' ? 'Razorpay' : 'UPI'}` : ' · No payment collected at registration'}</p>
-                {registration.feeAmount != null && <p>Class fee: ₹{Number(registration.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}{registration.nonRefundable && ' · Non-refundable'}</p>}
+                {registration.feeAmount != null && <p>Class fee: {registration.currency === 'USD' ? '$' : '₹'}{Number(registration.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}{registration.nonRefundable && ' · Non-refundable'}</p>}
                 {['VERIFIED', 'APPROVED'].includes(registration.paymentStatus) ? (
                   registration.meetingUrl
                     ? <MeetingLink url={registration.meetingUrl} label="class meeting" />
@@ -196,7 +196,7 @@ export function UserDashboardPage() {
               <article className="user-dashboard__card" key={submission.id}>
                 <div className="user-dashboard__card-top"><span>Selection #{submission.id}</span><b className={submission.paymentStatus === 'VERIFIED' ? 'is-verified' : 'is-selected'}>{submission.paymentStatus === 'VERIFIED' ? 'Payment verified' : 'Submitted'}</b></div>
                 <p>Submitted {formatDate(submission.createdAt)}</p>
-                {submission.feeAmount != null && <p>Paid ₹{Number(submission.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })} via {submission.paymentMethod || 'Razorpay'}</p>}
+                {submission.feeAmount != null && <p>Paid {submission.currency === 'USD' ? '$' : '₹'}{Number(submission.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })} via {submission.paymentMethod || 'Razorpay'}</p>}
                 <ul className="user-dashboard__programs">
                   {(submission.selectedPrograms || []).map((program) => {
                     const content = (submission.programContent || []).find((item) => String(item.id) === String(program.id)) || program

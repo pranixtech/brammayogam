@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
-import { confirmDeekshaPayment, createDeekshaPaymentOrder, getDeekshaPrograms } from '../services/deekshaApi'
+import { checkDeekshaPayment, confirmDeekshaPayment, createDeekshaPaymentOrder, getDeekshaPrograms } from '../services/deekshaApi'
+import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
+import { formatPaymentAmount } from '../utils/paymentAmount'
+import { clearPaymentAttempt, readPaymentAttempt, savePaymentAttempt } from '../utils/paymentAttempt'
 import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
 import { getUserDashboard } from '../services/userDashboardApi'
@@ -9,6 +12,7 @@ import { getUserDashboard } from '../services/userDashboardApi'
 const EMPTY_FORM = {
   fullName: '', email: '', phone: '', city: '', country: '', message: '', consent: false,
 }
+const PAYMENT_ATTEMPT_KEY = 'brahmam-deeksha-payment-attempt'
 const formatFee = (amount) => `₹${Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 let razorpayScriptPromise
 
@@ -39,6 +43,7 @@ function loadRazorpayCheckout() {
 function openRazorpayCheckout(order) {
   return new Promise((resolve, reject) => {
     let completed = false
+    let lastFailure = ''
     const checkout = new window.Razorpay({
       key: order.keyId,
       amount: order.amount,
@@ -54,13 +59,12 @@ function openRazorpayCheckout(order) {
       },
       modal: {
         ondismiss: () => {
-          if (!completed) reject(new Error('Payment was cancelled. Your Deeksha selection has not been submitted.'))
+          if (!completed) reject(new Error(lastFailure || 'Payment was cancelled. Your Deeksha selection has not been submitted.'))
         },
       },
     })
     checkout.on('payment.failed', (event) => {
-      completed = true
-      reject(new Error(event?.error?.description || 'Razorpay could not complete the payment. Please try again.'))
+      lastFailure = event?.error?.description || 'Razorpay could not complete the payment. You can try another card in Checkout.'
     })
     checkout.open()
   })
@@ -74,6 +78,8 @@ export function DeekshaPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [paymentStep, setPaymentStep] = useState('')
+  const [currency, setCurrency] = useState('INR')
+  const [pendingPayment, setPendingPayment] = useState(() => readPaymentAttempt(PAYMENT_ATTEMPT_KEY))
   const [paidProgramIds, setPaidProgramIds] = useState(() => new Set())
   const [status, setStatus] = useState({ type: '', text: '' })
   const contactSectionRef = useRef(null)
@@ -86,6 +92,25 @@ export function DeekshaPage() {
     () => selectedPrograms.reduce((total, program) => total + Number(program.feeAmount || 0), 0),
     [selectedPrograms],
   )
+  const usdAvailable = selectedPrograms.length > 0 && selectedPrograms.every((program) => Number(program.feeUsd) > 0)
+  const effectiveCurrency = currency === 'USD' && usdAvailable ? 'USD' : 'INR'
+  const selectedFeeUsd = usdAvailable ? selectedPrograms.reduce((total, program) => total + Number(program.feeUsd), 0) : null
+  const paymentAmount = effectiveCurrency === 'USD' ? selectedFeeUsd : selectedFee
+
+  const checkLastPayment = async () => {
+    if (!pendingPayment) return null
+    const result = await checkDeekshaPayment({ pendingDeekshaId: pendingPayment.order.pendingDeekshaId })
+    if (result.status === 'VERIFIED') {
+      clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
+      setPendingPayment(null)
+      setPaidProgramIds((current) => new Set([...current, ...pendingPayment.order.programIds.map(String)]))
+      setSelectedIds([])
+      setStatus({ type: 'success', text: 'Payment verified. Your Deeksha registration is confirmed.' })
+    } else {
+      setStatus({ type: 'info', text: result.gatewayStatus === 'paid' ? 'Razorpay received the payment. Check again shortly before making another payment.' : 'No completed payment was found. You can continue with the same payment order.' })
+    }
+    return result
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -168,7 +193,20 @@ export function DeekshaPage() {
     try {
       setPaymentStep('opening')
       await loadRazorpayCheckout()
-      const order = await createDeekshaPaymentOrder({ ...form, programIds: selectedIds })
+      let order
+      const selectionKey = [...selectedIds].sort().join(',')
+      if (pendingPayment) {
+        const result = await checkLastPayment()
+        if (result.status === 'VERIFIED' || result.gatewayStatus === 'paid') return
+      }
+      if (pendingPayment && pendingPayment.selectionKey === selectionKey && pendingPayment.currency === effectiveCurrency) {
+        order = pendingPayment.order
+      } else {
+        order = await createDeekshaPaymentOrder({ ...form, programIds: selectedIds, currency: effectiveCurrency })
+        const attempt = { order, selectionKey, currency: effectiveCurrency }
+        savePaymentAttempt(PAYMENT_ATTEMPT_KEY, attempt)
+        setPendingPayment(attempt)
+      }
       const payment = await openRazorpayCheckout({ ...order, description: selectedPrograms.map((program) => localizedValue(program, 'title', language)).join(', ').slice(0, 250) })
       setPaymentStep('verifying')
       await confirmDeekshaPayment({
@@ -177,6 +215,8 @@ export function DeekshaPage() {
         razorpayPaymentId: payment.razorpay_payment_id,
         razorpaySignature: payment.razorpay_signature,
       })
+      clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
+      setPendingPayment(null)
       setPaidProgramIds((current) => new Set([...current, ...selectedIds]))
       setForm((current) => ({ ...EMPTY_FORM, fullName: current.fullName, email: current.email, phone: current.phone, city: current.city, country: current.country }))
       setSelectedIds([])
@@ -254,8 +294,9 @@ export function DeekshaPage() {
               <p className="section-kicker">Begin your journey</p>
               <h2 id="deeksha-contact-title">Share your details</h2>
               <p>Our team will contact you regarding your selected Deeksha programs.</p>
-              {selectedPrograms.length > 0 && <p className="deeksha-contact__total">Total payment: <strong>{formatFee(selectedFee)}</strong></p>}
+              {selectedPrograms.length > 0 && <p className="deeksha-contact__total">Total payment: <strong>{formatPaymentAmount(paymentAmount, effectiveCurrency)}</strong></p>}
             </div>
+            {selectedPrograms.length > 0 && <PaymentCurrencyChoice currency={effectiveCurrency} onChange={setCurrency} feeInr={selectedFee} feeUsd={selectedFeeUsd} language={language} />}
             <div className="deeksha-contact__fields">
               <label><span>Full name *</span><input name="fullName" value={form.fullName} maxLength="120" required readOnly /></label>
               <label><span>Email address</span><input type="email" name="email" value={form.email} maxLength="254" readOnly /></label>
@@ -281,13 +322,14 @@ export function DeekshaPage() {
               </label>
             </div>
             {status.text && <p className={`deeksha-status deeksha-status--${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
+            {pendingPayment && <button className="payment-status-button" type="button" disabled={isSubmitting} onClick={() => { void checkLastPayment().catch((error) => setStatus({ type: 'error', text: error.message })) }}>{language === 'ta' ? 'முந்தைய கட்டண நிலையைச் சரிபார்க்கவும்' : 'Check last payment status'}</button>}
             <button className="deeksha-submit" type="submit" disabled={isSubmitting || !programs.length || !selectedIds.length}>
               {paymentStep === 'opening'
                 ? 'Opening secure payment…'
                 : paymentStep === 'verifying'
                   ? 'Verifying payment…'
                   : selectedIds.length
-                    ? `Pay ${formatFee(selectedFee)} & Submit`
+                    ? `Pay ${formatPaymentAmount(paymentAmount, effectiveCurrency)} & Submit`
                     : 'Select a Deeksha program'}
             </button>
           </section>

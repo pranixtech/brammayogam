@@ -11,7 +11,7 @@ import {
 
 const EMPTY_FORM = {
   titleEn: '', titleTa: '', subtitleEn: '', subtitleTa: '', descriptionEn: '', descriptionTa: '',
-  benefitsTextEn: '', benefitsTextTa: '', meetingUrl: '', feeAmount: '', nonRefundable: false,
+  benefitsTextEn: '', benefitsTextTa: '', meetingUrl: '', feeAmount: '', feeUsd: '', nonRefundable: false,
   sortOrder: '0', isPublished: true, image: '',
 }
 
@@ -104,6 +104,7 @@ export function AdminDeekshaManager() {
       },
       meetingUrl: form.meetingUrl,
       feeAmount: form.feeAmount,
+      feeUsd: form.feeUsd,
       nonRefundable: form.nonRefundable,
       sortOrder: Number(form.sortOrder),
       isPublished: form.isPublished,
@@ -141,6 +142,7 @@ export function AdminDeekshaManager() {
       benefitsTextEn: editableValue(program, 'benefits', 'en').join('\n'),
       benefitsTextTa: editableValue(program, 'benefits', 'ta').join('\n'),
       feeAmount: program.feeAmount == null ? '' : String(program.feeAmount),
+      feeUsd: program.feeUsd == null ? '' : String(program.feeUsd),
       nonRefundable: program.nonRefundable,
       sortOrder: String(program.sortOrder),
       isPublished: program.isPublished,
@@ -191,6 +193,7 @@ export function AdminDeekshaManager() {
           </label>
           <label><span>Zoom / Google Meet link <small>optional, shown only in the signed-in user dashboard</small></span><input name="meetingUrl" type="url" value={form.meetingUrl} placeholder="https://meet.google.com/..." onChange={updateField} /></label>
           <label><span>Program fee (₹) *</span><input name="feeAmount" type="number" value={form.feeAmount} min="1" max="500000" step="0.01" required onChange={updateField} /></label>
+          <label><span>International fee (USD) <small>optional; enables USD checkout</small></span><input name="feeUsd" type="number" value={form.feeUsd} min="1" max="500000" step="0.01" onChange={updateField} /></label>
           <label className="admin-deeksha__published"><input type="checkbox" name="nonRefundable" checked={form.nonRefundable} onChange={updateField} /><span>Fee is non-refundable</span></label>
           <label><span>Display order</span><input type="number" name="sortOrder" value={form.sortOrder} min="0" max="10000" required onChange={updateField} /></label>
           <label className="admin-deeksha__published"><input type="checkbox" name="isPublished" checked={form.isPublished} onChange={updateField} /><span>Published on user page</span></label>
@@ -208,7 +211,7 @@ export function AdminDeekshaManager() {
               <article className="admin-deeksha__program" key={program.id}>
                 <div className="admin-deeksha__program-details">
                   {program.image && <img src={program.image} alt="" />}
-                  <div><span>{program.isPublished ? 'Published' : 'Hidden'} · Order {program.sortOrder}</span><h3>{program.title}</h3><p>{program.subtitle}</p><small>{formatFee(program.feeAmount)}{program.nonRefundable ? ' · Non-refundable' : ''}</small>{program.meetingUrl && <small>Meeting link configured</small>}</div>
+                  <div><span>{program.isPublished ? 'Published' : 'Hidden'} · Order {program.sortOrder}</span><h3>{program.title}</h3><p>{program.subtitle}</p><small>{formatFee(program.feeAmount)}{program.feeUsd != null ? ` · $${Number(program.feeUsd).toFixed(2)} USD` : ''}{program.nonRefundable ? ' · Non-refundable' : ''}</small>{program.meetingUrl && <small>Meeting link configured</small>}</div>
                 </div>
                 <div className="admin-deeksha__program-actions">
                   <button type="button" onClick={() => editProgram(program)}>Edit</button>
@@ -238,7 +241,7 @@ export function AdminDeekshaManager() {
                   <td data-label="Contact"><div>{submission.email && <a href={`mailto:${submission.email}`}>{submission.email}</a>}<a href={`tel:${submission.phone.replace(/[^\d+]/g, '')}`}>{submission.phone}</a></div></td>
                   <td data-label="Location"><div>{submission.city || '—'}<small>{getCountryName(submission.country)}</small></div></td>
                   <td data-label="Selected Deeksha"><div><ul>{submission.selectedPrograms.map((program) => <li key={`${submission.id}-${program.id}`}>{program.title}</li>)}</ul></div></td>
-                  <td data-label="Payment"><div><strong>{formatFee(submission.feeAmount)}</strong><small>{submission.paymentMethod || '—'} · {submission.paymentStatus || 'Legacy submission'}</small>{submission.razorpayPaymentId && <small>Payment: {submission.razorpayPaymentId}</small>}{submission.razorpayOrderId && <small>Order: {submission.razorpayOrderId}</small>}{submission.paymentVerifiedAt && <small>Verified {formatDate(submission.paymentVerifiedAt)} by {submission.paymentVerifiedBy}</small>}{submission.paymentMethod === 'RAZORPAY' && <small>WhatsApp: {submission.whatsappConfirmationStatus || 'Pending'}</small>}{submission.whatsappConfirmationError && <small>{submission.whatsappConfirmationError}</small>}{submission.nonRefundable && <small>Non-refundable</small>}</div></td>
+                  <td data-label="Payment"><div><strong>{submission.currency === 'USD' ? `$${Number(submission.feeAmount).toFixed(2)} USD` : formatFee(submission.feeAmount)}</strong><small>{submission.paymentMethod || '—'} · {submission.paymentStatus || 'Legacy submission'}</small>{submission.razorpayPaymentId && <small>Payment: {submission.razorpayPaymentId}</small>}{submission.razorpayOrderId && <small>Order: {submission.razorpayOrderId}</small>}{submission.paymentVerifiedAt && <small>Verified {formatDate(submission.paymentVerifiedAt)} by {submission.paymentVerifiedBy}</small>}{submission.paymentMethod === 'RAZORPAY' && <small>WhatsApp: {submission.whatsappConfirmationStatus || 'Pending'}</small>}{submission.whatsappConfirmationError && <small>{submission.whatsappConfirmationError}</small>}{submission.nonRefundable && <small>Non-refundable</small>}</div></td>
                   <td data-label="Message"><div>{submission.message || '—'}</div></td>
                 </tr>
               ))}</tbody>
