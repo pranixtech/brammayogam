@@ -1,3 +1,4 @@
+import { registerClassLinkRoutes } from './classLinks.js'
 import crypto from 'node:crypto'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
@@ -634,70 +635,77 @@ router.get('/feedback', async (_request, response, next) => {
   }
 })
 
+function registrationFilters(query) {
+  const search = textField(String(query.search ?? ''), 120)
+  const classId = String(query.classId ?? '')
+  if (classId && classId !== 'general' && !/^[1-9]\d{0,17}$/.test(classId)) {
+    throw requestError('Choose a valid class.')
+  }
+  const paymentStatus = String(query.paymentStatus ?? '').trim().toUpperCase()
+  const dateFrom = validDateFilter(String(query.dateFrom ?? '').trim())
+  const dateTo = validDateFilter(String(query.dateTo ?? '').trim())
+  if (search === null) throw requestError('Search text is too long.')
+  if (dateFrom === null || dateTo === null || (dateFrom && dateTo && dateFrom > dateTo)) {
+    throw requestError('Choose a valid registration date range.')
+  }
+  if (paymentStatus && !['REGISTERED', 'APPROVED', 'PENDING', 'VERIFIED'].includes(paymentStatus)) {
+    throw requestError('Choose a valid registration status.')
+  }
+
+  const values = []
+  const filters = []
+  if (search) {
+    const registrationIdSearch = /^#(\d+)$/.exec(search)
+    if (registrationIdSearch) {
+      values.push(registrationIdSearch[1])
+      filters.push(`id::numeric = $${values.length}::numeric`)
+    } else {
+      values.push(`%${search}%`)
+      const parameter = `$${values.length}`
+      filters.push(`(
+        full_name ILIKE ${parameter} OR payer_name ILIKE ${parameter} OR attendee_phone ILIKE ${parameter}
+        OR email ILIKE ${parameter} OR phone ILIKE ${parameter}
+        OR class_title ILIKE ${parameter} OR payment_method ILIKE ${parameter}
+        OR payment_status ILIKE ${parameter} OR razorpay_order_id ILIKE ${parameter}
+        OR razorpay_payment_id ILIKE ${parameter}
+      )`)
+    }
+  }
+  if (classId === 'general') {
+    filters.push('class_id IS NULL')
+  } else if (classId) {
+    values.push(classId)
+    filters.push(`class_id = $${values.length}`)
+  }
+  if (paymentStatus) {
+    values.push(paymentStatus)
+    filters.push(`payment_status = $${values.length}`)
+  }
+  if (dateFrom) {
+    values.push(dateFrom)
+    filters.push(`created_at >= $${values.length}::date`)
+  }
+  if (dateTo) {
+    values.push(dateTo)
+    filters.push(`created_at < ($${values.length}::date + INTERVAL '1 day')`)
+  }
+  const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : ''
+  return { whereClause, values, classId }
+}
+
+registerClassLinkRoutes(router, registrationFilters)
+
 router.get('/admin/registrations', authenticateAdmin, async (request, response, next) => {
   const page = pageFromQuery(request.query.page)
-  const search = textField(String(request.query.search ?? ''), 120)
-  const classId = String(request.query.classId ?? '')
-  if (classId && classId !== 'general' && !/^[1-9]\d{0,17}$/.test(classId)) {
-    return response.status(400).json({ message: 'Choose a valid class.' })
-  }
-  const paymentStatus = String(request.query.paymentStatus ?? '').trim().toUpperCase()
-  const dateFrom = validDateFilter(String(request.query.dateFrom ?? '').trim())
-  const dateTo = validDateFilter(String(request.query.dateTo ?? '').trim())
   const sortBy = String(request.query.sortBy ?? 'createdAt')
   const sortDirection = String(request.query.sortDirection ?? 'desc').toLowerCase()
   const sortColumns = { createdAt: 'created_at', fullName: 'full_name', paymentStatus: 'payment_status', classTitle: 'class_title' }
   if (!page) return response.status(400).json({ message: 'Choose a valid page number.' })
-  if (search === null) return response.status(400).json({ message: 'Search text is too long.' })
-  if (dateFrom === null || dateTo === null || (dateFrom && dateTo && dateFrom > dateTo)) {
-    return response.status(400).json({ message: 'Choose a valid registration date range.' })
-  }
-  if (!sortColumns[sortBy] || !['asc', 'desc'].includes(sortDirection)) {
+  if (!Object.hasOwn(sortColumns, sortBy) || !['asc', 'desc'].includes(sortDirection)) {
     return response.status(400).json({ message: 'Choose a valid table sort.' })
   }
-  if (paymentStatus && !['REGISTERED', 'APPROVED', 'PENDING', 'VERIFIED'].includes(paymentStatus)) {
-    return response.status(400).json({ message: 'Choose a valid registration status.' })
-  }
-
   try {
-    const values = []
-    const filters = []
-    if (search) {
-      const registrationIdSearch = /^#(\d+)$/.exec(search)
-      if (registrationIdSearch) {
-        values.push(Number(registrationIdSearch[1]))
-        filters.push(`id = $${values.length}`)
-      } else {
-        values.push(`%${search}%`)
-        const parameter = `$${values.length}`
-        filters.push(`(
-          full_name ILIKE ${parameter} OR payer_name ILIKE ${parameter} OR attendee_phone ILIKE ${parameter}
-          OR email ILIKE ${parameter} OR phone ILIKE ${parameter}
-          OR class_title ILIKE ${parameter} OR payment_method ILIKE ${parameter}
-          OR payment_status ILIKE ${parameter} OR razorpay_order_id ILIKE ${parameter}
-          OR razorpay_payment_id ILIKE ${parameter}
-        )`)
-      }
-    }
-    if (classId === 'general') {
-      filters.push('class_id IS NULL')
-    } else if (classId) {
-      values.push(classId)
-      filters.push(`class_id = $${values.length}`)
-    }
-    if (paymentStatus) {
-      values.push(paymentStatus)
-      filters.push(`payment_status = $${values.length}`)
-    }
-    if (dateFrom) {
-      values.push(dateFrom)
-      filters.push(`created_at >= $${values.length}::date`)
-    }
-    if (dateTo) {
-      values.push(dateTo)
-      filters.push(`created_at < ($${values.length}::date + INTERVAL '1 day')`)
-    }
-    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : ''
+    const { whereClause, values } = registrationFilters(request.query)
     const orderColumn = sortColumns[sortBy]
     const orderDirection = sortDirection.toUpperCase()
     const limitParameter = values.length + 1
@@ -712,7 +720,11 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
           payment_status AS "paymentStatus", payment_screenshot_file_name <> '' AS "hasPaymentScreenshot",
           payment_verified_by AS "paymentVerifiedBy", payment_verified_at AS "paymentVerifiedAt",
           payment_status_updated_by AS "paymentStatusUpdatedBy", payment_status_updated_at AS "paymentStatusUpdatedAt",
-          created_at AS "createdAt"
+          created_at AS "createdAt",
+          (SELECT json_build_object('status', m.status, 'updatedAt', m.updated_at, 'error', m.error,
+                    'recipient', m.recipient, 'date', m.class_date, 'time', m.class_time)
+           FROM class_link_messages m WHERE m.registration_id = class_registrations.id
+           ORDER BY m.created_at DESC LIMIT 1) AS "classLink"
          FROM class_registrations ${whereClause}
          ORDER BY ${orderColumn} ${orderDirection}, id ${orderDirection}
          LIMIT $${limitParameter} OFFSET $${offsetParameter}`,

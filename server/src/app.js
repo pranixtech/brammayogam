@@ -226,7 +226,7 @@ export async function createApp() {
   app.use(express.json({
     limit: '100kb',
     verify: (request, _response, buffer) => {
-      if (request.originalUrl === '/api/razorpay/webhook') request.rawBody = Buffer.from(buffer)
+      if (['/api/razorpay/webhook', '/api/whatsapp/webhook'].includes(request.path)) request.rawBody = Buffer.from(buffer)
     },
   }))
   app.use(cookieParser())

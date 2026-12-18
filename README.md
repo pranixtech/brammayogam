@@ -100,6 +100,18 @@ use `To be announced` because upcoming classes do not yet store schedule fields.
 Delivery is idempotent and audited on the class registration; failed messages
 are retried when the API restarts. Keep the access token server-side only.
 
+## WhatsApp class links
+
+In **Registrations**, select **Send link** for one person or filter by class and choose **Send to filtered class**. Bulk sends include every matching page and respect the applied search, dates and payment status. Only approved or verified registrations qualify. Review the class date, time in India and Zoom or Google Meet URL before sending. Changes in the dialog apply to this message only. The latest schedule is suggested on future sends.
+
+The admin preview shows the actual number for each registration. Family attendees with a phone use that number. Otherwise the current account WhatsApp number or registration phone is used. Each registration gets a personalized message, even when family members share a number. The bulk preview skips a matching latest send and uncertain attempts. Use the individual action to resend intentionally.
+
+The API uses the existing WhatsApp Cloud credentials and the English template `brahmam_class_details`. Its five body variables are attendee, class, date, time and meeting URL. The approved static **Join** button points to `http://zoom.link/` and cannot receive the per-class link. Remove that button in WhatsApp Manager to leave only the correct URL in the body. Changing to a dynamic button would also require a corresponding button parameter in the API.
+
+The API queues sends in PostgreSQL. An ID from Meta means **Accepted by Meta**. A rejected request shows **Failed**. An interrupted request with no acknowledgement shows **Unconfirmed** and is never retried automatically.
+
+To enable delivery reports, set `WHATSAPP_APP_SECRET` to the Meta app secret and `WHATSAPP_WEBHOOK_VERIFY_TOKEN` to a private verification token on the API. Set the callback URL in Meta to `https://brahmamfoundation.in/api/whatsapp/webhook`, use the same verification token and subscribe to the WhatsApp Business Account's `messages` field. The API checks signed notifications and records sent, delivered, read and failed statuses. Refresh the table to see later receipts.
+
 ## Appointment requests
 
 The `/appointment` form sends requests from the API directly to the configured

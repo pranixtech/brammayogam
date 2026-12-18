@@ -37,6 +37,8 @@ export const config = {
   whatsappCloudAccessToken: process.env.WHATSAPP_CLOUD_ACCESS_TOKEN ?? '',
   whatsappCloudPhoneNumberId: process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID ?? '',
   whatsappCloudApiVersion: process.env.WHATSAPP_CLOUD_API_VERSION ?? 'v27.0',
+  whatsappWebhookVerifyToken: process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN ?? '',
+  whatsappAppSecret: process.env.WHATSAPP_APP_SECRET ?? '',
   whatsappPaymentTemplateName: process.env.WHATSAPP_PAYMENT_TEMPLATE_NAME ?? 'brahmam_payment_confirmation',
   whatsappPaymentTemplateLanguage: process.env.WHATSAPP_PAYMENT_TEMPLATE_LANGUAGE ?? 'en',
   whatsappWelcomeTemplateName: process.env.WHATSAPP_WELCOME_TEMPLATE_NAME ?? 'welcome_note',

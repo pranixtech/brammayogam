@@ -1,3 +1,4 @@
+import { startClassLinkWorker } from './classLinkWhatsApp.js'
 import http from 'node:http'
 import { assertProductionConfiguration, config } from './config.js'
 import { createApp } from './app.js'
@@ -13,6 +14,7 @@ async function start() {
   const app = await createApp()
   const server = http.createServer(app)
   initializeRealtime(server)
+  const stopClassLinks = startClassLinkWorker()
   server.listen(config.port, () => {
     console.log(`Brahmam Foundation API listening on port ${config.port}`)
     void retryPendingPaymentWhatsAppConfirmations().catch((error) => {
@@ -29,6 +31,7 @@ async function start() {
   const shutdown = (signal) => {
     console.log(`${signal} received. Shutting down.`)
     server.close(async () => {
+      await stopClassLinks()
       await pool.end()
       process.exit(0)
     })
