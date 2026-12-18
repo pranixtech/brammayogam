@@ -11,7 +11,7 @@ import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
 import { getUserDashboard } from '../services/userDashboardApi'
 
-const EMPTY_FORM = { fullName: '', email: '', phone: '', city: '', country: '', message: '', classId: '', consent: false }
+const EMPTY_FORM = { fullName: '', email: '', phone: '', attendeeRelation: 'SELF', attendeeName: '', attendeePhone: '', city: '', country: '', message: '', classId: '', consent: false }
 const PAYMENT_ATTEMPT_KEY = 'brahmam-class-payment-attempt'
 const formatClassFee = (amount) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 let razorpayScriptPromise
@@ -83,6 +83,7 @@ export function RegistrationPage() {
   const [classes, setClasses] = useState([])
   const [classesError, setClassesError] = useState('')
   const [showSuccess, setShowSuccess] = useState(false)
+  const [successAttendeeName, setSuccessAttendeeName] = useState('')
   const [paymentStep, setPaymentStep] = useState('')
   const [currency, setCurrency] = useState('INR')
   const [pendingPayment, setPendingPayment] = useState(() => readPaymentAttempt(PAYMENT_ATTEMPT_KEY))
@@ -103,7 +104,11 @@ export function RegistrationPage() {
     if (result.status === 'VERIFIED') {
       clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
       setPendingPayment(null)
-      setPaidClassIds((current) => new Set([...current, String(pendingPayment.classId)]))
+      if ((pendingPayment.attendeeRelation || 'SELF') === 'SELF') {
+        setPaidClassIds((current) => new Set([...current, String(pendingPayment.classId)]))
+      }
+      setSuccessAttendeeName(pendingPayment.attendeeName || form.fullName)
+      setForm((current) => ({ ...EMPTY_FORM, fullName: accountFullName || current.fullName, email: accountEmail || current.email, phone: accountPhone || current.phone, city: current.city, country: current.country }))
       setShowSuccess(true)
     } else {
       setStatus({ type: 'info', text: result.gatewayStatus === 'paid' ? 'Razorpay received the payment. Please check again shortly before making another payment.' : 'No completed payment was found. You can continue with the same payment order.' })
@@ -120,7 +125,7 @@ export function RegistrationPage() {
         setAccountEmail(user.email || '')
         setPaidClassIds(new Set(
           classRegistrations
-            .filter((item) => ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) && item.classId)
+            .filter((item) => ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) && item.classId && item.attendeeRelation === 'SELF')
             .map((item) => String(item.classId)),
         ))
         setForm((current) => ({
@@ -193,7 +198,7 @@ export function RegistrationPage() {
     const frame = window.requestAnimationFrame(() => {
       if (entrySelectionApplied.current) return
       entrySelectionApplied.current = true
-      if (paidClassIds.has(String(requestedClass.id))) {
+      if (form.attendeeRelation === 'SELF' && paidClassIds.has(String(requestedClass.id))) {
         setStatus({ type: 'error', text: t('forms.alreadyPaidClassError') })
         return
       }
@@ -203,10 +208,10 @@ export function RegistrationPage() {
       registrationFormRef.current?.focus({ preventScroll: true })
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [accountResolved, classes, paidClassIds, requestedClassId, t])
+  }, [accountResolved, classes, form.attendeeRelation, paidClassIds, requestedClassId, t])
 
   const selectClass = (classId) => {
-    if (paidClassIds.has(String(classId))) {
+    if (form.attendeeRelation === 'SELF' && paidClassIds.has(String(classId))) {
       setStatus({ type: 'error', text: t('forms.alreadyPaidClassError') })
       return
     }
@@ -223,6 +228,16 @@ export function RegistrationPage() {
   const updateField = (event) => {
     const { name, type, value, checked } = event.target
     setForm((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }))
+  }
+
+  const updateAttendeeRelation = (event) => {
+    const attendeeRelation = event.target.value
+    setForm((current) => ({
+      ...current,
+      attendeeRelation,
+      classId: attendeeRelation === 'SELF' && paidClassIds.has(String(current.classId)) ? '' : current.classId,
+    }))
+    setStatus({ type: '', text: '' })
   }
 
   const updateCity = (event) => {
@@ -260,11 +275,11 @@ export function RegistrationPage() {
         const result = await checkLastPayment()
         if (result.status === 'VERIFIED' || result.gatewayStatus === 'paid') return
       }
-      if (pendingPayment && String(pendingPayment.classId) === String(form.classId) && pendingPayment.currency === effectiveCurrency && pendingPayment.email === form.email.trim().toLowerCase()) {
+      if (pendingPayment && String(pendingPayment.classId) === String(form.classId) && pendingPayment.currency === effectiveCurrency && pendingPayment.email === form.email.trim().toLowerCase() && (pendingPayment.attendeeRelation || 'SELF') === form.attendeeRelation && (pendingPayment.attendeeName || form.fullName) === (form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim())) {
         order = pendingPayment.order
       } else {
         order = await createRegistrationPaymentOrder({ ...form, currency: effectiveCurrency })
-        const attempt = { order, classId: form.classId, currency: effectiveCurrency, email: form.email.trim().toLowerCase() }
+        const attempt = { order, classId: form.classId, currency: effectiveCurrency, email: form.email.trim().toLowerCase(), attendeeRelation: form.attendeeRelation, attendeeName: form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim() }
         savePaymentAttempt(PAYMENT_ATTEMPT_KEY, attempt)
         setPendingPayment(attempt)
       }
@@ -278,7 +293,8 @@ export function RegistrationPage() {
       })
       clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
       setPendingPayment(null)
-      setPaidClassIds((current) => new Set([...current, String(form.classId)]))
+      if (form.attendeeRelation === 'SELF') setPaidClassIds((current) => new Set([...current, String(form.classId)]))
+      setSuccessAttendeeName(form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim())
       setForm((current) => ({ ...EMPTY_FORM, fullName: current.fullName, email: current.email, phone: current.phone, city: current.city, country: current.country }))
       setShowSuccess(true)
     } catch (error) {
@@ -306,11 +322,20 @@ export function RegistrationPage() {
               <h2 id="class-selector-title">{t('forms.selectClass')}</h2>
               <p>{t('forms.swipeClasses')}</p>
             </div>
+            {accountFullName && (
+              <div className="class-selector__attendee-choice">
+                <label htmlFor="class-attendee-relation">{t('forms.whoAttends')}</label>
+                <select id="class-attendee-relation" value={form.attendeeRelation} onChange={updateAttendeeRelation}>
+                  {['SELF', 'FATHER', 'MOTHER', 'SPOUSE', 'CHILD', 'OTHER'].map((relation) => <option value={relation} key={relation}>{t(`forms.attendee${relation}`)}</option>)}
+                </select>
+                <small>{t('forms.familyPaymentNote')}</small>
+              </div>
+            )}
             {classesError ? <p className="class-selector__state" role="alert">{classesError}</p> : classes.length ? (
               <div className="class-selector__track" role="list" aria-label={t('forms.selectClass')}>
                 {classes.map((item) => (
                   <article
-                    className={`class-selector__card${form.classId === item.id ? ' is-selected' : ''}${paidClassIds.has(String(item.id)) ? ' is-registered' : ''}`}
+                    className={`class-selector__card${form.classId === item.id ? ' is-selected' : ''}${form.attendeeRelation === 'SELF' && paidClassIds.has(String(item.id)) ? ' is-registered' : ''}`}
                     role="listitem"
                     key={item.id}
                   >
@@ -330,10 +355,10 @@ export function RegistrationPage() {
                         className="class-selector__select"
                         type="button"
                         aria-pressed={form.classId === item.id}
-                        disabled={paidClassIds.has(String(item.id))}
+                        disabled={form.attendeeRelation === 'SELF' && paidClassIds.has(String(item.id))}
                         onClick={() => selectClass(item.id)}
                       >
-                        {paidClassIds.has(String(item.id))
+                        {form.attendeeRelation === 'SELF' && paidClassIds.has(String(item.id))
                           ? t('forms.alreadyRegistered')
                           : form.classId === item.id
                             ? t('forms.selectedClass')
@@ -355,6 +380,12 @@ export function RegistrationPage() {
             <p>{t('forms.required')}</p>
             <p className="submission-page__payment-note">{t('forms.razorpayPaymentNote')}</p>
             <form className="submission-form" onSubmit={handleSubmit}>
+            {form.attendeeRelation !== 'SELF' && (
+              <>
+                <label className="submission-form__full"><span>{t('forms.attendeeName')}</span><input name="attendeeName" value={form.attendeeName} maxLength="120" autoComplete="off" required onChange={updateField} /></label>
+                <label className="submission-form__full"><span>{t('forms.attendeePhone')}</span><input name="attendeePhone" type="tel" value={form.attendeePhone} maxLength="30" autoComplete="off" onChange={updateField} /></label>
+              </>
+            )}
             {selectedClass?.feeAmount != null && <div className="submission-form__full"><PaymentCurrencyChoice currency={effectiveCurrency} onChange={setCurrency} feeInr={selectedClass.feeAmount} feeUsd={selectedClass.feeUsd} language={language} /></div>}
             {selectedClass?.feeAmount != null && (
               <div className="submission-form__fee-note submission-form__full">
@@ -363,7 +394,7 @@ export function RegistrationPage() {
               </div>
             )}
             <label>
-              <span>{t('forms.fullName')}</span>
+              <span>{form.attendeeRelation === 'SELF' ? t('forms.fullName') : t('forms.payerName')}</span>
               <input name="fullName" value={form.fullName} maxLength="120" autoComplete="name" required readOnly={Boolean(accountFullName)} onChange={updateField} />
             </label>
             <label>
@@ -429,6 +460,7 @@ export function RegistrationPage() {
             <span aria-hidden="true">✓</span>
             <h2 id="registration-success-title">{t('forms.thankYou')}</h2>
             <p>{t('forms.razorpaySuccess')}</p>
+            {successAttendeeName && <p>{t('forms.attendeeNameShort')}: <strong>{successAttendeeName}</strong></p>}
             <button type="button" onClick={() => setShowSuccess(false)}>{t('forms.close')}</button>
           </div>
         </div>
@@ -462,13 +494,13 @@ export function RegistrationPage() {
               </div>
               <button
                 type="button"
-                disabled={paidClassIds.has(String(previewClass.id))}
+                disabled={form.attendeeRelation === 'SELF' && paidClassIds.has(String(previewClass.id))}
                 onClick={() => {
                   selectClass(previewClass.id)
                   setPreviewClass(null)
                 }}
               >
-                {paidClassIds.has(String(previewClass.id))
+                {form.attendeeRelation === 'SELF' && paidClassIds.has(String(previewClass.id))
                   ? t('forms.alreadyRegistered')
                   : form.classId === previewClass.id
                     ? t('forms.selectedClass')

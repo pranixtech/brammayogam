@@ -23,7 +23,7 @@ function getCountryFlag(countryCode) {
 
 export function UserDashboardPage() {
   const navigate = useNavigate()
-  const { language } = useLanguage()
+  const { language, t } = useLanguage()
   const [dashboard, setDashboard] = useState(null)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(true)
@@ -172,6 +172,8 @@ export function UserDashboardPage() {
                   </b>
                 </div>
                 <h3>{localizedValue({ title: registration.classTitle, translations: registration.classTranslations }, 'title', language) || 'Online class registration'}</h3>
+                <p>{language === 'ta' ? 'கலந்துகொள்பவர்' : 'Attendee'}: <strong>{registration.attendeeName || user.fullName}</strong>{registration.attendeeRelation && registration.attendeeRelation !== 'SELF' ? ` · ${t(`forms.attendee${registration.attendeeRelation}`)}` : ''}</p>
+                {registration.attendeeRelation && registration.attendeeRelation !== 'SELF' && <p>{language === 'ta' ? 'கட்டணம் செலுத்தியவர்' : 'Paid by'}: {registration.payerName || user.fullName}</p>}
                 <p>Submitted {formatDate(registration.createdAt)}{registration.paymentMethod ? ` · ${registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : registration.paymentMethod === 'RAZORPAY' ? 'Razorpay' : 'UPI'}` : ' · No payment collected at registration'}</p>
                 {registration.feeAmount != null && <p>Class fee: {registration.currency === 'USD' ? '$' : '₹'}{Number(registration.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}{registration.nonRefundable && ' · Non-refundable'}</p>}
                 {['VERIFIED', 'APPROVED'].includes(registration.paymentStatus) ? (

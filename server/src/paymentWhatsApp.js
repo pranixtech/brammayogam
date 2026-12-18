@@ -34,6 +34,7 @@ function fallbackRegistrationCode(registrationId) {
 }
 
 async function permanentCustomerRegistrationCode(paymentRecord) {
+  if (paymentRecord.attendee_relation && paymentRecord.attendee_relation !== 'SELF') return fallbackRegistrationCode(paymentRecord.id)
   if (!paymentRecord.user_id) return fallbackRegistrationCode(paymentRecord.id)
   const { rows } = await pool.query(
     'SELECT registration_code FROM user_accounts WHERE id = $1',

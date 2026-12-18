@@ -265,27 +265,33 @@ function requestError(message, statusCode = 400) {
   return Object.assign(new Error(message), { statusCode })
 }
 
-async function registrationPaymentFields(request) {
+export async function registrationPaymentFields(request) {
   let account = null
   if (request.user?.id) {
     const accountResult = await pool.query('SELECT full_name, email, COALESCE(whatsapp_number, phone) AS phone FROM user_accounts WHERE id = $1', [request.user.id])
     account = accountResult.rows[0]
   }
 
-  const fullName = account?.full_name || textField(request.body?.fullName, 120)
+  const payerName = account?.full_name || textField(request.body?.fullName, 120)
   const email = account?.email || textField(request.body?.email, 254)
   const phone = account?.phone ? `+${account.phone}` : textField(request.body?.phone, 30)
+  const attendeeRelation = String(request.body?.attendeeRelation ?? 'SELF').toUpperCase()
+  const fullName = attendeeRelation === 'SELF' ? payerName : textField(request.body?.attendeeName, 120)
+  const attendeePhone = attendeeRelation === 'SELF' ? phone : textField(request.body?.attendeePhone ?? '', 30)
   const city = textField(request.body?.city, 80)
   const country = String(request.body?.country ?? '').trim().toUpperCase()
   const message = textField(request.body?.message ?? '', 100)
   const currency = request.body?.currency ?? 'INR'
   const classId = Number(request.body?.classId)
 
-  if (!fullName || !email || !phone || !city || message === null || !/^[A-Z]{2}$/.test(country)) {
+  if (!payerName || !fullName || !email || !phone || !city || message === null || attendeePhone === null || !/^[A-Z]{2}$/.test(country)) {
     throw requestError('Complete the required fields and keep the optional purpose under 100 characters.')
   }
+  if (!['SELF', 'FATHER', 'MOTHER', 'SPOUSE', 'CHILD', 'OTHER'].includes(attendeeRelation)) throw requestError('Choose a valid attendee relationship.')
+  if (attendeeRelation !== 'SELF' && !request.user?.id) throw requestError('Sign in to register a family member.', 401)
   if (!validEmail(email)) throw requestError('Enter a valid email address.')
   if (!validPhone(phone)) throw requestError('Enter a valid phone or WhatsApp number.')
+  if (attendeePhone && !validPhone(attendeePhone)) throw requestError('Enter a valid attendee phone number or leave it blank.')
   if (!['INR', 'USD'].includes(currency)) throw requestError('Choose INR or USD for payment.')
   if (!Number.isSafeInteger(classId) || classId <= 0) throw requestError('Choose a valid upcoming class.')
   if (request.body?.consent !== true) throw requestError('Please agree to be contacted about online classes.')
@@ -306,7 +312,10 @@ async function registrationPaymentFields(request) {
 
   return {
     userId: request.user?.id ?? null,
+    payerName,
     fullName,
+    attendeeRelation,
+    attendeePhone,
     email,
     phone,
     city,
@@ -321,7 +330,7 @@ async function registrationPaymentFields(request) {
   }
 }
 
-async function hasCompletedClassPayment({ userId, email, phone, classId }) {
+export async function hasCompletedClassPayment({ userId, email, phone, classId, fullName, attendeeRelation }) {
   const phoneDigits = String(phone ?? '').replace(/\D/g, '')
   const { rows } = await pool.query(
     `SELECT id
@@ -329,12 +338,15 @@ async function hasCompletedClassPayment({ userId, email, phone, classId }) {
       WHERE class_id = $1
         AND payment_status IN ('VERIFIED', 'APPROVED')
         AND (
-          ($2::bigint IS NOT NULL AND user_id = $2)
-          OR lower(email) = lower($3)
-          OR regexp_replace(phone, '[^0-9]', '', 'g') = $4
+          ($6 = 'SELF' AND attendee_relation = 'SELF'
+            AND (($2::bigint IS NOT NULL AND user_id = $2)
+              OR lower(email) = lower($3)
+              OR regexp_replace(phone, '[^0-9]', '', 'g') = $4))
+          OR ($6 <> 'SELF' AND $2::bigint IS NOT NULL AND user_id = $2
+            AND lower(btrim(full_name)) = lower(btrim($5)) AND attendee_relation = $6)
         )
       LIMIT 1`,
-    [classId, userId, email, phoneDigits],
+    [classId, userId, email, phoneDigits, fullName, attendeeRelation],
   )
   return Boolean(rows[0])
 }
@@ -370,16 +382,19 @@ async function finalizeRazorpayRegistration({ pendingId, orderId, paymentId, ver
          fee_amount, non_refundable, payment_method, payment_screenshot_file_name,
          payment_status, payment_verified_by, payment_verified_at,
          payment_status_updated_by, payment_status_updated_at, user_id, currency,
-         razorpay_order_id, razorpay_payment_id, whatsapp_confirmation_status)
+         razorpay_order_id, razorpay_payment_id, whatsapp_confirmation_status,
+         payer_name, attendee_relation, attendee_phone)
        VALUES
         ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'RAZORPAY', '',
-         'VERIFIED', $11, NOW(), $11, NOW(), $12, $13, $14, $15, 'PENDING')
+         'VERIFIED', $11, NOW(), $11, NOW(), $12, $13, $14, $15, 'PENDING',
+         $16, $17, $18)
        RETURNING id, full_name AS "fullName", class_title AS "classTitle",
          payment_status AS "paymentStatus", created_at AS "createdAt"`,
       [
         pending.full_name, pending.email, pending.phone, pending.city, pending.country,
         pending.message, pending.class_id, pending.class_title, pending.fee_amount,
         pending.non_refundable, verifiedBy, pending.user_id, pending.currency, orderId, paymentId,
+        pending.payer_name, pending.attendee_relation, pending.attendee_phone,
       ],
     )
     const registration = registrationResult.rows[0]
@@ -408,7 +423,7 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
     if (!razorpayIsConfigured()) throw requestError('Razorpay payment is not configured. Please contact the administrator.', 503)
     const values = await registrationPaymentFields(request)
     if (await hasCompletedClassPayment(values)) {
-      throw requestError('You have already paid for and registered for this class.', 409)
+      throw requestError('This attendee is already registered for the selected class.', 409)
     }
     const pendingId = crypto.randomUUID()
     const order = await createRazorpayOrder({
@@ -428,12 +443,14 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
     await pool.query(
       `INSERT INTO class_registration_payment_orders
         (id, user_id, full_name, email, phone, city, country, message, class_id,
-         class_title, fee_amount, non_refundable, amount_paise, currency, razorpay_order_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+         class_title, fee_amount, non_refundable, amount_paise, currency, razorpay_order_id,
+         payer_name, attendee_relation, attendee_phone)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
       [
         pendingId, values.userId, values.fullName, values.email, values.phone,
         values.city, values.country, values.message, values.classId, values.classTitle,
         values.feeAmount, values.nonRefundable, values.amountPaise, values.currency, order.id,
+        values.payerName, values.attendeeRelation, values.attendeePhone,
       ],
     )
     response.set('Cache-Control', 'private, no-store')
@@ -445,7 +462,7 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
       currency: values.currency,
       organizationName: 'Brahmam Foundation',
       classTitle: values.classTitle,
-      prefill: { name: values.fullName, email: values.email, contact: values.phone },
+      prefill: { name: values.payerName, email: values.email, contact: values.phone },
     })
   } catch (error) {
     return next(error)
@@ -654,7 +671,8 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
         values.push(`%${search}%`)
         const parameter = `$${values.length}`
         filters.push(`(
-          full_name ILIKE ${parameter} OR email ILIKE ${parameter} OR phone ILIKE ${parameter}
+          full_name ILIKE ${parameter} OR payer_name ILIKE ${parameter} OR attendee_phone ILIKE ${parameter}
+          OR email ILIKE ${parameter} OR phone ILIKE ${parameter}
           OR class_title ILIKE ${parameter} OR payment_method ILIKE ${parameter}
           OR payment_status ILIKE ${parameter} OR razorpay_order_id ILIKE ${parameter}
           OR razorpay_payment_id ILIKE ${parameter}
@@ -686,7 +704,8 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
     const offsetParameter = values.length + 2
     const [items, count, classes] = await Promise.all([
       pool.query(
-        `SELECT id, user_id AS "userId", full_name AS "fullName", email, phone, city, country, message,
+        `SELECT id, user_id AS "userId", full_name AS "fullName", payer_name AS "payerName",
+          attendee_relation AS "attendeeRelation", attendee_phone AS "attendeePhone", email, phone, city, country, message,
           class_id AS "classId", class_title AS "classTitle", fee_amount AS "feeAmount", currency,
           non_refundable AS "nonRefundable", payment_method AS "paymentMethod",
           razorpay_order_id AS "razorpayOrderId", razorpay_payment_id AS "razorpayPaymentId",
