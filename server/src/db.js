@@ -123,6 +123,7 @@ export async function initializeDatabase() {
       translations JSONB NOT NULL DEFAULT '{}'::jsonb,
       meeting_url TEXT NOT NULL DEFAULT '',
       fee_amount NUMERIC(10, 2) CHECK (fee_amount > 0),
+      fee_usd NUMERIC(10, 2) CHECK (fee_usd > 0),
       non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
       file_name TEXT NOT NULL UNIQUE,
       original_name TEXT NOT NULL,
@@ -251,6 +252,7 @@ export async function initializeDatabase() {
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS city TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'INR';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_screenshot_file_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT '';
@@ -322,6 +324,7 @@ export async function initializeDatabase() {
       original_name TEXT NOT NULL DEFAULT '',
       file_size BIGINT NOT NULL DEFAULT 0,
       fee_amount NUMERIC(10, 2) CHECK (fee_amount > 0),
+      fee_usd NUMERIC(10, 2) CHECK (fee_usd > 0),
       non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
       benefits JSONB NOT NULL DEFAULT '[]'::jsonb,
       translations JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -439,7 +442,7 @@ export async function initializeDatabase() {
       fee_amount NUMERIC(10, 2) NOT NULL CHECK (fee_amount > 0),
       non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
       amount_paise INTEGER NOT NULL CHECK (amount_paise >= 100),
-      currency TEXT NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
+      currency TEXT NOT NULL DEFAULT 'INR' CHECK (currency IN ('INR', 'USD')),
       razorpay_order_id TEXT NOT NULL UNIQUE,
       razorpay_payment_id TEXT UNIQUE,
       status TEXT NOT NULL DEFAULT 'CREATED' CHECK (status IN ('CREATED', 'VERIFIED', 'FAILED')),
@@ -478,7 +481,7 @@ export async function initializeDatabase() {
       fee_amount NUMERIC(10, 2) NOT NULL CHECK (fee_amount > 0),
       non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
       amount_paise INTEGER NOT NULL CHECK (amount_paise >= 100),
-      currency TEXT NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
+      currency TEXT NOT NULL DEFAULT 'INR' CHECK (currency IN ('INR', 'USD')),
       razorpay_order_id TEXT NOT NULL UNIQUE,
       razorpay_payment_id TEXT UNIQUE,
       status TEXT NOT NULL DEFAULT 'CREATED' CHECK (status IN ('CREATED', 'VERIFIED', 'FAILED')),
@@ -604,6 +607,7 @@ export async function initializeDatabase() {
       CHECK (delivery_channel IN ('SMS', 'EMAIL'));
     ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS meeting_url TEXT NOT NULL DEFAULT '';
     ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2) CHECK (fee_amount > 0);
+    ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS fee_usd NUMERIC(10, 2) CHECK (fee_usd > 0);
     ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
     UPDATE upcoming_classes
        SET fee_amount = 999.00, non_refundable = TRUE
@@ -614,6 +618,11 @@ export async function initializeDatabase() {
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS original_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS file_size BIGINT NOT NULL DEFAULT 0;
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);
+    ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS fee_usd NUMERIC(10, 2) CHECK (fee_usd > 0);
+    ALTER TABLE class_registration_payment_orders DROP CONSTRAINT IF EXISTS class_registration_payment_orders_currency_check;
+    ALTER TABLE class_registration_payment_orders ADD CONSTRAINT class_registration_payment_orders_currency_check CHECK (currency IN ('INR', 'USD'));
+    ALTER TABLE deeksha_payment_orders DROP CONSTRAINT IF EXISTS deeksha_payment_orders_currency_check;
+    ALTER TABLE deeksha_payment_orders ADD CONSTRAINT deeksha_payment_orders_currency_check CHECK (currency IN ('INR', 'USD'));
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
     CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_email_lower_unique_idx
       ON user_accounts (lower(email)) WHERE email IS NOT NULL;

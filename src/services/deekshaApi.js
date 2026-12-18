@@ -20,6 +20,12 @@ export function confirmDeekshaPayment(details) {
   })
 }
 
+export function checkDeekshaPayment(details) {
+  return request('/api/deeksha-submissions/payment-status', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(details),
+  })
+}
+
 export function getAdminDeekshaPrograms(signal) {
   return request('/api/admin/deeksha-programs', { signal, cache: 'no-store' })
 }
@@ -29,6 +35,7 @@ function createProgramFormData(details) {
   formData.append('translations', JSON.stringify(details.translations))
   formData.append('meetingUrl', details.meetingUrl)
   formData.append('feeAmount', String(details.feeAmount))
+  formData.append('feeUsd', String(details.feeUsd ?? ''))
   formData.append('nonRefundable', String(details.nonRefundable))
   formData.append('sortOrder', String(details.sortOrder))
   formData.append('isPublished', String(details.isPublished))

@@ -16,6 +16,14 @@ export function confirmRegistrationPayment(details) {
   })
 }
 
+export function checkRegistrationPayment(details) {
+  return request('/api/registrations/payment-status', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(details),
+  })
+}
+
 export function getFeedback(signal) {
   return request('/api/feedback', { signal, cache: 'no-store' })
 }

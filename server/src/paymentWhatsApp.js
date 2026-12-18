@@ -22,10 +22,10 @@ function formatDate(value) {
   }).format(date)
 }
 
-function formatAmount(value) {
+function formatAmount(value, currency = 'INR') {
   const amount = Number(value)
   return Number.isFinite(amount)
-    ? amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+    ? `${currency === 'USD' ? 'USD' : 'INR'} ${amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
     : '—'
 }
 
@@ -63,7 +63,7 @@ async function sendTemplateMessage(paymentRecord) {
     registrationCode,
     'To be announced',
     'To be announced',
-    formatAmount(paymentRecord.fee_amount),
+    formatAmount(paymentRecord.fee_amount, paymentRecord.currency),
     formatDate(paymentRecord.payment_verified_at || paymentRecord.created_at),
     paymentRecord.razorpay_payment_id,
     'Razorpay',

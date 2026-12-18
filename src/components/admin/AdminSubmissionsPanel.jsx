@@ -351,7 +351,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                   <td>{item.city || '—'}<small>{getCountryName(item.country)}</small></td>
                   <td>
                     {item.paymentMethod || 'No payment collected'}
-                    {item.feeAmount != null && <small>Fee: ₹{Number(item.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</small>}
+                    {item.feeAmount != null && <small>Fee: {item.currency === 'USD' ? '$' : '₹'}{Number(item.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</small>}
                     {item.nonRefundable && <small>Non-refundable</small>}
                     {item.razorpayPaymentId && <small>Payment: {item.razorpayPaymentId}</small>}
                     {item.razorpayOrderId && <small>Order: {item.razorpayOrderId}</small>}

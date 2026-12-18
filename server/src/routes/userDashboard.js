@@ -23,7 +23,7 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
 
     const classes = await pool.query(
         `SELECT cr.id, cr.class_id AS "classId", cr.class_title AS "classTitle", cr.payment_status AS "paymentStatus",
-          cr.payment_method AS "paymentMethod", cr.fee_amount AS "feeAmount",
+          cr.payment_method AS "paymentMethod", cr.fee_amount AS "feeAmount", cr.currency AS currency,
           cr.non_refundable AS "nonRefundable", cr.created_at AS "createdAt", uc.translations AS "classTranslations",
           CASE WHEN cr.payment_status IN ('VERIFIED', 'APPROVED') THEN COALESCE(uc.meeting_url, '') ELSE '' END AS "meetingUrl"
          FROM class_registrations cr
@@ -34,7 +34,7 @@ router.get('/account/dashboard', authenticateUser, async (request, response, nex
       )
     const deeksha = await pool.query(
         `SELECT ds.id, ds.selected_programs AS "selectedPrograms", ds.created_at AS "createdAt",
-          ds.fee_amount::double precision AS "feeAmount", ds.non_refundable AS "nonRefundable",
+          ds.fee_amount::double precision AS "feeAmount", ds.currency AS currency, ds.non_refundable AS "nonRefundable",
           ds.payment_method AS "paymentMethod", ds.payment_status AS "paymentStatus",
           ds.razorpay_payment_id AS "razorpayPaymentId",
           COALESCE(
