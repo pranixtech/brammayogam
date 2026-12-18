@@ -1,3 +1,4 @@
+import { ClassLinkAction, ClassLinkDialog, WhatsAppIcon } from './ClassLinkDialog'
 import { useEffect, useState } from 'react'
 import { getCountryName } from '../../data/countries'
 import {
@@ -20,6 +21,7 @@ function formatDate(value) {
 }
 
 export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
+  const [linkScope, setLinkScope] = useState(null)
   const [items, setItems] = useState([])
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
@@ -112,6 +114,12 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
     }
   }, [deleteItem, isDeleting])
 
+  useEffect(() => {
+    if (linkScope || isLoading || !items.some(item => ['SENDING', 'QUEUED'].includes(item.classLink?.status))) return
+    const timer = setTimeout(() => setRefreshKey(key => key + 1), 3000)
+    return () => clearTimeout(timer)
+  }, [items, isLoading, linkScope])
+
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const refresh = () => {
     setIsLoading(true)
@@ -124,7 +132,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
   const applySearch = (event) => {
     event.preventDefault()
     setPage(1)
-    setIsLoading(true)
+    refresh()
     setSearch(searchInput.trim())
   }
   const clearFilters = () => {
@@ -289,7 +297,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
             <option value="REGISTERED">Received</option>
             <option value="APPROVED">Approved</option>
             <option value="PENDING">Payment pending (earlier registrations)</option>
-            <option value="VERIFIED">Payment verified (earlier registrations)</option>
+            <option value="VERIFIED">Payment verified</option>
           </select>
         </label>
         <label>
@@ -305,7 +313,34 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
 
       {error && <p className="admin-message admin-message--error" role="alert">{error}</p>}
       {message && <p className="admin-message admin-message--success" role="status">{message}</p>}
-      <p className="admin-submissions__count">{total} submission{total === 1 ? '' : 's'}</p>
+      <div className="class-link-bar">
+        <div>
+          <p className="admin-submissions__count">{total} submission{total === 1 ? '' : 's'}</p>
+          <small>{searchInput.trim() !== search ? 'Apply your search before sending.' : 'Select a class to send links to approved and verified registrations.'}</small>
+        </div>
+        <label>Filter by class
+          <select
+            aria-label="Filter by class"
+            value={classId}
+            onChange={(event) => {
+              setClassId(event.target.value)
+              changePage(1)
+            }}
+          >
+            <option value="">All classes</option>
+            {classes.map(({ id, title }) => (
+              <option key={id ?? 'general'} value={id ?? 'general'}>
+                {id == null ? 'General enquiry' : `${title} (#${id})`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="class-link-send" type="button" disabled={isLoading || !total || !classId || classId === 'general' || searchInput.trim() !== search}
+          onClick={() => setLinkScope({ filters: { classId, search, paymentStatus, dateFrom, dateTo } })}>
+          <WhatsAppIcon />Send to filtered class
+        </button>
+      </div>
+      {linkScope && <ClassLinkDialog scope={linkScope} onClose={() => { setLinkScope(null); refresh() }} />}
 
       {(classes.length > 0 || classId || items.length > 0) && (
         <div className="admin-registration-table-wrap">
@@ -314,24 +349,10 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
               <tr>
                 <th>ID</th>
                 <th><button type="button" onClick={() => changeSort('fullName')}>Registrant <span>{sortIndicator('fullName')}</span></button></th>
+                <th>WhatsApp link</th>
                 <th>Contact</th>
                 <th>
                   <button type="button" onClick={() => changeSort('classTitle')}>Class <span>{sortIndicator('classTitle')}</span></button>
-                  <select
-                    aria-label="Filter by class"
-                    value={classId}
-                    onChange={(event) => {
-                      setClassId(event.target.value)
-                      changePage(1)
-                    }}
-                  >
-                    <option value="">All classes</option>
-                    {classes.map(({ id, title }) => (
-                      <option key={id ?? 'general'} value={id ?? 'general'}>
-                        {id == null ? 'General enquiry' : `${title} (#${id})`}
-                      </option>
-                    ))}
-                  </select>
                 </th>
                 <th>Location</th>
                 <th>Fee / payment</th>
@@ -346,6 +367,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                 <tr className={String(item.id) === notificationTargetId ? 'is-notification-target' : undefined} id={`admin-registration-${item.id}`} key={item.id}>
                   <td>#{item.id}</td>
                   <td><strong>{item.fullName}</strong>{item.attendeeRelation && item.attendeeRelation !== 'SELF' && <small>{item.attendeeRelation.charAt(0) + item.attendeeRelation.slice(1).toLowerCase()} · Paid by {item.payerName || 'Account holder'}</small>}{item.userId && <small>Account #{item.userId}</small>}{item.message && <small title={item.message}>{item.message}</small>}</td>
+                  <td><ClassLinkAction item={item} onOpen={() => setLinkScope({ registrationId: item.id, filters: { classId: item.classId } })} /></td>
                   <td><a href={`mailto:${item.email}`}>{item.email}</a><a href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}>{item.phone}</a>{item.attendeePhone && item.attendeePhone !== item.phone && <small>Attendee: {item.attendeePhone}</small>}</td>
                   <td>{item.classTitle || 'General enquiry'}</td>
                   <td>{item.city || '—'}<small>{getCountryName(item.country)}</small></td>

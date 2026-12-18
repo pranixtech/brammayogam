@@ -470,6 +470,30 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS deeksha_enrollments_submission_idx
       ON deeksha_enrollments (submission_id);
 
+    CREATE TABLE IF NOT EXISTS class_link_messages (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      batch_id UUID NOT NULL,
+      registration_id BIGINT NOT NULL REFERENCES class_registrations(id) ON DELETE CASCADE,
+      class_id BIGINT NOT NULL,
+      recipient TEXT NOT NULL,
+      attendee TEXT NOT NULL,
+      title TEXT NOT NULL,
+      class_date TEXT NOT NULL,
+      class_time TEXT NOT NULL,
+      meeting_url TEXT NOT NULL,
+      requested_by TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'QUEUED' CHECK (status IN
+        ('QUEUED','SENDING','ACCEPTED','SENT','DELIVERED','READ','FAILED','UNKNOWN')),
+      message_id TEXT UNIQUE,
+      error TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS class_link_active_idx ON class_link_messages (registration_id)
+      WHERE status IN ('QUEUED', 'SENDING');
+    CREATE INDEX IF NOT EXISTS class_link_latest_idx ON class_link_messages (registration_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS class_link_batch_idx ON class_link_messages (batch_id);
+
     CREATE TABLE IF NOT EXISTS class_registration_payment_orders (
       id UUID PRIMARY KEY,
       user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL,

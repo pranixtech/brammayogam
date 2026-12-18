@@ -99,3 +99,21 @@ export function updateAdminFeedback(id, details) {
 export function deleteAdminFeedback(id) {
   return request(`/api/admin/feedback/${id}`, { method: 'DELETE' })
 }
+
+const classLinksPath = '/api/admin/registrations/class-links'
+
+export function previewClassLinks(scope, signal) {
+  return request(`${classLinksPath}/preview`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(scope), signal,
+  })
+}
+
+export function sendClassLinks(payload) {
+  return request(classLinksPath, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  })
+}
+
+export function getClassLinkBatch(batchId, signal) {
+  return request(`${classLinksPath}/${encodeURIComponent(batchId)}`, { signal, cache: 'no-store' })
+}

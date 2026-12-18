@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
+import { test } from 'node:test'
+import { classLinkPayload, recipientFor, submitClassLink, validMetaSignature } from './classLinkWhatsApp.js'
+
+const message = {
+  id: 'b13d6184-2954-464c-9ebf-779668e6f604',
+  recipient: '14155550123',
+  attendee: 'Meena  Kumar',
+  title: 'Online Meditation',
+  class_date: '2027-04-02',
+  class_time: '19:05',
+  meeting_url: 'https://zoom.us/j/123?pwd=abc',
+}
+
+test('class details match the approved English template with a static Join button', () => {
+  const payload = classLinkPayload(message)
+  assert.equal(payload.template.name, 'brahmam_class_details')
+  assert.equal(payload.template.language.code, 'en')
+  assert.equal(payload.to, message.recipient)
+  assert.equal(payload.biz_opaque_callback_data, message.id)
+  assert.deepEqual(payload.template.components, [{
+    type: 'body',
+    parameters: ['Meena Kumar', 'Online Meditation', '02-04-2027', '7:05 PM IST', message.meeting_url]
+      .map(text => ({ type: 'text', text })),
+  }])
+})
+
+test('use family contact first, then current account WhatsApp, then the registration phone', () => {
+  const family = { attendee_relation: 'FATHER', attendee_phone: '98765 43210', country: 'IN', whatsapp_number: '14155550123', phone: '+44 7700 900123' }
+  assert.equal(recipientFor(family), '919876543210')
+  assert.equal(recipientFor({ ...family, attendee_phone: '' }), '14155550123')
+  assert.equal(recipientFor({ ...family, attendee_relation: 'SELF', whatsapp_number: '' }), '447700900123')
+  assert.equal(recipientFor({ ...family, attendee_phone: '1234' }), '')
+})
+
+test('distinguish Meta acceptance, rejection and uncertain sends', async () => {
+  const accepted = await submitClassLink(message, async () => Response.json({ messages: [{ id: 'wamid.test' }] }))
+  assert.deepEqual(accepted, { status: 'ACCEPTED', id: 'wamid.test' })
+  const rejected = await submitClassLink(message, async () => Response.json({ error: { message: 'Invalid recipient' } }, { status: 400 }))
+  assert.deepEqual(rejected, { status: 'FAILED', error: 'Invalid recipient' })
+  const missing = await submitClassLink(message, async () => Response.json({}))
+  assert.equal(missing.status, 'UNKNOWN')
+  const timedOut = await submitClassLink(message, async () => { throw new Error('Timeout') })
+  assert.equal(timedOut.status, 'UNKNOWN')
+})
+
+test('only accept signed status updates for the exact webhook body', () => {
+  const raw = Buffer.from('{"entry":[]}')
+  const signature = 'sha256=' + createHmac('sha256', 'test-key').update(raw).digest('hex')
+  assert.equal(validMetaSignature(raw, signature, 'test-key'), true)
+  assert.equal(validMetaSignature(Buffer.from('{}'), signature, 'test-key'), false)
+  assert.equal(validMetaSignature(raw, signature, ''), false)
+  assert.equal(validMetaSignature(raw, undefined, 'test-key'), false)
+})

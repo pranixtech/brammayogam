@@ -1,0 +1,69 @@
+.class-link-bar, .class-link-dialog header, .class-link-dialog footer {
+  display: flex; gap: 16px; align-items: center;
+}
+.class-link-bar {
+  flex-wrap: wrap; margin: 24px 0 14px; padding: 18px 20px; border: 1px solid #cde4d8;
+  border-radius: 12px; background: linear-gradient(108deg, #eff9f3, #fffdf8); color: #21473c;
+}
+.class-link-bar > div { margin-right: auto; flex: 1 1 240px; }
+.class-link-bar .admin-submissions__count { color: #165944; margin: 0 0 6px; }
+.class-link-bar small, .class-link-dialog small { font-size: 12px; line-height: 1.5; }
+.class-link-bar label, .class-link-dialog label { display: grid; min-width: 0; gap: 6px; font-size: 12px; font-weight: 700; }
+.class-link-bar label { flex: 0 1 265px; }
+.class-link-bar select, .class-link-dialog input {
+  width: 100%; min-width: 0; height: 44px; padding: 8px 12px; border: 1px solid #c9d8d1;
+  background: white; border-radius: 8px; font: 14px var(--font-body); color: #203832;
+}
+.class-link-send, .class-link-action button, .class-link-dialog footer button:first-child {
+  display: inline-flex; gap: 8px; align-items: center; justify-content: center; min-height: 44px;
+  padding: 10px 16px; border: 1px solid transparent; border-radius: 9px; font: 700 13px var(--font-body);
+  color: white; background: #087552; cursor: pointer; transition: background .18s;
+}
+.class-link-bar .class-link-send { align-self: end; }
+.class-link-send:disabled, .class-link-action button:disabled { opacity: .55; cursor: default; }
+.class-link-send:enabled:hover, .class-link-action button:enabled:hover { background: #07533f; color: white; }
+.admin-registration-table-wrap .admin-registration-table { min-width: 1420px; }
+.admin-registration-table td:first-child, .admin-registration-table__actions button { white-space: nowrap; }
+.class-link-action { width: 135px; }
+.class-link-action button { font-size: 12px; background: #e8f7ef; color: #086746; border-color: #bbe1cf; min-height: 38px; padding: 7px 12px; }
+.class-link-state { margin-top: 8px; font-size: 11px; color: #136448; }
+.class-link-state b::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: currentColor; }
+.class-link-state[data-status="ACCEPTED"] { color: #385e8c; }
+.class-link-state[data-status="UNKNOWN"] { color: #865703; }
+.class-link-state[data-status="FAILED"], .admin-registration-table .class-link-state[data-status="FAILED"] small:last-child { color: #a62c24; }
+body:has(.class-link-dialog[open]) { overflow: hidden; }
+.class-link-dialog {
+  margin: auto; padding: 0; width: min(540px, 94vw); max-width: 94vw; max-height: 92dvh;
+  border: none; border-radius: 18px; background: #fffdf9; color: #283e36; overflow-wrap: anywhere;
+  box-shadow: 0 22px 70px #092e2840; font: 14px/1.5 var(--font-body); overscroll-behavior: contain;
+}
+.class-link-dialog::backdrop { background: #18292391; backdrop-filter: blur(4px); }
+.class-link-dialog header { background: #095745; color: #fff; padding: 20px 24px; }
+.class-link-dialog header > span { flex: none; padding: 10px; display: grid; background: #ffffff21; border-radius: 50%; }
+.class-link-dialog header svg { width: 26px; height: 26px; }
+.class-link-dialog header h2 { font: 700 21px/1.3 var(--font-body); color: white; margin: 3px 0 0; }
+.class-link-dialog header button { margin-left: auto; background: none; color: white; border: 0; font-size: 26px; cursor: pointer; min-width: 36px; }
+.class-link-dialog form, .class-link-progress, .class-link-dialog > p { display: grid; gap: 12px; margin: 20px 24px; }
+.class-link-dialog form p, .class-link-progress > * { margin: 0; }
+.class-link-dialog fieldset { padding: 0; margin: 4px 0; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; border: 0; }
+.class-link-dialog fieldset label:last-child { grid-column: 1 / -1; }
+.class-link-people summary { color: #085a41; font-weight: 700; cursor: pointer; }
+.class-link-dialog ul { max-height: 25dvh; overflow: auto; padding: 0; margin: 6px 0 0; list-style: none; }
+.class-link-dialog li { padding: 8px 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; border-bottom: 1px solid #dce5e0; font-size: 12px; }
+.class-link-dialog li small { width: 100%; color: #a62c24; }
+.class-link-dialog .class-link-note { padding: 10px 12px; border-radius: 8px; font-size: 12px; background: #fff3db; color: #71440c; }
+.class-link-dialog [role="alert"] { color: #992c25; }
+.class-link-preview { background: #e6f1ea; padding: 14px; border-radius: 12px; }
+.class-link-preview article { margin-top: 8px; padding: 14px; border-radius: 2px 12px 12px; background: white; font-size: 13px; box-shadow: 0 2px 3px #264c3814; }
+.class-link-preview article strong { display: block; text-align: center; margin-top: 12px; border-top: 1px solid #e4ece6; padding-top: 10px; color: #077049; }
+.class-link-preview a { color: #0867a0; text-decoration: underline; }
+.class-link-progress progress { accent-color: #098359; width: 100%; }
+.class-link-dialog footer { background: #fffdf9; border-top: 1px solid #dce5e0; padding: 14px 24px; justify-content: flex-end; position: sticky; bottom: 0; }
+.class-link-dialog footer button:first-child { background: white; color: #315449; border-color: #ceded5; }
+@media (max-width: 600px) {
+  .class-link-bar > div, .class-link-bar label, .class-link-bar button { flex-basis: 100%; }
+  .class-link-dialog form, .class-link-progress { margin: 16px; }
+  .class-link-dialog fieldset { grid-template-columns: minmax(0, 1fr); }
+  .class-link-dialog footer, .class-link-dialog header { gap: 8px; padding: 14px; }
+  .class-link-dialog footer button { padding-inline: 10px; }
+}
