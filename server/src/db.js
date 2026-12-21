@@ -489,6 +489,9 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE class_link_messages ADD COLUMN IF NOT EXISTS join_token UUID;
+    CREATE UNIQUE INDEX IF NOT EXISTS class_link_join_token_idx ON class_link_messages (join_token)
+      WHERE join_token IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS class_link_active_idx ON class_link_messages (registration_id)
       WHERE status IN ('QUEUED', 'SENDING');
     CREATE INDEX IF NOT EXISTS class_link_latest_idx ON class_link_messages (registration_id, created_at DESC);

@@ -19,7 +19,12 @@ export function recipientFor(row) {
 export function classLinkPayload(message) {
   const [hour, minute] = message.class_time.split(':')
   const time = `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? 'PM' : 'AM'} IST`
-  const fields = [message.attendee, message.title, message.class_date.split('-').reverse().join('-'), time, message.meeting_url]
+  const link = message.join_token ? `https://brahmamfoundation.in/api/class-join/${message.join_token}` : message.meeting_url
+  const fields = [message.attendee, message.title, message.class_date.split('-').reverse().join('-'), time, link]
+  const components = [{ type: 'body', parameters: fields.map(value => ({ type: 'text', text: value.replace(/\s+/g, ' ').trim() })) }]
+  if (message.join_token) {
+    components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: message.join_token }] })
+  }
   return {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
@@ -27,10 +32,9 @@ export function classLinkPayload(message) {
     biz_opaque_callback_data: message.id,
     type: 'template',
     template: {
-      name: 'brahmam_class_details',
+      name: message.join_token ? 'brahmam_class_join' : 'brahmam_class_details',
       language: { code: 'en' },
-      // The approved Join button is static. The meeting URL is body parameter 5.
-      components: [{ type: 'body', parameters: fields.map(value => ({ type: 'text', text: value.replace(/\s+/g, ' ').trim() })) }],
+      components,
     },
   }
 }

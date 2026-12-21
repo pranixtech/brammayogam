@@ -148,7 +148,12 @@ export function ClassLinkDialog({ scope, onClose }) {
             <fieldset disabled={busy}>
               <label>Class date<input type="date" name="date" required value={details.date} onChange={change} /></label>
               <label>Start time (IST)<input type="time" name="time" required value={details.time} onChange={change} /></label>
-              <label>Joining link<input type="url" name="link" placeholder="Zoom or Google Meet URL" maxLength={1024} required value={details.link} onChange={change} /></label>
+              <label className="class-link-url">Joining link<input readOnly={details.showJoinButton} type="url" name="link" placeholder="Zoom or Google Meet URL" maxLength={1024} required value={details.link} onChange={change} /></label>
+              <label className="class-link-toggle">
+                <input type="checkbox" checked={details.showJoinButton} disabled={!data.savedLink}
+                  onChange={event => setDetails({ ...details, showJoinButton: event.target.checked, link: event.target.checked ? data.savedLink : details.link })} />
+                Show Join Button
+              </label>
             </fieldset>
           ) : ready.length ? (
             <div className="class-link-preview">
@@ -159,13 +164,18 @@ export function ClassLinkDialog({ scope, onClose }) {
                 Class: {data.title}<br />
                 Date: {review.date.split('-').reverse().join('-')}<br />
                 Time: {new Date(`2000-01-01T${review.time}:00Z`).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })} IST<br />
-                Joining link: <a href={review.link} target="_blank" rel="noreferrer">{review.link}</a><br /><br />
-                Please join 10 minutes before the class begins. We look forward to seeing you.
-                <strong>↗ Join</strong>
+                Joining link: <a href={review.link} target="_blank" rel="noreferrer">{review.showJoinButton ? 'Personal invitation link' : review.link}</a><br /><br />
+                {review.showJoinButton ? 'Tap Join or use the link above 10 minutes before the class begins.' : 'Please join 10 minutes before the class begins. We look forward to seeing you.'}
+                {review.showJoinButton && <strong>↗ Join</strong>}
               </article>
             </div>
           ) : <p>No new messages to send. Check the skipped registrations above.</p>}
-          <p className="class-link-note">The template’s Join button opens zoom.link. Recipients should use the Joining link in the message.</p>
+          <p className="class-link-note">
+            {details.showJoinButton
+              ? 'The message link and Join button open the latest link from Upcoming Classes. Each invitation expires 24 hours after class starts.'
+              : 'The message includes the joining URL in the body only.'}
+            {!data.savedLink && ' Save a meeting link in Upcoming Classes to enable the Join button.'}
+          </p>
         </form>
       )}
       {error && <p role="alert">{error}</p>}

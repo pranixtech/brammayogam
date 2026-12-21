@@ -13,7 +13,7 @@ const message = {
   meeting_url: 'https://zoom.us/j/123?pwd=abc',
 }
 
-test('class details match the approved English template with a static Join button', () => {
+test('button-free template retains the clickable meeting URL in the English message body', () => {
   const payload = classLinkPayload(message)
   assert.equal(payload.template.name, 'brahmam_class_details')
   assert.equal(payload.template.language.code, 'en')
@@ -24,6 +24,16 @@ test('class details match the approved English template with a static Join butto
     parameters: ['Meena Kumar', 'Online Meditation', '02-04-2027', '7:05 PM IST', message.meeting_url]
       .map(text => ({ type: 'text', text })),
   }])
+})
+
+test('Join template uses a per-invitation app URL and the matching dynamic button suffix', () => {
+  const token = 'a44342b7-55d7-46bb-a8de-7992e8793207'
+  const { template } = classLinkPayload({ ...message, join_token: token })
+  assert.equal(template.name, 'brahmam_class_join')
+  assert.equal(template.components[0].parameters[4].text, `https://brahmamfoundation.in/api/class-join/${token}`)
+  assert.deepEqual(template.components[1], {
+    type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: token }],
+  })
 })
 
 test('use family contact first, then current account WhatsApp, then the registration phone', () => {
