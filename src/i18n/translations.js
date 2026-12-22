@@ -33,6 +33,18 @@ export const TRANSLATIONS = {
       description: 'Sharing food with care is a sacred expression of service and compassion.',
       mediaAlt: 'Brahmam Foundation Annathanam contribution', gallery: 'View Annathanam Gallery', slider: 'Uyir Seva media slider', previous: 'Previous Annathanam image', next: 'Next Annathanam image', show: 'Show Annathanam image', of: 'of',
     },
+    principles: {
+      title: 'Our Core Principles',
+      intro: 'The three core principles of Dharma, Tapas and Shivam guide everything we do at Brahmam Foundation.',
+      belief: 'In our spiritual tradition, we believe these principles are not of human origin. We revere and embrace them as spiritual teachings bestowed by the one Supreme Being, Parabrahman, also known as Paramatma.',
+      items: [
+        { name: 'Dharma', meaning: 'Living with love and integrity, doing good and helping others.' },
+        { name: 'Tapas', meaning: 'Cultivating self-discipline and inner awareness through meditation and spiritual practice.' },
+        { name: 'Shivam', meaning: 'Living with an awareness of the divine, seeking spiritual wisdom and striving to realize the Supreme Being.' },
+      ],
+      commitment: 'As times change and generations come and go, these three principles will always be the bedrock of Brahmam Foundation.',
+      motto: 'Dharma is the path. Tapas is the journey. Shivam is the goal.',
+    },
     classesPromo: {
       kicker: 'Upcoming classes', title: 'Choose your next practice.', description: 'Explore our upcoming online classes and reserve your place.', carousel: 'Upcoming class advertisements', advertisement: 'Upcoming class advertisement', previous: 'Previous class', next: 'Next class', choose: 'Choose a class advertisement', show: 'Show class', register: 'Register now',
     },
@@ -130,6 +142,18 @@ export const TRANSLATIONS = {
       kicker: 'செயலில் கருணை', title: 'உயிர் சேவை (அன்னதானம்)',
       description: 'அன்புடன் உணவைப் பகிர்வது, சேவையையும் கருணையையும் வெளிப்படுத்தும் புனிதச் செயலாகும்.',
       mediaAlt: 'பிரம்மம் அறக்கட்டளையின் அன்னதானப் பங்களிப்பு', gallery: 'அன்னதானப் படங்களைப் பார்க்கவும்', slider: 'உயிர் சேவை படத் தொகுப்பு', previous: 'முந்தைய அன்னதானப் படம்', next: 'அடுத்த அன்னதானப் படம்', show: 'அன்னதானப் படத்தைக் காட்டவும்', of: '/',
+    },
+    principles: {
+      title: 'எங்கள் அடிப்படைக் கொள்கைகள்',
+      intro: 'பிரம்மம் அறக்கட்டளையின் செயல்பாடுகள் அனைத்தும் தர்மம், தவம், சிவம் என்ற மூன்று அடிப்படைக் கொள்கைகளை மையமாகக் கொண்டு அமைந்துள்ளன.',
+      belief: 'எங்கள் ஆன்மீக நம்பிக்கையின்படி, இவை மனிதர்களால் உருவாக்கப்பட்ட கொள்கைகள் அல்ல; ஏக இறைவனான பரபிரம்மம், பரமாத்மாவால் அருளப்பட்ட ஆன்மீக நெறிகள் என நாங்கள் போற்றி ஏற்றுக்கொள்கிறோம்.',
+      items: [
+        { name: 'தர்மம்', meaning: 'நற்செயல், அன்பு, அறநெறி மற்றும் பிறருக்கு உதவும் பண்புடன் வாழ்தல்.' },
+        { name: 'தவம்', meaning: 'தியானம், ஆன்மீகப் பயிற்சி, மனக்கட்டுப்பாடு மற்றும் உள்ளார்ந்த விழிப்புணர்வை வளர்த்தல்.' },
+        { name: 'சிவம்', meaning: 'இறை உணர்வு, ஆன்மீக ஞானம் மற்றும் பரம்பொருளை உணர்வதை நோக்கமாகக் கொண்ட வாழ்வியல் நெறி.' },
+      ],
+      commitment: 'காலங்கள் மாறினாலும், தலைமுறைகள் மாறினாலும், இந்த மூன்று கொள்கைகளும் பிரம்மம் அறக்கட்டளையின் நிரந்தர அடித்தளமாகத் திகழும்.',
+      motto: 'தர்மமே வழி. தவமே பயணம். சிவமே இலக்கு.',
     },
     classesPromo: {
       kicker: 'வரவிருக்கும் வகுப்புகள்', title: 'உங்கள் அடுத்த பயிற்சியைத் தேர்ந்தெடுக்கவும்.', description: 'வரவிருக்கும் இணையவழி வகுப்புகளைப் பார்த்து உங்கள் இடத்தைப் பதிவு செய்யுங்கள்.', carousel: 'வரவிருக்கும் வகுப்பு அறிவிப்புகள்', advertisement: 'வரவிருக்கும் வகுப்பு அறிவிப்பு', previous: 'முந்தைய வகுப்பு', next: 'அடுத்த வகுப்பு', choose: 'வகுப்பு அறிவிப்பைத் தேர்ந்தெடுக்கவும்', show: 'வகுப்பைக் காட்டவும்', register: 'இப்போதே பதிவு செய்யுங்கள்',

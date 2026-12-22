@@ -1,6 +1,7 @@
 import { ChaptersSection } from '../sections/ChaptersSection'
 import { SHOW_CONTRIBUTIONS } from '../data/siteContent'
 import { ContributionSection } from '../sections/ContributionSection'
+import { FoundationPrinciplesSection } from '../sections/FoundationPrinciplesSection'
 import { HeroSection } from '../sections/HeroSection'
 import { GuruInterviewsSection } from '../sections/GuruInterviewsSection'
 import { SpiritualImageSection } from '../sections/SpiritualImageSection'
@@ -19,6 +20,7 @@ export function HomePage() {
   return (
     <>
       <HeroSection />
+      <FoundationPrinciplesSection />
       <UpcomingClassesSliderSection />
       <JourneySection />
       <UpcomingActivitiesSection />
