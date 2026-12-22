@@ -132,7 +132,7 @@ export function AdminClassesManager() {
   }
 
   const handleDelete = async (item) => {
-    if (!window.confirm(`Delete “${item.title}” permanently?`)) return
+    if (!window.confirm(`Delete “${item.title}” from Upcoming Classes and remove its meeting link? Registrations and payment records will be kept.`)) return
     setMessage({ type: '', text: '' })
     try {
       await deleteUpcomingClass(item.id)

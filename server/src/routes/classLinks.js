@@ -28,7 +28,7 @@ async function preview(client, filters, registrationId, details) {
   const { rows: [course] } = await client.query(`SELECT title, meeting_url,
     (SELECT json_build_object('date', class_date, 'time', class_time, 'link', meeting_url)
       FROM class_link_messages WHERE class_id = $1 ORDER BY created_at DESC LIMIT 1) AS recent
-    FROM upcoming_classes WHERE id = $1`, [classId])
+    FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL`, [classId])
   if (!course) invalid('This class is no longer available.', 404)
   if (details?.showJoinButton && details.link !== cleanMeetingUrl(course.meeting_url)) {
     invalid('The class link changed. Reopen this dialog to review the link from Upcoming Classes.', 409)
@@ -98,7 +98,7 @@ export function registerClassLinkRoutes(router, registrationFilters) {
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
-      await client.query('SELECT id FROM upcoming_classes WHERE id = $1 FOR UPDATE', [scope.classId])
+      await client.query('SELECT id FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [scope.classId])
       const result = await preview(client, scope, registrationId, checked)
       if (fingerprint !== result.fingerprint) invalid('Recipients or message details changed. Preview again.', 409)
       const ready = result.recipients.filter(person => !person.reason)

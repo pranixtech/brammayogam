@@ -298,7 +298,7 @@ export async function registrationPaymentFields(request) {
   if (request.body?.consent !== true) throw requestError('Please agree to be contacted about online classes.')
 
   const classResult = await pool.query(
-    'SELECT title, fee_amount, fee_usd, non_refundable FROM upcoming_classes WHERE id = $1',
+    'SELECT title, fee_amount, fee_usd, non_refundable FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL',
     [classId],
   )
   const upcomingClass = classResult.rows[0]

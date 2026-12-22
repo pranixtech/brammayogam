@@ -25,7 +25,7 @@ const popupSelect = `
          upcoming.title, upcoming.translations, upcoming.fee_amount, upcoming.non_refundable, upcoming.file_name
   FROM site_entry_popup popup
   INNER JOIN upcoming_classes upcoming ON upcoming.id = popup.class_id
-  WHERE popup.id = 1
+  WHERE popup.id = 1 AND upcoming.deleted_at IS NULL
 `
 
 router.get('/entry-popup', async (_request, response, next) => {
@@ -49,7 +49,7 @@ router.post('/admin/entry-popup', authenticateAdmin, async (request, response, n
     client = await pool.connect()
     await client.query('BEGIN')
     await client.query('SELECT pg_advisory_xact_lock($1)', [20261207])
-    const { rows: classRows } = await client.query('SELECT id FROM upcoming_classes WHERE id = $1', [classId])
+    const { rows: classRows } = await client.query('SELECT id FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL FOR SHARE', [classId])
     if (!classRows[0]) {
       await client.query('ROLLBACK')
       return response.status(404).json({ message: 'Upcoming class not found.' })

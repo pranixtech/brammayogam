@@ -67,7 +67,7 @@ function cleanNonRefundable(value) {
 router.get('/upcoming-classes', async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id, title, translations, fee_amount, fee_usd, non_refundable, file_name, created_at FROM upcoming_classes ORDER BY created_at DESC, id DESC LIMIT 10',
+      'SELECT id, title, translations, fee_amount, fee_usd, non_refundable, file_name, created_at FROM upcoming_classes WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 10',
     )
     response.set('Cache-Control', 'no-store, no-cache, must-revalidate')
     return response.json({ classes: rows.map(toUpcomingClass) })
@@ -79,7 +79,7 @@ router.get('/upcoming-classes', async (_request, response, next) => {
 router.get('/admin/upcoming-classes', authenticateAdmin, async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at FROM upcoming_classes ORDER BY created_at DESC, id DESC LIMIT 10',
+      'SELECT id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at FROM upcoming_classes WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 10',
     )
     response.set('Cache-Control', 'no-store')
     return response.json({ classes: rows.map(toAdminUpcomingClass) })
@@ -124,7 +124,7 @@ router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image')
     client = await pool.connect()
     await client.query('BEGIN')
     await client.query('SELECT pg_advisory_xact_lock($1)', [20261029])
-    const { rows: countRows } = await client.query('SELECT COUNT(*)::integer AS count FROM upcoming_classes')
+    const { rows: countRows } = await client.query('SELECT COUNT(*)::integer AS count FROM upcoming_classes WHERE deleted_at IS NULL')
     if (countRows[0].count >= 10) {
       await client.query('ROLLBACK')
       await fs.unlink(webpPath).catch(() => undefined)
@@ -183,7 +183,7 @@ router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('imag
     }
 
     const existing = await pool.query(
-      'SELECT file_name, original_name, file_size FROM upcoming_classes WHERE id = $1',
+      'SELECT file_name, original_name, file_size FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL',
       [request.params.id],
     )
     if (!existing.rows[0]) {
@@ -201,7 +201,7 @@ router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('imag
       `UPDATE upcoming_classes
        SET title = $1, translations = $2::jsonb, meeting_url = $3, fee_amount = $4, fee_usd = $5, non_refundable = $6,
            file_name = $7, original_name = $8, file_size = $9
-       WHERE id = $10
+       WHERE id = $10 AND deleted_at IS NULL
        RETURNING id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at`,
       [title, JSON.stringify(translations), meetingUrl, feeAmount, feeUsd ?? null, nonRefundable, image.fileName, image.originalName, image.fileSize, request.params.id],
     )
@@ -225,7 +225,7 @@ router.patch('/admin/upcoming-classes/:id/meeting-link', authenticateAdmin, asyn
   if (meetingUrl === null) return response.status(400).json({ message: 'Use a valid Zoom or Google Meet link.' })
   try {
     const { rows } = await pool.query(
-      `UPDATE upcoming_classes SET meeting_url = $1 WHERE id = $2
+      `UPDATE upcoming_classes SET meeting_url = $1 WHERE id = $2 AND deleted_at IS NULL
        RETURNING id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at`,
       [meetingUrl, request.params.id],
     )
@@ -244,7 +244,7 @@ router.patch('/admin/upcoming-classes/:id/fees', authenticateAdmin, async (reque
   }
   try {
     const { rows } = await pool.query(
-      `UPDATE upcoming_classes SET fee_amount = $1, non_refundable = $2 WHERE id = $3
+      `UPDATE upcoming_classes SET fee_amount = $1, non_refundable = $2 WHERE id = $3 AND deleted_at IS NULL
        RETURNING id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at`,
       [feeAmount, nonRefundable, request.params.id],
     )
@@ -258,12 +258,20 @@ router.patch('/admin/upcoming-classes/:id/fees', authenticateAdmin, async (reque
 router.delete('/admin/upcoming-classes/:id', authenticateAdmin, async (request, response, next) => {
   try {
     const { rows } = await pool.query(
-      'DELETE FROM upcoming_classes WHERE id = $1 RETURNING file_name',
+      // Payment orders reference the class even if checkout was never completed.
+      `WITH removed AS (
+         UPDATE upcoming_classes SET deleted_at = NOW(), meeting_url = ''
+         WHERE id = $1 AND deleted_at IS NULL
+         RETURNING id, file_name
+       ), cleared_popup AS (
+         DELETE FROM site_entry_popup WHERE class_id IN (SELECT id FROM removed)
+       )
+       SELECT file_name FROM removed`,
       [request.params.id],
     )
     if (!rows.length) return response.status(404).json({ message: 'Upcoming class not found.' })
     await fs.unlink(path.join(config.uploadDirectory, rows[0].file_name)).catch((error) => {
-      if (error.code !== 'ENOENT') throw error
+      if (error.code !== 'ENOENT') console.error('Failed to remove deleted class image', error)
     })
     return response.status(204).end()
   } catch (error) {
