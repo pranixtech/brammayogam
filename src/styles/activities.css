@@ -57,7 +57,10 @@
 .admin-class-preview span { color: var(--color-muted); font-size: 11px; overflow-wrap: anywhere; text-align: right; }
 .admin-ad-previews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 22px; gap: 16px; }
 .admin-ad-previews .admin-class-preview { max-width: none; margin: 0; }
-.admin-ad-previews .admin-class-preview img { aspect-ratio: 16 / 9; }
+.admin-classes .admin-class-preview img,
+.admin-classes .admin-classes__card > img { display: block; aspect-ratio: auto; height: auto; max-height: 70svh; object-fit: contain; }
+.admin-ad-previews .admin-class-preview img,
+.admin-ads .admin-classes__card > img { aspect-ratio: 16 / 9; object-fit: contain; }
 .admin-ads__guidance { margin: 0; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
 .admin-quote-preview { max-width: 680px; margin-top: 22px; }
 .admin-quote-preview img, .admin-quote-card > img { aspect-ratio: auto; object-fit: contain; }
