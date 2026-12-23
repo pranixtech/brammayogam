@@ -8,9 +8,61 @@ import {
   uploadUpcomingClass,
 } from '../../services/classesApi'
 
+function classCopy(item) {
+  const english = item?.translations?.en?.benefits || []
+  const tamil = item?.translations?.ta?.benefits || []
+  return {
+    en: editableValue(item, 'title', 'en'),
+    ta: editableValue(item, 'title', 'ta'),
+    benefits: english.map((en, index) => ({ en, ta: tamil[index] || '' })),
+  }
+}
+
+function translationsFor({ en, ta, benefits }) {
+  return JSON.stringify({
+    en: { title: en, benefits: benefits.map(row => row.en.trim()) },
+    ta: { title: ta, benefits: benefits.map(row => row.ta.trim()) },
+  })
+}
+
+function completeBenefits(rows) {
+  return rows.every(row => row.en.trim() && row.ta.trim())
+}
+
+function BenefitEditor({ rows, onChange, disabled }) {
+  const update = (index, language, value) => {
+    onChange(rows.map((row, i) => i === index ? { ...row, [language]: value } : row))
+  }
+  return (
+    <fieldset className="admin-benefits" disabled={disabled}>
+      <legend>Class benefits · வகுப்பின் பலன்கள்</legend>
+      {rows.map((row, index) => (
+        <div className="admin-benefits__row" key={index}>
+          <div className="admin-benefits__heading">
+            <strong>Benefit {index + 1}</strong>
+            <button type="button" aria-label={`Remove benefit ${index + 1}`} onClick={() => onChange(rows.filter((_, i) => i !== index))}>Remove</button>
+          </div>
+          <div className="admin-i18n-grid">
+            <label className="admin-activities__field">English
+              <textarea lang="en" rows={2} required maxLength={500} value={row.en} onChange={event => update(index, 'en', event.target.value)} />
+            </label>
+            <label className="admin-activities__field" lang="ta">தமிழ்
+              <textarea rows={2} required maxLength={500} value={row.ta} onChange={event => update(index, 'ta', event.target.value)} />
+            </label>
+          </div>
+        </div>
+      ))}
+      {!completeBenefits(rows) && <small>Fill in both languages or remove the incomplete benefit.</small>}
+      <button className="admin-benefits__add" type="button" disabled={rows.length >= 30} onClick={() => onChange([...rows, { en: '', ta: '' }])}>
+        + Add benefit {rows.length > 0 && `(${rows.length}/30)`}
+      </button>
+    </fieldset>
+  )
+}
+
 export function AdminClassesManager() {
   const [classes, setClasses] = useState([])
-  const [titles, setTitles] = useState({ en: '', ta: '' })
+  const [titles, setTitles] = useState(() => classCopy())
   const [meetingUrl, setMeetingUrl] = useState('')
   const [feeAmount, setFeeAmount] = useState('')
   const [feeUsd, setFeeUsd] = useState('')
@@ -32,9 +84,7 @@ export function AdminClassesManager() {
     getAdminUpcomingClasses(controller.signal)
       .then((payload) => {
         setClasses(payload.classes)
-        setClassTitles(Object.fromEntries(payload.classes.map((item) => [item.id, {
-          en: editableValue(item, 'title', 'en'), ta: editableValue(item, 'title', 'ta'),
-        }])))
+        setClassTitles(Object.fromEntries(payload.classes.map(item => [item.id, classCopy(item)])))
         setMeetingLinks(Object.fromEntries(payload.classes.map((item) => [item.id, item.meetingUrl || ''])))
         setFeeSettings(Object.fromEntries(payload.classes.map((item) => [item.id, {
           feeAmount: item.feeAmount == null ? '' : String(item.feeAmount),
@@ -61,7 +111,7 @@ export function AdminClassesManager() {
     event.preventDefault()
     if (!file || !titles.en.trim() || !titles.ta.trim() || !feeAmount || classes.length >= 10) return
     const formData = new FormData()
-    formData.append('translations', JSON.stringify({ en: { title: titles.en }, ta: { title: titles.ta } }))
+    formData.append('translations', translationsFor(titles))
     formData.append('meetingUrl', meetingUrl.trim())
     formData.append('feeAmount', feeAmount)
     formData.append('feeUsd', feeUsd)
@@ -72,14 +122,14 @@ export function AdminClassesManager() {
     try {
       const { upcomingClass } = await uploadUpcomingClass(formData)
       setClasses((current) => [upcomingClass, ...current])
-      setClassTitles((current) => ({ ...current, [upcomingClass.id]: { en: upcomingClass.translations.en.title, ta: upcomingClass.translations.ta.title } }))
+      setClassTitles((current) => ({ ...current, [upcomingClass.id]: classCopy(upcomingClass) }))
       setMeetingLinks((current) => ({ ...current, [upcomingClass.id]: upcomingClass.meetingUrl || '' }))
       setFeeSettings((current) => ({ ...current, [upcomingClass.id]: {
         feeAmount: String(upcomingClass.feeAmount),
         feeUsd: upcomingClass.feeUsd == null ? '' : String(upcomingClass.feeUsd),
         nonRefundable: upcomingClass.nonRefundable,
       } }))
-      setTitles({ en: '', ta: '' })
+      setTitles(classCopy())
       setMeetingUrl('')
       setFeeAmount('')
       setFeeUsd('')
@@ -100,7 +150,7 @@ export function AdminClassesManager() {
     const updatedTitles = classTitles[item.id]
     if (!updatedTitles?.en?.trim() || !updatedTitles?.ta?.trim() || !settings?.feeAmount) return
     const formData = new FormData()
-    formData.append('translations', JSON.stringify({ en: { title: updatedTitles.en }, ta: { title: updatedTitles.ta } }))
+    formData.append('translations', translationsFor(updatedTitles))
     formData.append('meetingUrl', meetingLinks[item.id] ?? '')
     formData.append('feeAmount', settings.feeAmount)
     formData.append('feeUsd', settings.feeUsd ?? '')
@@ -111,10 +161,7 @@ export function AdminClassesManager() {
     try {
       const { upcomingClass } = await updateUpcomingClass(item.id, formData)
       setClasses((current) => current.map((entry) => entry.id === item.id ? upcomingClass : entry))
-      setClassTitles((current) => ({ ...current, [item.id]: {
-        en: upcomingClass.translations?.en?.title || upcomingClass.title,
-        ta: upcomingClass.translations?.ta?.title || upcomingClass.title,
-      } }))
+      setClassTitles((current) => ({ ...current, [item.id]: classCopy(upcomingClass) }))
       setMeetingLinks((current) => ({ ...current, [item.id]: upcomingClass.meetingUrl || '' }))
       setFeeSettings((current) => ({ ...current, [item.id]: {
         feeAmount: String(upcomingClass.feeAmount),
@@ -155,12 +202,13 @@ export function AdminClassesManager() {
             <p className="section-kicker">Registration choices</p>
             <h2>Upcoming Classes</h2>
           </div>
-          <p>Add a category title and image. Up to 10 classes can be shown in the swipe selector.</p>
+          <p>Publish up to 10 classes. Optional benefits appear on the registration page in the visitor’s language.</p>
         </div>
         {limitReached && <p className="admin-capacity-note">All 10 class slots are filled. Delete one before adding another.</p>}
         <div className="admin-activities__fields">
           <fieldset className="admin-i18n-panel"><legend>English</legend><label><span>Class title *</span><input value={titles.en} maxLength={120} required onChange={(event) => setTitles((value) => ({ ...value, en: event.target.value }))} /></label></fieldset>
           <fieldset className="admin-i18n-panel"><legend>தமிழ்</legend><label><span>வகுப்பு தலைப்பு *</span><input value={titles.ta} maxLength={120} required onChange={(event) => setTitles((value) => ({ ...value, ta: event.target.value }))} /></label></fieldset>
+          <BenefitEditor rows={titles.benefits} disabled={isUploading} onChange={benefits => setTitles(current => ({ ...current, benefits }))} />
           <label className="admin-activities__field">
             <span>Zoom / Google Meet link <small>(optional)</small></span>
             <input value={meetingUrl} inputMode="url" placeholder="https://meet.google.com/..." onChange={(event) => setMeetingUrl(event.target.value)} />
@@ -189,7 +237,7 @@ export function AdminClassesManager() {
             </figcaption>
           </figure>
         )}
-        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || limitReached || !file || !titles.en.trim() || !titles.ta.trim() || !feeAmount}>
+        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || limitReached || !file || !titles.en.trim() || !titles.ta.trim() || !completeBenefits(titles.benefits) || !feeAmount}>
           {isUploading ? 'Uploading…' : 'Add class'}
         </button>
       </form>
@@ -208,6 +256,11 @@ export function AdminClassesManager() {
                     <label className="admin-classes__meeting-link"><span>English title</span><input value={classTitles[item.id]?.en ?? ''} maxLength="120" onChange={(event) => setClassTitles((current) => ({ ...current, [item.id]: { ...current[item.id], en: event.target.value } }))} /></label>
                     <label className="admin-classes__meeting-link"><span>தமிழ் தலைப்பு</span><input value={classTitles[item.id]?.ta ?? ''} maxLength="120" onChange={(event) => setClassTitles((current) => ({ ...current, [item.id]: { ...current[item.id], ta: event.target.value } }))} /></label>
                   </div>
+                  <BenefitEditor
+                    rows={classTitles[item.id].benefits}
+                    disabled={savingClassId === item.id}
+                    onChange={benefits => setClassTitles(current => ({ ...current, [item.id]: { ...current[item.id], benefits } }))}
+                  />
                   <p className="admin-classes__fee-summary">
                     {item.feeAmount == null ? 'Fee not set' : `₹${item.feeAmount.toLocaleString('en-IN')}`}
                     {item.nonRefundable && ' · Non-refundable'}
@@ -231,8 +284,8 @@ export function AdminClassesManager() {
                     <small>Leave empty to keep the current image.</small>
                   </label>
                   <div className="admin-classes__actions">
-                    <button type="button" disabled={savingClassId === item.id || !classTitles[item.id]?.en?.trim() || !classTitles[item.id]?.ta?.trim() || !feeSettings[item.id]?.feeAmount} onClick={() => savePublishedClass(item)}>{savingClassId === item.id ? 'Saving…' : 'Save changes'}</button>
-                    <button type="button" onClick={() => handleDelete(item)}>Delete</button>
+                    <button type="button" disabled={Boolean(savingClassId) || !classTitles[item.id]?.en?.trim() || !classTitles[item.id]?.ta?.trim() || !completeBenefits(classTitles[item.id].benefits) || !feeSettings[item.id]?.feeAmount} onClick={() => savePublishedClass(item)}>{savingClassId === item.id ? 'Saving…' : 'Save changes'}</button>
+                    <button type="button" disabled={savingClassId === item.id} onClick={() => handleDelete(item)}>Delete class</button>
                   </div>
                 </div>
               </article>

@@ -70,6 +70,25 @@ function openRazorpayCheckout(order, description) {
   })
 }
 
+function ClassBenefits({ item, preview = false }) {
+  const { t, language } = useLanguage()
+  const benefits = localizedValue(item, 'benefits', language)
+  if (!Array.isArray(benefits) || !benefits.length) return null
+  const visible = preview ? benefits : benefits.slice(0, 3)
+  return (
+    <div className="class-benefits" lang={language}>
+      <strong>{t('forms.classBenefits')}</strong>
+      <ul>{visible.map((text, index) => <li key={index}>{text}</li>)}</ul>
+      {benefits.length > visible.length && (
+        <details>
+          <summary>{t('forms.moreBenefits')} (+{benefits.length - visible.length})</summary>
+          <ul>{benefits.slice(visible.length).map((text, index) => <li key={index}>{text}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  )
+}
+
 export function RegistrationPage() {
   const { language, t } = useLanguage()
   const [searchParams] = useSearchParams()
@@ -87,7 +106,8 @@ export function RegistrationPage() {
   const [paymentStep, setPaymentStep] = useState('')
   const [currency, setCurrency] = useState('INR')
   const [pendingPayment, setPendingPayment] = useState(() => readPaymentAttempt(PAYMENT_ATTEMPT_KEY))
-  const [previewClass, setPreviewClass] = useState(null)
+  const [previewClassId, setPreviewClassId] = useState(null)
+  const previewClass = classes.find(item => item.id === previewClassId)
   const [paidClassIds, setPaidClassIds] = useState(() => new Set())
   const [accountResolved, setAccountResolved] = useState(false)
   const [isFormHighlighted, setIsFormHighlighted] = useState(false)
@@ -175,7 +195,7 @@ export function RegistrationPage() {
     if (!previewClass) return undefined
     const previousOverflow = document.body.style.overflow
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setPreviewClass(null)
+      if (event.key === 'Escape') setPreviewClassId(null)
     }
     document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', closeOnEscape)
@@ -339,12 +359,13 @@ export function RegistrationPage() {
                     role="listitem"
                     key={item.id}
                   >
-                    <button className="class-selector__media" type="button" aria-label={`${t('forms.previewClass')}: ${localizedValue(item, 'title', language)}`} onClick={() => setPreviewClass(item)}>
+                    <button className="class-selector__media" type="button" aria-label={`${t('forms.previewClass')}: ${localizedValue(item, 'title', language)}`} onClick={() => setPreviewClassId(item.id)}>
                       <img src={item.image} alt={localizedValue(item, 'title', language)} loading="lazy" />
                       <span className="class-selector__preview-label"><span aria-hidden="true">↗</span>{t('forms.previewClass')}</span>
                     </button>
                     <div className="class-selector__details">
                       <h3>{localizedValue(item, 'title', language)}</h3>
+                      <ClassBenefits item={item} />
                       {item.feeAmount != null && (
                         <div className="class-selector__fee">
                           <span>{t('forms.classFee')} <strong>{formatClassFee(item.feeAmount)}</strong></span>
@@ -473,11 +494,11 @@ export function RegistrationPage() {
           aria-modal="true"
           aria-labelledby="class-preview-title"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setPreviewClass(null)
+            if (event.target === event.currentTarget) setPreviewClassId(null)
           }}
         >
           <div className="class-preview-modal__card">
-            <button className="class-preview-modal__close" type="button" aria-label={t('forms.closePreview')} onClick={() => setPreviewClass(null)}>×</button>
+            <button className="class-preview-modal__close" type="button" aria-label={t('forms.closePreview')} onClick={() => setPreviewClassId(null)}>×</button>
             <div className="class-preview-modal__media">
               <img src={previewClass.image} alt={localizedValue(previewClass, 'title', language)} />
             </div>
@@ -485,6 +506,7 @@ export function RegistrationPage() {
               <div>
                 <p>{t('forms.classPreview')}</p>
                 <h2 id="class-preview-title">{localizedValue(previewClass, 'title', language)}</h2>
+                <ClassBenefits item={previewClass} preview />
                 {previewClass.feeAmount != null && (
                   <p className="class-preview-modal__fee">
                     {t('forms.classFee')}: {formatClassFee(previewClass.feeAmount)}
@@ -497,7 +519,7 @@ export function RegistrationPage() {
                 disabled={form.attendeeRelation === 'SELF' && paidClassIds.has(String(previewClass.id))}
                 onClick={() => {
                   selectClass(previewClass.id)
-                  setPreviewClass(null)
+                  setPreviewClassId(null)
                 }}
               >
                 {form.attendeeRelation === 'SELF' && paidClassIds.has(String(previewClass.id))
