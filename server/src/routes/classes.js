@@ -11,6 +11,11 @@ import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 
 const router = Router()
+const classFields = {
+  title: { required: true, maxLength: 120 },
+  benefits: { type: 'list', paired: true, maxItems: 30, maxLength: 500 },
+}
+const translationError = 'Enter both class titles and a matching English and Tamil version of each benefit (up to 30 benefits, 500 characters each).'
 const allowedImages = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -90,7 +95,7 @@ router.get('/admin/upcoming-classes', authenticateAdmin, async (_request, respon
 
 router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image'), async (request, response, next) => {
   const file = request.file
-  const translations = cleanTranslations(request.body?.translations, { title: { required: true, maxLength: 120 } })
+  const translations = cleanTranslations(request.body?.translations, classFields)
   const title = legacyValue(translations, 'title')
   const meetingUrl = cleanMeetingUrl(request.body?.meetingUrl)
   const feeAmount = cleanFeeAmount(request.body?.feeAmount)
@@ -99,7 +104,7 @@ router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image')
   if (!file) return response.status(400).json({ message: 'Choose a JPG, PNG or WebP image.' })
   if (!title) {
     await fs.unlink(file.path).catch(() => undefined)
-    return response.status(400).json({ message: 'Enter a class title.' })
+    return response.status(400).json({ message: translationError })
   }
   if (meetingUrl === null) {
     await fs.unlink(file.path).catch(() => undefined)
@@ -151,7 +156,7 @@ router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image')
 
 router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('image'), async (request, response, next) => {
   const file = request.file
-  const translations = cleanTranslations(request.body?.translations, { title: { required: true, maxLength: 120 } })
+  const translations = cleanTranslations(request.body?.translations, classFields)
   const title = legacyValue(translations, 'title')
   const meetingUrl = cleanMeetingUrl(request.body?.meetingUrl)
   const feeAmount = cleanFeeAmount(request.body?.feeAmount)
@@ -159,7 +164,7 @@ router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('imag
   const nonRefundable = cleanNonRefundable(request.body?.nonRefundable)
   if (!title) {
     await fs.unlink(file?.path).catch(() => undefined)
-    return response.status(400).json({ message: 'Enter a class title.' })
+    return response.status(400).json({ message: translationError })
   }
   if (meetingUrl === null) {
     await fs.unlink(file?.path).catch(() => undefined)

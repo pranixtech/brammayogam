@@ -50,6 +50,17 @@
 .admin-classes__replacement-image > small { color: var(--color-muted); font-size: 9px; font-weight: 500; letter-spacing: normal; line-height: 1.4; text-transform: none; }
 .admin-classes__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-classes__actions button:first-child { border-color: rgba(118, 101, 91, 0.4); color: var(--color-wine); }
+.admin-benefits { display: grid; grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px; gap: 12px; border: 1px solid var(--color-line); border-radius: 8px; background: #fffaf1; }
+.admin-benefits legend { max-width: 100%; padding: 0 5px; color: var(--color-ink); font-size: 13px; font-weight: 700; line-height: 1.6; }
+.admin-benefits__row { min-width: 0; display: grid; gap: 8px; }
+.admin-benefits__row + .admin-benefits__row { padding-top: 10px; border-top: 1px solid var(--color-line); }
+.admin-benefits__heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
+.admin-benefits .admin-activities__field { min-width: 0; gap: 5px; color: var(--color-muted); }
+.admin-benefits textarea { resize: vertical; padding: 8px 10px; font-size: 14px; line-height: 1.6; }
+.admin-benefits button { min-height: 36px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--color-line); background: white; color: #963d28; font-size: 12px; font-weight: 700; text-transform: none; cursor: pointer; }
+.admin-benefits .admin-benefits__add { justify-self: start; color: #774610; border-color: var(--color-saffron); }
+.admin-benefits button:hover:not(:disabled) { background: #f9eedc; }
+.admin-benefits small { font-size: 12px; line-height: 1.5; color: #963d28; }
 .admin-class-preview { display: grid; max-width: 520px; margin: 0 0 22px; overflow: hidden; border: 1px solid var(--color-line); border-radius: 4px; background: #f7efe2; }
 .admin-class-preview img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .admin-class-preview figcaption { display: flex; padding: 12px 14px; align-items: center; justify-content: space-between; gap: 12px; }

@@ -28,6 +28,7 @@ export function cleanTranslations(value, fields) {
           .map((item) => String(item ?? '').trim().slice(0, options.maxLength ?? 500))
           .filter(Boolean)
           .slice(0, options.maxItems ?? 30)
+        if (options.paired && list.length !== raw.length) return null
         translations[language][key] = list
         if (options.required && !list.length) return null
         continue
@@ -40,6 +41,7 @@ export function cleanTranslations(value, fields) {
     }
   }
   for (const [key, options] of Object.entries(fields)) {
+    if (options.paired && translations.en[key].length !== translations.ta[key].length) return null
     if (options.type !== 'list' && Boolean(translations.en[key]) !== Boolean(translations.ta[key])) return null
     if (options.type === 'list' && Boolean(translations.en[key].length) !== Boolean(translations.ta[key].length)) return null
   }
