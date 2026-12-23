@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { editableValue } from '../../i18n/localizedContent'
 import {
   deleteUpcomingClass,
@@ -8,25 +8,31 @@ import {
   uploadUpcomingClass,
 } from '../../services/classesApi'
 
+const BenefitRichEditor = lazy(() => import('./BenefitRichEditor'))
+
 function classCopy(item) {
   const english = item?.translations?.en?.benefits || []
   const tamil = item?.translations?.ta?.benefits || []
   return {
     en: editableValue(item, 'title', 'en'),
     ta: editableValue(item, 'title', 'ta'),
-    benefits: english.map((en, index) => ({ en, ta: tamil[index] || '' })),
+    benefits: english.map((en, index) => ({ id: index, en, ta: tamil[index] || '' })),
   }
 }
 
 function translationsFor({ en, ta, benefits }) {
   return JSON.stringify({
-    en: { title: en, benefits: benefits.map(row => row.en.trim()) },
-    ta: { title: ta, benefits: benefits.map(row => row.ta.trim()) },
+    en: { title: en, benefits: benefits.map(row => row.en) },
+    ta: { title: ta, benefits: benefits.map(row => row.ta) },
   })
 }
 
+function hasText(value) {
+  return typeof value === 'string' ? Boolean(value.trim()) : value.ops.some(op => op.insert.trim())
+}
+
 function completeBenefits(rows) {
-  return rows.every(row => row.en.trim() && row.ta.trim())
+  return rows.every(row => hasText(row.en) && hasText(row.ta))
 }
 
 function BenefitEditor({ rows, onChange, disabled }) {
@@ -37,23 +43,23 @@ function BenefitEditor({ rows, onChange, disabled }) {
     <fieldset className="admin-benefits" disabled={disabled}>
       <legend>Class benefits · வகுப்பின் பலன்கள்</legend>
       {rows.map((row, index) => (
-        <div className="admin-benefits__row" key={index}>
+        <div className="admin-benefits__row" key={row.id}>
           <div className="admin-benefits__heading">
             <strong>Benefit {index + 1}</strong>
             <button type="button" aria-label={`Remove benefit ${index + 1}`} onClick={() => onChange(rows.filter((_, i) => i !== index))}>Remove</button>
           </div>
           <div className="admin-i18n-grid">
-            <label className="admin-activities__field">English
-              <textarea lang="en" rows={2} required maxLength={500} value={row.en} onChange={event => update(index, 'en', event.target.value)} />
-            </label>
-            <label className="admin-activities__field" lang="ta">தமிழ்
-              <textarea rows={2} required maxLength={500} value={row.ta} onChange={event => update(index, 'ta', event.target.value)} />
-            </label>
+            <Suspense fallback={<span>Loading editors…</span>}>
+              {['en', 'ta'].map(lang => (
+                <BenefitRichEditor key={lang} lang={lang} number={index + 1} value={row[lang]}
+                  disabled={disabled} onChange={value => update(index, lang, value)} />
+              ))}
+            </Suspense>
           </div>
         </div>
       ))}
       {!completeBenefits(rows) && <small>Fill in both languages or remove the incomplete benefit.</small>}
-      <button className="admin-benefits__add" type="button" disabled={rows.length >= 30} onClick={() => onChange([...rows, { en: '', ta: '' }])}>
+      <button className="admin-benefits__add" type="button" disabled={rows.length >= 30} onClick={() => onChange([...rows, { id: crypto.randomUUID(), en: '', ta: '' }])}>
         + Add benefit {rows.length > 0 && `(${rows.length}/30)`}
       </button>
     </fieldset>

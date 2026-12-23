@@ -36,7 +36,14 @@ test('only admins can publish paired, nonempty class benefits within limits', as
   assert.equal((await request('PUT', titles, { authenticated: false })).status, 401)
   for (const invalid of [
     copy(['Peace'], []), copy(['Peace', 'Focus'], ['அமைதி']), copy([' '], ['அமைதி']),
-    copy(['Peace'], 'அமைதி'), copy(['a'.repeat(501)], ['அமைதி']), copy(Array(31).fill('a'), Array(31).fill('b')),
+    copy(['Peace'], 'அமைதி'), copy(Array(31).fill('a'), Array(31).fill('b')),
+    ...[
+      [], [{ insert: '  \n' }], [{ insert: 'Missing final newline' }],
+      [{ insert: { image: 'embed' } }, { insert: 'Title\n' }],
+      [{ insert: 'Title\n', retain: 1 }],
+      [{ insert: 'Title\n', attributes: { link: 'javascript:alert(1)' } }],
+      [{ insert: 'Title' }, { insert: '\n', attributes: { list: 'invalid' } }],
+    ].map(ops => copy([{ ops }], ['அமைதி'])),
   ]) {
     assert.equal((await request('PUT', invalid)).status, 400)
   }
@@ -78,6 +85,13 @@ test('publish, localize, edit and clear class benefits without replacing the pos
   assert.deepEqual(localizedValue(classes[0], 'benefits', 'ta'), ['மன அமைதி'])
   assert.equal(classes[0].meetingUrl, undefined)
   assert.deepEqual(classes[1].translations, titles)
+  const richCopy = copy(
+    [{ ops: [{ insert: 'Focus '.repeat(1500), attributes: { bold: true } }, { insert: '\n', attributes: { list: 'ordered' } }] }, 'A'.repeat(1500)],
+    [{ ops: [{ insert: 'கவனம் '.repeat(1500), attributes: { italic: true, underline: true } }, { insert: '\n', attributes: { list: 'bullet' } }] }, 'அமைதி'],
+  )
+  assert.equal((await request('PUT', richCopy)).status, 200)
+  const published = await request('GET', null, { authenticated: false })
+  assert.deepEqual(published.classes[0].translations, richCopy)
   const cleared = await request('PUT', copy([], []))
   assert.deepEqual(cleared.upcomingClass.translations, copy([], []))
   assert.equal(cleared.upcomingClass.image, created.upcomingClass.image)
