@@ -139,12 +139,17 @@
 .class-selector__details { display: grid; min-height: 126px; padding: 18px; align-content: space-between; gap: 16px; overflow-wrap: anywhere; }
 .class-benefits { font-size: 14px; line-height: 1.55; color: var(--color-ink); overflow-wrap: anywhere; }
 .class-benefits:lang(ta) { line-height: 1.85; }
-.class-benefits strong { color: #824810; font-size: 13px; }
-.class-benefits ul { display: grid; margin: 7px 0 0; padding: 0; gap: 6px; list-style: none; }
-.class-benefits li { position: relative; padding-left: 21px; white-space: pre-line; }
-.class-benefits li::before { content: '✓'; position: absolute; left: 0; color: #397649; font-weight: 700; }
+.class-benefits > strong { color: #824810; font-size: 13px; }
+.class-selector__details .class-benefits { max-height: min(38svh, 20rem); overflow-y: auto; scrollbar-width: thin; }
+.class-benefits > ul, .class-benefits > details > ul { display: grid; margin: 7px 0 0; padding: 0; gap: 6px; list-style: none; }
+.class-benefits > ul > li, .class-benefits > details > ul > li { position: relative; padding-left: 21px; white-space: pre-wrap; }
+.class-benefits > ul > li::before, .class-benefits > details > ul > li::before { content: '✓'; position: absolute; left: 0; color: #397649; font-weight: 700; }
+.class-benefits li > :is(ol, ul) { margin: 4px 0; padding-inline-start: 1.5em; }
+.class-benefits li > ul { list-style: disc; }
+.class-benefits li > ol { list-style: decimal; }
 .class-benefits summary { padding: 8px 0 4px; cursor: pointer; font-size: 13px; font-weight: 700; color: #824810; }
-.class-preview-modal__footer > div { min-width: 0; overflow-wrap: anywhere; }
+.class-preview-modal__footer > div { min-width: 0; overflow-wrap: anywhere; align-self: flex-start; }
+.class-preview-modal__footer > button { flex-shrink: 0; }
 .class-preview-modal__footer .class-benefits { margin-top: 12px; }
 .class-selector__details h3 { margin: 0; color: var(--color-ink); font-size: 18px; font-weight: 700; line-height: 1.35; }
 .class-selector__fee { display: grid; gap: 5px; color: var(--color-muted); font-size: 12px; }

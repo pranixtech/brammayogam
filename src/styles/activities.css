@@ -37,12 +37,12 @@
 .admin-classes__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .admin-classes__card { overflow: hidden; border: 1px solid var(--color-line); background: #fffdf8; }
 .admin-classes__card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.admin-classes__card > div { display: grid; min-height: 64px; padding: 14px 16px; gap: 12px; }
+.admin-classes__card > div { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 64px; padding: 14px 16px; gap: 12px; }
 .admin-classes__card strong { color: var(--color-ink); font-size: 14px; line-height: 1.4; }
 .admin-classes__fee-summary { margin: 0; color: var(--color-wine); font-size: 13px; font-weight: 700; line-height: 1.5; }
 .admin-classes__refund-option { display: flex; min-height: 38px; align-items: center; color: var(--color-ink); font-size: 12px; font-weight: 700; gap: 9px; }
 .admin-classes__refund-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-saffron); }
-.admin-classes__card button { padding: 7px 10px; border: 1px solid rgba(164, 61, 44, 0.28); border-radius: 3px; background: transparent; color: #a43d2c; cursor: pointer; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.admin-classes__card button:not(:where(.ql-toolbar *)) { padding: 7px 10px; border: 1px solid rgba(164, 61, 44, 0.28); border-radius: 3px; background: transparent; color: #a43d2c; cursor: pointer; font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .admin-classes__card button:disabled { cursor: wait; opacity: 0.55; }
 .admin-classes__meeting-link { display: grid; gap: 6px; color: var(--color-muted); font-size: 9px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
 .admin-classes__meeting-link input { width: 100%; min-width: 0; height: 38px; padding: 0 9px; border: 1px solid var(--color-line); background: #fff; color: var(--color-ink); font: 12px var(--font-body); letter-spacing: normal; text-transform: none; }
@@ -55,9 +55,17 @@
 .admin-benefits__row { min-width: 0; display: grid; gap: 8px; }
 .admin-benefits__row + .admin-benefits__row { padding-top: 10px; border-top: 1px solid var(--color-line); }
 .admin-benefits__heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
-.admin-benefits .admin-activities__field { min-width: 0; gap: 5px; color: var(--color-muted); }
-.admin-benefits textarea { resize: vertical; padding: 8px 10px; font-size: 14px; line-height: 1.6; }
-.admin-benefits button { min-height: 36px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--color-line); background: white; color: #963d28; font-size: 12px; font-weight: 700; text-transform: none; cursor: pointer; }
+.admin-benefits .admin-activities__field { min-width: 0; gap: 7px; align-content: start; color: var(--color-muted); }
+.admin-benefits .quill { min-width: 0; overflow: hidden; border-radius: 8px; background: white; color: var(--color-ink); font-weight: 400; letter-spacing: normal; }
+.admin-benefits .quill:focus-within { outline: 2px solid var(--color-saffron); outline-offset: 2px; }
+.admin-benefits .ql-toolbar.ql-snow { display: flex; flex-wrap: wrap; row-gap: 4px; padding: 6px; background: #fffdf8; border: 1px solid #decebe; border-radius: 8px 8px 0 0; }
+.admin-benefits .ql-toolbar.ql-snow .ql-formats { display: flex; flex-wrap: wrap; margin-right: 6px; }
+.admin-benefits .ql-toolbar.ql-snow button { width: 34px; height: 34px; padding: 7px; border-radius: 5px; }
+.admin-benefits .ql-toolbar.ql-snow button.ql-active { background: #fae6c6; }
+.admin-benefits .ql-container.ql-snow { height: clamp(280px, 34vh, 440px); min-height: 220px; overflow: auto; resize: vertical; border: 1px solid #decebe; border-radius: 0 0 8px 8px; font: 16px var(--font-body); }
+.admin-benefits .ql-editor { padding: 14px 16px; line-height: 1.75; overflow-wrap: anywhere; }
+.admin-benefits .ql-editor strong { font-size: inherit; line-height: inherit; }
+.admin-benefits__heading button, .admin-benefits > button { min-height: 36px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--color-line); background: white; color: #963d28; font-size: 12px; font-weight: 700; text-transform: none; cursor: pointer; }
 .admin-benefits .admin-benefits__add { justify-self: start; color: #774610; border-color: var(--color-saffron); }
 .admin-benefits button:hover:not(:disabled) { background: #f9eedc; }
 .admin-benefits small { font-size: 12px; line-height: 1.5; color: #963d28; }

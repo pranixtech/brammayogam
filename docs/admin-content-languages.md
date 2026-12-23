@@ -2,7 +2,7 @@
 
 Admin text is stored separately under `translations.en` and `translations.ta`.
 The public language selector switches titles, descriptions, captions, alt text,
-quotes and Deeksha benefits without reloading the page. Class and Deeksha titles
+quotes, class benefits and Deeksha benefits without reloading the page. Class and Deeksha titles
 also follow the selected language in account dashboards and payment checkout.
 
 ## Editing content
@@ -14,6 +14,11 @@ also follow the selected language in account dashboards and payment checkout.
 - Required titles must be provided in both languages. For an optional text field,
   supply both versions or leave both empty. Deeksha benefits accept up to 30
   entries per language, each at most 500 characters.
+- In Upcoming Classes, add up to 30 English and Tamil benefit pairs. Each
+  editor supports bold, italics, underline, strikethrough and lists. Drag the
+  bottom edge to increase the writing area. There is no character limit per
+  benefit. The combined class translations and formatting must fit in 10 MB.
+  Remove a pair and save the class to delete that benefit in both languages.
 - Existing single-language records continue to display their original text until
   translations are entered. Editors leave the missing translation empty rather
   than presenting the original as a translation. No automatic translation service

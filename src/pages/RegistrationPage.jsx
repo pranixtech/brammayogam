@@ -4,6 +4,7 @@ import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { checkRegistrationPayment, confirmRegistrationPayment, createRegistrationPaymentOrder } from '../services/submissionsApi'
 import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
+import { ClassBenefit } from '../components/ClassBenefit'
 import { formatPaymentAmount } from '../utils/paymentAmount'
 import { clearPaymentAttempt, readPaymentAttempt, savePaymentAttempt } from '../utils/paymentAttempt'
 import { getUpcomingClasses, subscribeToUpcomingClasses } from '../services/classesApi'
@@ -78,11 +79,11 @@ function ClassBenefits({ item, preview = false }) {
   return (
     <div className="class-benefits" lang={language}>
       <strong>{t('forms.classBenefits')}</strong>
-      <ul>{visible.map((text, index) => <li key={index}>{text}</li>)}</ul>
+      <ul>{visible.map((value, index) => <li key={index}><ClassBenefit value={value} /></li>)}</ul>
       {benefits.length > visible.length && (
         <details>
           <summary>{t('forms.moreBenefits')} (+{benefits.length - visible.length})</summary>
-          <ul>{benefits.slice(visible.length).map((text, index) => <li key={index}>{text}</li>)}</ul>
+          <ul>{benefits.slice(visible.length).map((value, index) => <li key={index}><ClassBenefit value={value} /></li>)}</ul>
         </details>
       )}
     </div>

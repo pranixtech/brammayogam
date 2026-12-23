@@ -11,11 +11,33 @@ import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 
 const router = Router()
+
+// Older benefits are plain strings. New ones contain a Quill document with
+// text inserts only. Reject embeds, edit operations and unknown formatting.
+function cleanClassBenefit(value) {
+  if (typeof value === 'string') return value.trim()
+  if (!Array.isArray(value?.ops)) return null
+  let hasText = false
+  for (const op of value.ops) {
+    if (typeof op?.insert !== 'string' || !op.insert || Object.keys(op).some(key => !['insert', 'attributes'].includes(key))) return null
+    if (op.insert.trim()) hasText = true
+    if (op.attributes === undefined) continue
+    if (!op.attributes || typeof op.attributes !== 'object' || Array.isArray(op.attributes)) return null
+    for (const [key, format] of Object.entries(op.attributes)) {
+      if (key === 'list' && ['ordered', 'bullet'].includes(format) && /^\n+$/.test(op.insert)) continue
+      if (['bold', 'italic', 'underline', 'strike'].includes(key) && format === true) continue
+      return null
+    }
+  }
+  if (!hasText || !value.ops.at(-1).insert.endsWith('\n')) return null
+  return { ops: value.ops }
+}
+
 const classFields = {
   title: { required: true, maxLength: 120 },
-  benefits: { type: 'list', paired: true, maxItems: 30, maxLength: 500 },
+  benefits: { type: 'list', paired: true, maxItems: 30, cleanItem: cleanClassBenefit },
 }
-const translationError = 'Enter both class titles and a matching English and Tamil version of each benefit (up to 30 benefits, 500 characters each).'
+const translationError = 'Enter both class titles and a matching English and Tamil version of each benefit (up to 30 benefits).'
 const allowedImages = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -27,7 +49,7 @@ const upload = multer({
     destination: config.uploadDirectory,
     filename: (_request, file, callback) => callback(null, `${crypto.randomUUID()}${allowedImages[file.mimetype]}`),
   }),
-  limits: { fileSize: config.maxUploadBytes, files: 1 },
+  limits: { fileSize: config.maxUploadBytes, fieldSize: 10 * 1024 * 1024, files: 1 },
   fileFilter: (_request, file, callback) => callback(null, Boolean(allowedImages[file.mimetype])),
 })
 
@@ -286,6 +308,7 @@ router.delete('/admin/upcoming-classes/:id', authenticateAdmin, async (request, 
 
 router.use((error, _request, response, next) => {
   if (error instanceof multer.MulterError) {
+    if (error.code === 'LIMIT_FIELD_VALUE') return response.status(400).json({ message: 'The combined class text and formatting must fit within 10 MB.' })
     if (error.code === 'LIMIT_FILE_SIZE') return response.status(400).json({ message: 'Class images must be 10 MB or smaller.' })
     return response.status(400).json({ message: error.message })
   }

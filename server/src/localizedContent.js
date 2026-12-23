@@ -23,12 +23,14 @@ export function cleanTranslations(value, fields) {
       if (options.type === 'list') {
         if (localized[key] !== undefined && !Array.isArray(localized[key])) return null
         const raw = localized[key] || []
-        if (raw.length > (options.maxItems ?? 30) || raw.some((item) => typeof item !== 'string' || item.trim().length > (options.maxLength ?? 500))) return null
-        const list = raw
-          .map((item) => String(item ?? '').trim().slice(0, options.maxLength ?? 500))
-          .filter(Boolean)
-          .slice(0, options.maxItems ?? 30)
-        if (options.paired && list.length !== raw.length) return null
+        if (raw.length > (options.maxItems ?? 30)) return null
+        const list = []
+        for (const item of raw) {
+          const cleaned = options.cleanItem ? options.cleanItem(item) : typeof item === 'string' ? item.trim() : null
+          if (cleaned == null || (options.paired && !cleaned)) return null
+          if (!options.cleanItem && cleaned.length > (options.maxLength ?? 500)) return null
+          if (cleaned) list.push(cleaned)
+        }
         translations[language][key] = list
         if (options.required && !list.length) return null
         continue
