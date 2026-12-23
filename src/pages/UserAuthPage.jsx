@@ -4,7 +4,7 @@ import { getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumbe
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { useLanguage } from '../i18n/useLanguage'
-import { clearFirebaseGoogleSession, getFirebaseGoogleIdToken } from '../services/firebaseGoogleAuth'
+import { getFirebaseGoogleIdToken } from '../services/firebaseGoogleAuth'
 import { completeFirebaseGoogleAuth, getUserSession, loginUser, requestUserOtp, verifyUserOtp } from '../services/userAuthApi'
 
 function getSafeReturnTo(value) {
@@ -33,11 +33,10 @@ export function UserAuthPage({ mode }) {
   const location = useLocation()
   const { language } = useLanguage()
   const returnTo = useMemo(() => getSafeReturnTo(new URLSearchParams(location.search).get('returnTo')), [location.search])
-  const [fullName, setFullName] = useState('')
+  const [usePassword, setUsePassword] = useState(false)
   const [phone, setPhone] = useState('')
   const [whatsappNumber, setWhatsappNumber] = useState('')
   const [whatsappDialCountry, setWhatsappDialCountry] = useState('IN')
-  const [whatsappSameAsPhone, setWhatsappSameAsPhone] = useState(true)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -86,7 +85,7 @@ export function UserAuthPage({ mode }) {
     }
     setIsSubmitting(true)
     try {
-      const payload = await requestUserOtp({ phone, purpose: isResetting ? 'LOGIN' : 'REGISTER', fullName, email, city, country, password })
+      const payload = await requestUserOtp({ phone, password })
       setChallengeId(payload.challengeId)
       setDeliveryDestination(payload.destination ?? payload.phone)
       setDevOtp(payload.devOtp ?? '')
@@ -103,13 +102,7 @@ export function UserAuthPage({ mode }) {
     setError('')
     setIsSubmitting(true)
     try {
-      await verifyUserOtp({
-        challengeId,
-        otp,
-        whatsappNumber: isRegistering
-          ? (whatsappSameAsPhone ? deliveryDestination : whatsappNumber)
-          : undefined,
-      })
+      await verifyUserOtp({ challengeId, otp })
       navigate(returnTo, { replace: true })
     } catch (verificationError) {
       setError(verificationError.message)
@@ -132,24 +125,36 @@ export function UserAuthPage({ mode }) {
     }
   }
 
-  const continueWithGoogle = async (googleMode) => {
+  const continueWithGoogle = async () => {
     setError('')
     setIsSubmitting(true)
     try {
-      const googleAccount = await getFirebaseGoogleIdToken()
-      if (googleMode === 'REGISTER') {
-        setGoogleRegistration(googleAccount)
-      } else {
-        await completeFirebaseGoogleAuth({ idToken: googleAccount.idToken, mode: googleMode })
-        await clearFirebaseGoogleSession()
+      const idToken = await getFirebaseGoogleIdToken()
+      const result = await completeFirebaseGoogleAuth({ idToken, mode: 'CONTINUE' })
+      if (result.needsRegistration) {
+        setGoogleRegistration({ ...result.profile, idToken })
+      } else if (result.user) {
         navigate(returnTo, { replace: true })
+      } else {
+        setError('Unable to check your account. Please try again.')
       }
     } catch (googleError) {
-      await clearFirebaseGoogleSession()
       setError(googleError.message)
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const cancelGoogleRegistration = () => {
+    setGoogleRegistration(null)
+    setCity('')
+    setCountry('IN')
+    setWhatsappDialCountry('IN')
+    setWhatsappNumber('')
+    setPassword('')
+    setConfirmPassword('')
+    setShowPassword(false)
+    setError('')
   }
 
   const completeGoogleRegistration = async (event) => {
@@ -186,22 +191,13 @@ export function UserAuthPage({ mode }) {
         whatsappNumber: parsedWhatsappNumber.number,
         password,
       })
-      await clearFirebaseGoogleSession()
       navigate(returnTo, { replace: true })
     } catch (googleError) {
+      if (googleError.status === 401 || googleError.status === 409) cancelGoogleRegistration()
       setError(googleError.message)
     } finally {
       setIsSubmitting(false)
     }
-  }
-
-  const cancelGoogleRegistration = async () => {
-    await clearFirebaseGoogleSession()
-    setGoogleRegistration(null)
-    setWhatsappNumber('')
-    setPassword('')
-    setConfirmPassword('')
-    setError('')
   }
 
   const updateCountry = (nextCountry) => {
@@ -221,29 +217,37 @@ export function UserAuthPage({ mode }) {
     if (selectedCity) updateCountry(selectedCity.countryCode)
   }
 
-  const switchPath = isRegistering || isResetting ? '/login' : '/register'
-  const switchLabel = isRegistering || isResetting ? 'Back to login' : 'New here? Create an account'
-  const switchHref = `${switchPath}${returnTo !== '/dashboard' ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`
+  const returnQuery = returnTo !== '/dashboard' ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
   const isIndianRegistration = country === 'IN'
+  const showGoogle = !isResetting && !googleRegistration && !usePassword
 
   return (
     <section className="user-auth-page">
       <div className="user-auth-page__glow" aria-hidden="true" />
       <div className="user-auth-card">
         <p className="section-kicker">Brahmam Foundation</p>
-        <h1>{isRegistering ? 'Create your account' : isResetting ? 'Set your password' : 'Welcome back'}</h1>
+        <h1>{googleRegistration ? 'Complete your profile' : isResetting ? 'Set your password' : isRegistering ? 'Create your account' : 'Welcome back'}</h1>
         <p className="user-auth-card__intro">
-          {isRegistering
-            ? googleRegistration
-              ? 'Your Google account is verified. Complete your contact details and create your password.'
-              : isIndianRegistration
-              ? 'Create a password, then verify your Indian mobile number with a six-digit SMS OTP.'
-              : 'Verify your Google account, then complete your location and WhatsApp details.'
-            : isResetting ? 'Verify the Indian mobile number on your account with an SMS OTP to set a new password.'
-              : 'Sign in using the mobile number or email address linked to your account, together with your password.'}
+          {googleRegistration ? 'Add your contact details and create a password for Brahmam Foundation.'
+            : isResetting ? 'Verify the Indian mobile number on your account with an SMS code to set a new password.'
+            : usePassword ? 'Enter the mobile number or email address linked to your account.'
+            : 'Choose your Google account. If you’re already registered, you’ll sign in right away.'}
         </p>
 
-        {!isRegistering && !isResetting ? (
+        {showGoogle ? (
+          <div className="user-auth-form">
+            <button className="user-auth-form__google" disabled={isSubmitting} type="button" onClick={continueWithGoogle}>
+              <GoogleMark />
+              {isSubmitting ? 'Checking your account…' : isRegistering ? 'Sign up with Google' : 'Sign in with Google'}
+            </button>
+            <p className="user-auth-form__privacy-note">New here? You’ll add your details after Google verifies your email.</p>
+            {error && <p className="user-auth-message user-auth-message--error" role="alert">{error}</p>}
+            {!isRegistering && (
+              <button type="button" className="user-auth-form__secondary" disabled={isSubmitting}
+                onClick={() => { setUsePassword(true); setError('') }}>Sign in with an existing password</button>
+            )}
+          </div>
+        ) : usePassword ? (
           <form className="user-auth-form" onSubmit={login}>
             <label>
               Mobile number or email address
@@ -258,11 +262,10 @@ export function UserAuthPage({ mode }) {
             </label>
             {error && <p className="user-auth-message user-auth-message--error" role="alert">{error}</p>}
             <button className="user-auth-form__submit" disabled={isSubmitting} type="submit">{isSubmitting ? 'Signing in…' : 'Log in'}</button>
-            <Link className="user-auth-form__secondary" to={`/reset-password${returnTo !== '/dashboard' ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`}>Forgot or need to set a password?</Link>
-            <div className="user-auth-form__divider"><span>or</span></div>
-            <button className="user-auth-form__google" disabled={isSubmitting} type="button" onClick={() => continueWithGoogle('LOGIN')}>
-              <GoogleMark />
-              Continue with Google
+            <Link className="user-auth-form__secondary" to={`/reset-password${returnQuery}`}>Forgot or need to set a password?</Link>
+            <button className="user-auth-form__secondary" disabled={isSubmitting} type="button"
+              onClick={() => { setUsePassword(false); setPassword(''); setShowPassword(false); setError('') }}>
+              Back to Google sign-in
             </button>
           </form>
         ) : isResetting && !challengeId ? (
@@ -288,53 +291,24 @@ export function UserAuthPage({ mode }) {
             </label>
             {error && <p className="user-auth-message user-auth-message--error" role="alert">{error}</p>}
           </form>
-        ) : !challengeId ? (
-          <form className="user-auth-form" onSubmit={isIndianRegistration && !googleRegistration ? requestCode : completeGoogleRegistration}>
-            {isIndianRegistration && !googleRegistration && (
-              <>
-                <label>
-                  Full name
-                  <input autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} minLength="2" maxLength="120" required />
-                </label>
-                <label>
-                  Email address
-                  <input type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} maxLength="254" required />
-                  <small>You can use this email address to log in later.</small>
-                </label>
-                <label>
-                  Password
-                  <span className="user-auth-form__password-row">
-                    <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength="8" maxLength="128" required />
-                    <button type="button" onClick={() => setShowPassword((current) => !current)}>{showPassword ? 'Hide' : 'Show'}</button>
-                  </span>
-                  <small>Use at least 8 characters.</small>
-                </label>
-                <label>
-                  Confirm password
-                  <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength="8" maxLength="128" required />
-                </label>
-              </>
-            )}
-            {googleRegistration && (
-              <div className="user-auth-card__google-profile" role="status">
-                <GoogleMark />
-                <span>
-                  <small>Verified Google account</small>
-                  <strong>{googleRegistration.fullName || 'Google user'}</strong>
-                  <em>{googleRegistration.email}</em>
-                </span>
-              </div>
-            )}
-            <div className={`user-auth-form__location${!isIndianRegistration && !googleRegistration ? ' user-auth-form__location--country-only' : ''}`}>
-              {(isIndianRegistration || googleRegistration) && (
-                <label>
-                  City
-                  <input autoComplete="address-level2" list="user-auth-city-options" maxLength="100" placeholder="Select or enter your city" value={city} onChange={updateCity} required />
-                  <datalist id="user-auth-city-options">
-                    {CITY_OPTIONS.map(({ name, countryCode }) => <option value={name} label={getCountryName(countryCode, language)} key={`${countryCode}-${name}`} />)}
-                  </datalist>
-                </label>
-              )}
+        ) : googleRegistration ? (
+          <form className="user-auth-form" onSubmit={completeGoogleRegistration}>
+            <div className="user-auth-card__google-profile" role="status">
+              <GoogleMark />
+              <span>
+                <small>Verified Google account</small>
+                <strong>{googleRegistration.fullName || 'Google user'}</strong>
+                <em>{googleRegistration.email}</em>
+              </span>
+            </div>
+            <div className="user-auth-form__location">
+              <label>
+                City
+                <input autoComplete="address-level2" list="user-auth-city-options" maxLength="100" placeholder="Select or enter your city" value={city} onChange={updateCity} required />
+                <datalist id="user-auth-city-options">
+                  {CITY_OPTIONS.map(({ name, countryCode }) => <option value={name} label={getCountryName(countryCode, language)} key={`${countryCode}-${name}`} />)}
+                </datalist>
+              </label>
               <label>
                 Country
                 <select value={country} autoComplete="country" onChange={(event) => updateCountry(event.target.value)} required>
@@ -343,64 +317,36 @@ export function UserAuthPage({ mode }) {
                 </select>
               </label>
             </div>
-            {googleRegistration ? (
-              <div className="user-auth-card__foreign-registration">
-                <label>
-                  WhatsApp number *
-                  <span className="user-auth-form__phone-row">
-                    <select aria-label="WhatsApp country code" value={whatsappDialCountry} onChange={(event) => setWhatsappDialCountry(event.target.value)}>
-                      {callingCodeOptions.map(({ code, callingCode }) => (
-                        <option value={code} key={code}>{getCountryFlag(code)} +{callingCode} {code}</option>
-                      ))}
-                    </select>
-                    <input type="tel" inputMode="tel" autoComplete="tel-national" placeholder={isIndianRegistration ? '98765 43210' : 'Mobile number'} value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} maxLength="30" required />
-                  </span>
-                  <small>This number is required for class and Deeksha communication.</small>
-                </label>
-                <label>
-                  Create password *
-                  <span className="user-auth-form__password-row">
-                    <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength="8" maxLength="128" required />
-                    <button type="button" onClick={() => setShowPassword((current) => !current)}>{showPassword ? 'Hide' : 'Show'}</button>
-                  </span>
-                  <small>Use at least 8 characters. You can use this password with your Google email to log in.</small>
-                </label>
-                <label>
-                  Confirm password *
-                  <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength="8" maxLength="128" required />
-                </label>
-                <button className="user-auth-form__submit" disabled={isSubmitting} type="submit">
-                  {isSubmitting ? 'Creating account…' : 'Complete registration'}
-                </button>
-                <button className="user-auth-form__secondary" disabled={isSubmitting} type="button" onClick={cancelGoogleRegistration}>Use another Google account</button>
-              </div>
-            ) : isIndianRegistration ? (
-              <>
-                <label>
-                  Indian mobile number
-                  <span className="user-auth-form__otp-row">
-                    <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(event) => setPhone(event.target.value)} required />
-                    <button className="user-auth-form__send" disabled={isSubmitting} type="submit">{isSubmitting ? 'Sending…' : 'Send OTP'}</button>
-                  </span>
-                  <small>The six-digit verification code will be sent as a normal SMS.</small>
-                </label>
-                <div className="user-auth-form__divider"><span>or register with</span></div>
-                <button className="user-auth-form__google" disabled={isSubmitting} type="button" onClick={() => continueWithGoogle('REGISTER')}>
-                  <GoogleMark />
-                  Continue with Google
-                </button>
-                <p className="user-auth-form__privacy-note">Google verifies your email. You will create your account password in the next step.</p>
-              </>
-            ) : country ? (
-              <div className="user-auth-card__foreign-registration">
-                <p>Use Google to verify your name and email. You will add your contact details and create a password in the next step.</p>
-                <button className="user-auth-form__google" disabled={isSubmitting} type="button" onClick={() => continueWithGoogle('REGISTER')}>
-                  <GoogleMark />
-                  Continue with Google
-                </button>
-                <p>Brahmam Foundation does not receive your Google password.</p>
-              </div>
-            ) : null}
+            <div className="user-auth-card__profile-fields">
+              <label>
+                WhatsApp number *
+                <span className="user-auth-form__phone-row">
+                  <select aria-label="WhatsApp country code" value={whatsappDialCountry} onChange={(event) => setWhatsappDialCountry(event.target.value)}>
+                    {callingCodeOptions.map(({ code, callingCode }) => (
+                      <option value={code} key={code}>{getCountryFlag(code)} +{callingCode} {code}</option>
+                    ))}
+                  </select>
+                  <input type="tel" inputMode="tel" autoComplete="tel-national" placeholder={isIndianRegistration ? '98765 43210' : 'Mobile number'} value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} maxLength="30" required />
+                </span>
+                <small>This number is required for class and Deeksha communication.</small>
+              </label>
+              <label>
+                Create password *
+                <span className="user-auth-form__password-row">
+                  <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength="8" maxLength="128" required />
+                  <button type="button" onClick={() => setShowPassword((current) => !current)}>{showPassword ? 'Hide' : 'Show'}</button>
+                </span>
+                <small>Use at least 8 characters. You can use this password with your Google email to log in.</small>
+              </label>
+              <label>
+                Confirm password *
+                <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength="8" maxLength="128" required />
+              </label>
+              <button className="user-auth-form__submit" disabled={isSubmitting} type="submit">
+                {isSubmitting ? 'Creating account…' : 'Complete registration'}
+              </button>
+              <button className="user-auth-form__secondary" disabled={isSubmitting} type="button" onClick={cancelGoogleRegistration}>Use another Google account</button>
+            </div>
             {error && <p className="user-auth-message user-auth-message--error" role="alert">{error}</p>}
           </form>
         ) : (
@@ -416,44 +362,18 @@ export function UserAuthPage({ mode }) {
               Verification code
               <input className="user-auth-form__otp" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength="6" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} required autoFocus />
             </label>
-            {isRegistering && (
-              <fieldset className="user-auth-form__whatsapp">
-                <legend>WhatsApp number *</legend>
-                <label className="user-auth-form__same-number">
-                  <input
-                    type="checkbox"
-                    checked={whatsappSameAsPhone}
-                    onChange={(event) => setWhatsappSameAsPhone(event.target.checked)}
-                  />
-                  <span>My WhatsApp number is the same as my SMS-verified mobile number.</span>
-                </label>
-                {whatsappSameAsPhone ? (
-                  <p>The verified number {deliveryDestination} will be saved as your WhatsApp number.</p>
-                ) : (
-                  <label>
-                    Enter your WhatsApp number
-                    <input
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      placeholder="Include country code, for example +91 98765 43210"
-                      value={whatsappNumber}
-                      onChange={(event) => setWhatsappNumber(event.target.value)}
-                      required
-                    />
-                    <small>This number is required for class and Deeksha communication.</small>
-                  </label>
-                )}
-              </fieldset>
-            )}
             {devOtp && <p className="user-auth-message user-auth-message--development">Local development code: <strong>{devOtp}</strong></p>}
             {error && <p className="user-auth-message user-auth-message--error" role="alert">{error}</p>}
-            <button className="user-auth-form__submit" disabled={isSubmitting || otp.length !== 6 || (isRegistering && !whatsappSameAsPhone && !whatsappNumber.trim())} type="submit">{isSubmitting ? 'Verifying…' : 'Verify and continue'}</button>
+            <button className="user-auth-form__submit" disabled={isSubmitting || otp.length !== 6} type="submit">{isSubmitting ? 'Verifying…' : 'Verify and continue'}</button>
             <button className="user-auth-form__secondary" type="button" onClick={() => { setChallengeId(''); setOtp(''); setError('') }}>Use a different mobile number</button>
           </form>
         )}
 
-        <Link className="user-auth-card__switch" to={switchHref}>{switchLabel}</Link>
+        {(isResetting || (isRegistering && showGoogle && !isSubmitting)) && (
+          <Link className="user-auth-card__switch" to={`/login${returnQuery}`}>
+            {isResetting ? 'Back to login' : 'Already registered? Sign in'}
+          </Link>
+        )}
       </div>
     </section>
   )

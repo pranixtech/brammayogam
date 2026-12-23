@@ -26,21 +26,13 @@ export async function getFirebaseGoogleIdToken() {
   provider.setCustomParameters({ prompt: 'select_account' })
   try {
     const credential = await authModule.signInWithPopup(auth, provider)
-    return {
-      idToken: await credential.user.getIdToken(true),
-      fullName: credential.user.displayName ?? '',
-      email: credential.user.email ?? '',
-    }
+    return await credential.user.getIdToken(true)
   } catch (error) {
     if (error.code === 'auth/popup-closed-by-user') throw new Error('Google sign-in was cancelled.', { cause: error })
     if (error.code === 'auth/popup-blocked') throw new Error('Allow pop-ups for this site, then try Google sign-in again.', { cause: error })
     if (error.code === 'auth/unauthorized-domain') throw new Error('This website domain is not authorized in Firebase Authentication.', { cause: error })
     throw new Error('Google sign-in could not be completed. Please try again.', { cause: error })
+  } finally {
+    await authModule.signOut(auth).catch(() => undefined)
   }
-}
-
-export async function clearFirebaseGoogleSession() {
-  if (!authContextPromise) return
-  const { auth, authModule } = await authContextPromise
-  await authModule.signOut(auth).catch(() => undefined)
 }

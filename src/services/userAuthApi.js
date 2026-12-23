@@ -1,18 +1,18 @@
 import { request } from './apiClient'
 
-export function requestUserOtp({ phone, purpose, fullName, email, city, country, password }) {
+export function requestUserOtp({ phone, password }) {
   return request('/api/auth/otp/request', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone, purpose, fullName, email, city, country, password }),
+    body: JSON.stringify({ phone, password, purpose: 'LOGIN' }),
   })
 }
 
-export async function verifyUserOtp({ challengeId, otp, whatsappNumber }) {
+export async function verifyUserOtp({ challengeId, otp }) {
   const result = await request('/api/auth/otp/verify', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ challengeId, otp, whatsappNumber }),
+    body: JSON.stringify({ challengeId, otp }),
   })
   notifyAuthChanged()
   return result
@@ -28,7 +28,7 @@ export async function completeFirebaseGoogleAuth({ idToken, mode, city, country,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ idToken, mode, city, country, whatsappNumber, password }),
   })
-  notifyAuthChanged()
+  if (result.user) notifyAuthChanged()
   return result
 }
 

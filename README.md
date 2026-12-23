@@ -49,9 +49,11 @@ PostgreSQL data, including class registrations and feedback, and uploaded media 
 
 The Annathanam section accepts direct UPI and bank-transfer donations without a payment gateway. Configure the organization UPI ID and bank account details in **Admin → Donations**. Donation confirmations are stored as `PENDING`; an authenticated admin must compare the submitted UTR with the bank transaction before marking it `VERIFIED` or `REJECTED`. The application never stores UPI PINs, bank-login credentials or card details.
 
-## OTP configuration
+## Account registration and recovery
 
-User registration uses a six-digit OTP delivered by normal SMS through BlackSMS for Indian mobile numbers. Foreign-user registration and Google login use Firebase Authentication with Google. Add the following server-side values to `.env` before starting Docker:
+All new accounts start with Google through Firebase Authentication. Returning users sign in directly. New users complete their city, country, WhatsApp number and account password before a session starts. Existing members can still sign in with a password. BlackSMS only handles password recovery for accounts with an Indian mobile number.
+
+Add the following server-side values to `.env` before starting Docker:
 
 ```env
 BLACKSMS_API_KEY=your-blacksms-api-key
@@ -60,7 +62,7 @@ BLACKSMS_SMS_ROUTE=1
 FIREBASE_PROJECT_ID=brahmam-foundation
 ```
 
-In Firebase Console, enable **Authentication → Sign-in method → Google**, and add `brahmamfoundation.in` under **Authentication → Settings → Authorized domains**. The Firebase web configuration is public project identification, while the API verifies every Firebase ID token using Google's public certificates before creating a local session. User account registration and password-reset verification use BlackSMS SMS exclusively for Indian accounts. Twilio settings, if present in an older environment file, are ignored by this authentication flow.
+In Firebase Console, enable **Authentication → Sign-in method → Google**, and add `brahmamfoundation.in` under **Authentication → Settings → Authorized domains**. The Firebase web configuration is public project identification, while the API verifies every Firebase ID token using Google's public certificates before creating a local session. Twilio settings, if present in an older environment file, are ignored by this authentication flow.
 
 ## Razorpay class payments
 
