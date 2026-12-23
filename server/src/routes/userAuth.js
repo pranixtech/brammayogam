@@ -57,7 +57,7 @@ const googleSignInLimiter = rateLimit({
 function normalizePhone(value) {
   let digits = String(value ?? '').replace(/\D/g, '')
   if (digits.startsWith('0')) digits = digits.slice(1)
-  if (digits.length === 10) digits = `91${digits}`
+  if (digits.length === 10 && !String(value).trim().startsWith('+')) digits = `91${digits}`
   return digits.length >= 8 && digits.length <= 15 ? digits : null
 }
 
@@ -239,7 +239,7 @@ async function verifyFirebaseGoogleToken(idToken) {
 
 router.post('/auth/firebase/google', googleSignInLimiter, async (request, response, next) => {
   const mode = String(request.body?.mode ?? '').trim().toUpperCase()
-  if (!['LOGIN', 'REGISTER'].includes(mode)) {
+  if (!['CONTINUE', 'LOGIN', 'REGISTER'].includes(mode)) {
     return response.status(400).json({ message: 'Choose Google login or registration.' })
   }
 
@@ -289,8 +289,15 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
       }
 
       const existing = byFirebase.rows[0] || byEmail.rows[0]
+      if (existing?.firebase_uid && existing.firebase_uid !== identity.sub) {
+        throw Object.assign(new Error('This email is already linked to a different Google account.'), { statusCode: 409 })
+      }
       if (existing?.is_blocked) throw blockedAccountError(existing.blocked_reason)
-      if (!existing && mode !== 'REGISTER') {
+      if (!existing && mode === 'CONTINUE') {
+        await client.query('COMMIT')
+        return response.json({ needsRegistration: true, profile: { fullName, email } })
+      }
+      if (!existing && mode === 'LOGIN') {
         throw Object.assign(new Error('No account is linked to this Google email. Register first.'), { statusCode: 404 })
       }
 
@@ -300,15 +307,10 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
               SET firebase_uid = $1,
                   email = $2,
                   email_verified_at = COALESCE(email_verified_at, NOW()),
-                  whatsapp_number = CASE WHEN $3 = 'REGISTER' THEN $4 ELSE whatsapp_number END,
-                  city = CASE WHEN $3 = 'REGISTER' THEN $5 ELSE city END,
-                  country = CASE WHEN $3 = 'REGISTER' THEN $6 ELSE country END,
-                  password_hash = CASE WHEN $3 = 'REGISTER' THEN $7 ELSE password_hash END,
-                  password_salt = CASE WHEN $3 = 'REGISTER' THEN $8 ELSE password_salt END,
                   updated_at = NOW()
-            WHERE id = $9
+            WHERE id = $3
             RETURNING id, full_name, phone, whatsapp_number, email, created_at`,
-          [identity.sub, email, mode, whatsappNumber, city || null, country || null, passwordHash, passwordSalt, existing.id],
+          [identity.sub, email, existing.id],
         )
         user = updated.rows[0]
       } else {
@@ -347,6 +349,7 @@ router.post('/auth/firebase/google', googleSignInLimiter, async (request, respon
       },
     })
   } catch (error) {
+    if (error.code === '23505') return response.status(409).json({ message: 'Account details have changed. Continue with Google again.' })
     if (error.statusCode) return response.status(error.statusCode).json({ code: error.code, message: error.message })
     if (['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(error.name)) {
       return response.status(401).json({ message: 'Google sign-in token is invalid or expired.' })
@@ -359,41 +362,27 @@ router.post('/auth/otp/request', otpRequestLimiter, async (request, response, ne
   const phone = normalizePhone(request.body?.phone)
   const verificationMethod = String(request.body?.verificationMethod ?? 'SMS').trim().toUpperCase()
   const purpose = String(request.body?.purpose ?? '').trim().toUpperCase()
-  const fullName = purpose === 'REGISTER' ? cleanName(request.body?.fullName) : ''
-  const password = ['REGISTER', 'LOGIN'].includes(purpose) ? cleanPassword(request.body?.password) : ''
-  const city = purpose === 'REGISTER' ? cleanCity(request.body?.city) : ''
-  const country = purpose === 'REGISTER' ? String(request.body?.country ?? '').trim().toUpperCase() : ''
-  const emailInput = String(request.body?.email ?? '').trim()
-  const requestedEmail = cleanEmail(emailInput)
-  if (!['REGISTER', 'LOGIN'].includes(purpose)) return response.status(400).json({ message: 'Choose registration or password reset.' })
-  if (verificationMethod !== 'SMS') return response.status(400).json({ message: 'Indian account verification currently uses SMS OTP.' })
-  if (purpose === 'REGISTER' && !fullName) return response.status(400).json({ message: 'Enter your full name.' })
+  if (purpose !== 'LOGIN') return response.status(400).json({ message: 'Use Google to create an account. SMS is only available for password resets.' })
+  const password = cleanPassword(request.body?.password)
+  if (verificationMethod !== 'SMS') return response.status(400).json({ message: 'Password reset requires an SMS verification code.' })
   if (!password) return response.status(400).json({ message: 'Choose a password with at least 8 characters.' })
-  if (purpose === 'REGISTER' && (!city || country !== 'IN')) return response.status(400).json({ message: 'Use Google registration for countries outside India.' })
-  if (purpose === 'REGISTER' && !requestedEmail) return response.status(400).json({ message: 'Enter a valid email address.' })
   if (!phone || !blackSmsRecipient(phone)) return response.status(400).json({ message: 'Enter a valid Indian mobile number.' })
 
   try {
-    const lookup = await pool.query('SELECT id, phone, email, is_blocked, blocked_reason FROM user_accounts WHERE phone = $1', [phone])
+    const lookup = await pool.query('SELECT phone, is_blocked FROM user_accounts WHERE phone = $1', [phone])
     const existing = lookup.rows[0]
-    if (purpose === 'REGISTER') {
-      const duplicate = await pool.query('SELECT id FROM user_accounts WHERE phone = $1 OR lower(email) = lower($2)', [phone, requestedEmail])
-      if (duplicate.rows[0]) return response.status(409).json({ message: 'An account already exists for these details. Please log in or reset your password.' })
-    } else if (!existing) return response.status(404).json({ message: 'No account was found for this contact. Please register first.' })
-    else if (existing.is_blocked) return response.status(403).json({ message: 'This account is unavailable. Contact the site administrator.' })
+    if (!existing) return response.status(404).json({ message: 'No account was found for this contact. Please register first.' })
+    if (existing.is_blocked) return response.status(403).json({ message: 'This account is unavailable. Contact the site administrator.' })
 
-    const deliveryChannel = verificationMethod
-    const accountPhone = purpose === 'REGISTER' ? phone : existing.phone
-    const email = purpose === 'REGISTER' ? requestedEmail : existing.email
-
+    const accountPhone = existing.phone
     const challengeId = crypto.randomUUID()
     const otp = String(crypto.randomInt(100000, 1000000))
     const passwordSalt = crypto.randomBytes(16).toString('hex')
-    const passwordHash = passwordSalt ? await derivePasswordHash(password, passwordSalt) : null
+    const passwordHash = await derivePasswordHash(password, passwordSalt)
     await pool.query(
-      `INSERT INTO user_otp_challenges (id, phone, email, city, country, delivery_channel, purpose, full_name, password_hash, password_salt, otp_hash, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW() + INTERVAL '${OTP_TTL_MINUTES} minutes')`,
-      [challengeId, accountPhone, email, city || null, country || null, deliveryChannel, purpose, fullName || '', passwordHash, passwordSalt, otpHash(challengeId, otp)],
+      `INSERT INTO user_otp_challenges (id, phone, delivery_channel, purpose, password_hash, password_salt, otp_hash, expires_at)
+       VALUES ($1, $2, 'SMS', 'LOGIN', $3, $4, $5, NOW() + INTERVAL '${OTP_TTL_MINUTES} minutes')`,
+      [challengeId, accountPhone, passwordHash, passwordSalt, otpHash(challengeId, otp)],
     )
     try {
       await sendOtpByBlackSms(accountPhone, otp)
@@ -411,7 +400,7 @@ router.post('/auth/otp/request', otpRequestLimiter, async (request, response, ne
       challengeId,
       destination: `+${accountPhone}`,
       expiresInSeconds: OTP_TTL_MINUTES * 60,
-      deliveryChannel,
+      deliveryChannel: 'SMS',
       otpProvider: 'BLACKSMS',
       ...(!isProduction && !isBlackSmsSmsConfigured() ? { devOtp: otp } : {}),
     })
@@ -424,7 +413,6 @@ router.post('/auth/otp/request', otpRequestLimiter, async (request, response, ne
 router.post('/auth/otp/verify', otpVerifyLimiter, async (request, response, next) => {
   const challengeId = String(request.body?.challengeId ?? '').trim()
   const otp = String(request.body?.otp ?? '').trim()
-  const whatsappNumber = normalizePhone(request.body?.whatsappNumber)
   if (!/^[0-9a-f-]{36}$/i.test(challengeId) || !/^\d{6}$/.test(otp)) {
     return response.status(400).json({ message: 'Enter the six-digit OTP.' })
   }
@@ -434,7 +422,7 @@ router.post('/auth/otp/verify', otpVerifyLimiter, async (request, response, next
     await client.query('BEGIN')
     const { rows } = await client.query('SELECT * FROM user_otp_challenges WHERE id = $1 FOR UPDATE', [challengeId])
     const challenge = rows[0]
-    if (!challenge || challenge.consumed_at) {
+    if (!challenge || challenge.purpose !== 'LOGIN' || challenge.consumed_at) {
       await client.query('ROLLBACK')
       return response.status(400).json({ message: 'This OTP request is no longer valid. Request a new code.' })
     }
@@ -456,56 +444,27 @@ router.post('/auth/otp/verify', otpVerifyLimiter, async (request, response, next
       return response.status(400).json({ message: 'The OTP is incorrect.' })
     }
 
-    let user
-    if (challenge.purpose === 'REGISTER') {
-      if (!whatsappNumber) {
-        await client.query('ROLLBACK')
-        return response.status(400).json({ message: 'Enter a valid WhatsApp number.' })
-      }
-      if (!challenge.password_hash || !challenge.password_salt) {
-        await client.query('ROLLBACK')
-        return response.status(400).json({ message: 'This registration request is incomplete. Please register again.' })
-      }
-      const result = await client.query(
-        `INSERT INTO user_accounts (full_name, phone, whatsapp_number, email, city, country, password_hash, password_salt,
-          phone_verified_at, email_verified_at, welcome_whatsapp_status)
-         VALUES (
-           $1, $2, $3, $4, $5, $6, $7, $8,
-           CASE WHEN $9 = 'SMS' THEN NOW() ELSE NULL END,
-           CASE WHEN $9 = 'EMAIL' THEN NOW() ELSE NULL END,
-           'PENDING'
-         )
-         RETURNING id, full_name, phone, whatsapp_number, email, created_at`,
-        [challenge.full_name, challenge.phone, whatsappNumber, challenge.email, challenge.city, challenge.country, challenge.password_hash, challenge.password_salt, challenge.delivery_channel],
-      )
-      user = result.rows[0]
-    } else {
-      if (!challenge.password_hash || !challenge.password_salt) {
-        await client.query('ROLLBACK')
-        return response.status(400).json({ message: 'This password reset request is incomplete. Please try again.' })
-      }
-      const access = await client.query('SELECT is_blocked, blocked_reason FROM user_accounts WHERE phone = $1 FOR UPDATE', [challenge.phone])
-      if (access.rows[0]?.is_blocked) {
-        await client.query('ROLLBACK')
-        return sendBlockedAccount(response, access.rows[0].blocked_reason)
-      }
-      const result = ['SMS', 'WHATSAPP'].includes(challenge.delivery_channel)
-        ? await client.query('UPDATE user_accounts SET password_hash = $1, password_salt = $2, updated_at = NOW() WHERE phone = $3 RETURNING id, full_name, phone, whatsapp_number, email, created_at', [challenge.password_hash, challenge.password_salt, challenge.phone])
-        : await client.query('UPDATE user_accounts SET password_hash = $1, password_salt = $2, updated_at = NOW() WHERE lower(email) = lower($3) RETURNING id, full_name, phone, whatsapp_number, email, created_at', [challenge.password_hash, challenge.password_salt, challenge.email])
-      user = result.rows[0]
-      if (!user) {
-        await client.query('ROLLBACK')
-        return response.status(404).json({ message: 'Account not found. Please register first.' })
-      }
+    if (!challenge.password_hash || !challenge.password_salt) {
+      await client.query('ROLLBACK')
+      return response.status(400).json({ message: 'This password reset request is incomplete. Please try again.' })
+    }
+    const access = await client.query('SELECT is_blocked, blocked_reason FROM user_accounts WHERE phone = $1 FOR UPDATE', [challenge.phone])
+    if (access.rows[0]?.is_blocked) {
+      await client.query('ROLLBACK')
+      return sendBlockedAccount(response, access.rows[0].blocked_reason)
+    }
+    const result = await client.query(
+      'UPDATE user_accounts SET password_hash = $1, password_salt = $2, updated_at = NOW() WHERE phone = $3 RETURNING id, full_name, phone, whatsapp_number, email, created_at',
+      [challenge.password_hash, challenge.password_salt, challenge.phone],
+    )
+    const user = result.rows[0]
+    if (!user) {
+      await client.query('ROLLBACK')
+      return response.status(404).json({ message: 'Account not found. Please register first.' })
     }
     await client.query('UPDATE user_otp_challenges SET consumed_at = NOW() WHERE id = $1', [challengeId])
     await client.query('COMMIT')
     setUserCookie(response, user)
-    if (challenge.purpose === 'REGISTER') {
-      void dispatchWelcomeWhatsApp(user.id).catch((error) => {
-        console.error(`Welcome WhatsApp message failed for user ${user.id}:`, error.message)
-      })
-    }
     return response.json({ user: { id: String(user.id), fullName: user.full_name, phone: user.phone ? `+${user.phone}` : null, whatsappNumber: user.whatsapp_number ? `+${user.whatsapp_number}` : null, email: user.email ?? null } })
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined)
