@@ -1,9 +1,15 @@
 export const TRANSLATIONS = {
   en: {
     recordings: {
-      intro: 'Watch recordings from classes you attended.',
-      empty: 'No recordings yet',
-      help: 'Videos appear here once the team confirms your attendance and uploads the recording.',
+      intro: 'Use the code shared by your class organiser. You’ll sign in after we check it.',
+      enter: 'Enter class access code', continue: 'Continue', purchases: 'My purchases',
+      invalid: 'This code is invalid or expired. Enter a current code or open My purchases.',
+      empty: 'No videos have been uploaded for this class yet.', noOrders: 'You have no recording orders yet.',
+      count: 'Videos', ownership: 'Pay once for this class. You can keep watching from My purchases after the code expires.',
+      expires: 'Code expires', buy: 'Buy recordings', watch: 'Watch', paid: 'Paid', pending: 'Pending',
+      check: 'Check payment status', processing: 'Checking payment…', fullscreen: 'Toggle full screen',
+      cancelled: 'Checkout closed. If you were charged, check payment status before trying again.',
+      unpaid: 'Payment is not confirmed yet. If you were charged, check again shortly.',
       loading: 'Loading recordings…',
       error: 'Unable to load your recordings. Please refresh the page.',
       playbackError: 'This video is unavailable. Refresh the page to check your access.',
@@ -122,9 +128,15 @@ export const TRANSLATIONS = {
   },
   ta: {
     recordings: {
-      intro: 'நீங்கள் பங்கேற்ற வகுப்புகளின் காணொளிகளை இங்கே பார்க்கலாம்.',
-      empty: 'தற்போது காணொளிகள் இல்லை',
-      help: 'நிர்வாகக் குழு உங்கள் வருகையை உறுதிசெய்து காணொளியைப் பதிவேற்றியதும் அது இங்கே தோன்றும்.',
+      intro: 'வகுப்பு ஒருங்கிணைப்பாளர் வழங்கிய குறியீட்டை உள்ளிடவும். சரிபார்த்த பிறகு உள்நுழையலாம்.',
+      enter: 'வகுப்பு அணுகல் குறியீட்டை உள்ளிடவும்', continue: 'தொடரவும்', purchases: 'எனது கொள்முதல்கள்',
+      invalid: 'குறியீடு தவறானது அல்லது காலாவதியானது. புதிய குறியீட்டை உள்ளிடவும் அல்லது எனது கொள்முதல்களைப் பார்க்கவும்.',
+      empty: 'இந்த வகுப்பிற்குக் காணொளிகள் இன்னும் பதிவேற்றப்படவில்லை.', noOrders: 'நீங்கள் இன்னும் காணொளிகளை வாங்கவில்லை.',
+      count: 'காணொளிகள்', ownership: 'இந்த வகுப்பிற்கு ஒருமுறை கட்டணம் செலுத்தினால் போதும். குறியீடு காலாவதியான பிறகும் எனது கொள்முதல்கள் பகுதியில் பார்க்கலாம்.',
+      expires: 'குறியீடு காலாவதியாகும் நேரம்', buy: 'காணொளிகளை வாங்கவும்', watch: 'பார்க்கவும்', paid: 'கட்டணம் செலுத்தப்பட்டது', pending: 'நிலுவையில் உள்ளது',
+      check: 'கட்டண நிலையைச் சரிபார்க்கவும்', processing: 'கட்டணம் சரிபார்க்கப்படுகிறது…', fullscreen: 'முழுத்திரை',
+      cancelled: 'கட்டணச் சாளரம் மூடப்பட்டது. பணம் பிடிக்கப்பட்டிருந்தால் மீண்டும் செலுத்தும் முன் கட்டண நிலையைச் சரிபார்க்கவும்.',
+      unpaid: 'கட்டணம் இன்னும் உறுதியாகவில்லை. பணம் பிடிக்கப்பட்டிருந்தால் சிறிது நேரம் கழித்து மீண்டும் சரிபார்க்கவும்.',
       loading: 'காணொளிகள் ஏற்றப்படுகின்றன…',
       error: 'காணொளிகளை ஏற்ற முடியவில்லை. பக்கத்தைப் புதுப்பிக்கவும்.',
       playbackError: 'இந்தக் காணொளியை இயக்க முடியவில்லை. உங்கள் அணுகலைச் சரிபார்க்கப் பக்கத்தைப் புதுப்பிக்கவும்.',

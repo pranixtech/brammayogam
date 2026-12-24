@@ -12,65 +12,11 @@ import { getUpcomingClasses, subscribeToUpcomingClasses } from '../services/clas
 import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
 import { getUserDashboard } from '../services/userDashboardApi'
+import { loadRazorpayCheckout, openRazorpayCheckout } from '../services/razorpayCheckout'
 
 const EMPTY_FORM = { fullName: '', email: '', phone: '', attendeeRelation: 'SELF', attendeeName: '', attendeePhone: '', city: '', country: '', message: '', classId: '', consent: false }
 const PAYMENT_ATTEMPT_KEY = 'brahmam-class-payment-attempt'
 const formatClassFee = (amount) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
-let razorpayScriptPromise
-
-function loadRazorpayCheckout() {
-  if (window.Razorpay) return Promise.resolve()
-  if (razorpayScriptPromise) return razorpayScriptPromise
-  razorpayScriptPromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector('script[data-razorpay-checkout]')
-    if (existing) {
-      existing.addEventListener('load', resolve, { once: true })
-      existing.addEventListener('error', () => reject(new Error('Unable to load Razorpay Checkout. Check your connection and try again.')), { once: true })
-      return
-    }
-    const script = document.createElement('script')
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-    script.async = true
-    script.dataset.razorpayCheckout = 'true'
-    script.addEventListener('load', resolve, { once: true })
-    script.addEventListener('error', () => {
-      razorpayScriptPromise = undefined
-      reject(new Error('Unable to load Razorpay Checkout. Check your connection and try again.'))
-    }, { once: true })
-    document.head.append(script)
-  })
-  return razorpayScriptPromise
-}
-
-function openRazorpayCheckout(order, description) {
-  return new Promise((resolve, reject) => {
-    let completed = false
-    let lastFailure = ''
-    const checkout = new window.Razorpay({
-      key: order.keyId,
-      amount: order.amount,
-      currency: order.currency,
-      name: order.organizationName,
-      description,
-      order_id: order.orderId,
-      prefill: order.prefill,
-      theme: { color: '#dd9934' },
-      handler: (payment) => {
-        completed = true
-        resolve(payment)
-      },
-      modal: {
-        ondismiss: () => {
-          if (!completed) reject(new Error(lastFailure || 'Payment was cancelled. Your registration has not been submitted.'))
-        },
-      },
-    })
-    checkout.on('payment.failed', (event) => {
-      lastFailure = event?.error?.description || 'Razorpay could not complete the payment. You can try another card in Checkout.'
-    })
-    checkout.open()
-  })
-}
 
 function ClassBenefits({ item, preview = false }) {
   const { t, language } = useLanguage()

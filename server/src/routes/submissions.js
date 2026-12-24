@@ -8,6 +8,7 @@ import rateLimit from 'express-rate-limit'
 import multer from 'multer'
 import { config } from '../config.js'
 import { finalizeDeekshaPayment } from '../deekshaPayments.js'
+import { captureRecordingPayment } from '../recordingPayments.js'
 import { pool } from '../db.js'
 import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
@@ -575,6 +576,7 @@ router.post('/razorpay/webhook', async (request, response, next) => {
       return response.status(200).json({ ok: true })
     }
 
+    if (await captureRecordingPayment(pool, payment)) return response.json({ ok: true })
     const deekshaPendingResult = await pool.query(
       `SELECT id, amount_paise, currency FROM deeksha_payment_orders
        WHERE razorpay_order_id = $1`,
