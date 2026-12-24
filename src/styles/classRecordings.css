@@ -60,10 +60,23 @@
 }
 .recording-card__body { flex: 1; padding: 20px; }
 .recording-card__body h3 { font-size: 20px; line-height: 1.35; color: var(--color-ink); margin: 0; }
-.recording-card__body ol { margin: 14px 0 20px; padding: 0; max-height: 155px; overflow-y: auto; }
-.recording-card__body li { display: flex; gap: 10px; font-size: 14px; line-height: 1.5; padding: 5px 0; color: var(--color-muted); }
-.recording-card__body li span { font-weight: 700; color: #955d11; }
-.recording-card__action { border-top: 1px solid var(--color-line); padding-top: 16px; margin-top: auto; }
+.recording-card__body ol { margin: 0; padding: 0; list-style: none; }
+.recording-card__body li { margin-top: 16px; border-top: 1px solid var(--color-line); padding-top: 16px; }
+.recording-card__body h4 { font-size: 16px; line-height: 1.5; margin: 0 0 10px; color: var(--color-ink); }
+.recording-card__action { gap: 10px; }
+.recordings-panel small.recording-deadline, .recordings-schedule {
+  padding: 10px 12px;
+  background: #fff0dc;
+  color: #85390b;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.recordings-schedule .recordings-field { margin: 8px 0; }
+.recordings-schedule .recordings-link { margin-right: 16px; }
+.recordings-file summary { color: #88530f; cursor: pointer; font-size: 14px; margin-top: 10px; }
+.recordings-session-price { margin: 16px 0; }
+.recordings-session-price .recordings-prices { margin-top: 12px; }
+.recordings-session-price input[type="checkbox"] { margin-right: 8px; accent-color: #88530f; }
 .recording-card__action strong { font-size: 17px; }
 .recording-card__action strong.recording-card__owned { font-size: 14px; color: #236446; }
 .recording-card__action .recordings-cta {

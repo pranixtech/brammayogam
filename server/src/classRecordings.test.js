@@ -39,6 +39,7 @@ test('class recording access', async t => {
     t.mock.method(pool, 'query', () => { throw new Error('Unexpected database access') })
     for (const url of [list, list + '/purchases', video]) assert.equal((await fetch(url)).status, 401)
     for (const [url, method] of [[admin, 'GET'], [course, 'POST'], [settings, 'PUT'],
+      [course + '/schedule', 'PUT'], [course + '/sessions/9/price', 'PUT'],
       [admin + '/9/video', 'GET'], [admin + '/9', 'DELETE']]) {
       assert.equal((await fetch(url, { method, headers: user })).status, 401)
     }
@@ -84,7 +85,10 @@ test('class recording access', async t => {
       if (sql.includes('FROM user_accounts')) return { rows: [{ is_blocked: false }] }
       assert.match(sql, /p.class_id = v.class_id/)
       assert.match(sql, /p.paid_at IS NOT NULL/)
-      assert.match(sql, /o.access_id = \$2 AND o.price_inr = 0 AND o.expires_at > NOW/)
+      assert.match(sql, /p.recording_id = v.id/)
+      assert.match(sql, /o.access_id = \$2 AND o.expires_at > NOW/)
+      assert.match(sql, /COALESCE\(v.price_inr, o.price_inr\) = 0/)
+      assert.match(sql, /recordings_delete_at > NOW/)
       assert.deepEqual(args, ['12', null, '9'])
       return { rows: paid ? [{ file_name: 'test.mp4' }] : [] }
     })

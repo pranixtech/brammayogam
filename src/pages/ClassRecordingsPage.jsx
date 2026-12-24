@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
-import { RecordingCatalog } from '../components/RecordingCatalog'
+import { RecordingCatalog, ViewingDeadline } from '../components/RecordingCatalog'
 import { useLanguage } from '../i18n/useLanguage'
 import { request } from '../services/apiClient'
 import { loadRazorpayCheckout, openRazorpayCheckout } from '../services/razorpayCheckout'
@@ -11,6 +11,8 @@ import { formatPaymentAmount } from '../utils/paymentAmount'
 const api = '/api/class-recordings'
 const root = '/class-recordings'
 const purchases = root + '?view=purchases'
+const sessionLink = (item) => '?classId=' + encodeURIComponent(item.classId) + '&recordingId=' + encodeURIComponent(item.recordingId)
+const sessionTitle = (item, t) => item.recordingTitle || (item.recordingId ? t('recordings.video') + ' #' + item.recordingId : t('recordings.legacy'))
 const purchaseLink = (orderId) => root + '?purchase=' + encodeURIComponent(orderId)
 
 function post(endpoint, data) {
@@ -25,7 +27,8 @@ export function ClassRecordingsPage() {
   const purchase = params.get('purchase')
   const classId = params.get('classId')
   const history = params.get('view') === 'purchases'
-  const open = history || purchase || classId
+  const recordingId = params.get('recordingId')
+  const open = history || purchase || (classId && recordingId)
   const [selected, setSelected] = useState(null)
   return (
     <section className="recordings-page" aria-labelledby="recordings-heading">
@@ -36,7 +39,7 @@ export function ClassRecordingsPage() {
             <Link to={root}>← {t('recordings.catalog')}</Link>
             {!history && <Link to={purchases}>{t('recordings.purchases')}</Link>}
           </nav>
-          <MemberView key={params.toString()} history={history} purchase={purchase} classId={classId} />
+          <MemberView key={params.toString()} history={history} purchase={purchase} classId={classId} recordingId={recordingId} />
         </>
       ) : (
         <>
@@ -66,7 +69,7 @@ function CodeForm({ course, onClose }) {
     try {
       await post('/access', { classId: course.classId, code: new FormData(event.currentTarget).get('code') })
       onClose()
-      navigate(root + '?classId=' + course.classId)
+      navigate(root + sessionLink(course))
     } catch (err) {
       setError(err.status === 400 ? t('recordings.invalid') : err.message)
       setBusy(false)
@@ -76,6 +79,8 @@ function CodeForm({ course, onClose }) {
     <dialog className="recordings-panel recordings-gate recording-dialog" ref={dialog}
       aria-labelledby="recording-code-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose() }}>
       <h2 id="recording-code-title">{language === 'ta' && course.classTitleTa ? course.classTitleTa : course.classTitle}</h2>
+      <strong>{sessionTitle(course, t)}</strong>
+      <ViewingDeadline date={course.deleteAt} />
       <form onSubmit={enter}>
         <label className="recordings-field">{t('recordings.enter')}
           <input name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={32}
@@ -90,7 +95,7 @@ function CodeForm({ course, onClose }) {
   )
 }
 
-function MemberView({ history, purchase, classId }) {
+function MemberView({ history, purchase, classId, recordingId }) {
   const { language, t } = useLanguage()
   const navigate = useNavigate()
   const [data, setData] = useState(null)
@@ -99,7 +104,7 @@ function MemberView({ history, purchase, classId }) {
   const [currency, setCurrency] = useState('INR')
   const [pending, setPending] = useState('')
   const title = (item) => language === 'ta' && item.classTitleTa ? item.classTitleTa : item.classTitle
-  const query = purchase ? '?purchase=' + encodeURIComponent(purchase) : '?classId=' + encodeURIComponent(classId)
+  const query = purchase ? '?purchase=' + encodeURIComponent(purchase) : sessionLink({ classId, recordingId })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -124,13 +129,13 @@ function MemberView({ history, purchase, classId }) {
       let confirmation = { orderId }
       if (!orderId) {
         await loadRazorpayCheckout()
-        const order = await post('/order', { classId: course.classId, amount, currency })
+        const order = await post('/order', { classId: course.classId, recordingId: course.recordingId, deleteAt: course.deleteAt, amount, currency })
         if (order.paid) {
           navigate(purchases)
           return
         }
         setPending(order.orderId)
-        const payment = await openRazorpayCheckout(order, title(course), t('recordings.cancelled'))
+        const payment = await openRazorpayCheckout(order, sessionTitle(course, t), t('recordings.cancelled'))
         confirmation = {
           orderId: order.orderId, paymentId: payment.razorpay_payment_id, signature: payment.razorpay_signature,
         }
@@ -153,22 +158,25 @@ function MemberView({ history, purchase, classId }) {
       {error && <p role="alert">{error}</p>}
       {data.orders.map((order) => (
         <div key={order.orderId} className="recording-order">
-          <div><strong>{title(order)}</strong><small>{order.orderId}</small><small>{order.paymentId}</small></div>
+          <div><strong>{sessionTitle(order, t)}</strong><small>{title(order)}</small>
+            {order.available && <ViewingDeadline date={order.deleteAt} />}
+            <small>{order.orderId}</small><small>{order.paymentId}</small></div>
           <div><strong>{formatPaymentAmount(order.amount / 100, order.currency)} · {t(order.paidAt ? 'recordings.paid' : 'recordings.pending')}</strong>
             <small>{new Date(order.paidAt || order.createdAt).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN')}</small></div>
-          {order.paidAt ? <Link to={purchaseLink(order.orderId)}>{t('recordings.watch')} →</Link>
+          {order.paidAt ? (order.available ? <Link to={purchaseLink(order.orderId)}>{t('recordings.watch')} →</Link>
+            : <small>{t('recordings.removed')}</small>)
             : <button type="button" className="recordings-link" disabled={busy} onClick={() => pay(order.orderId)}>{t('recordings.check')}</button>}
         </div>
       ))}
     </section>
   )
-  if (!course.videoCount) return <p>{t('recordings.empty')}</p>
-  if (data.recordings.length) return <Player videos={data.recordings} viewer={data.viewer} name={title(course)} />
+  if (data.recordings.length) return <Player videos={data.recordings} viewer={data.viewer} name={title(course)} deleteAt={course.deleteAt} />
   const lastOrder = pending || course.orderId
   return (
     <section className="recordings-panel recordings-gate">
-      <h2>{title(course)}</h2>
-      <p>{t('recordings.count')} · {course.videoCount}</p>
+      <p className="recordings-caption">{title(course)}</p>
+      <h2>{sessionTitle(course, t)}</h2>
+      <ViewingDeadline date={course.deleteAt} />
       <p>{t('recordings.ownership')}</p>
       <small>{t('recordings.expires')} · {new Date(course.expiresAt).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN')}</small>
       <fieldset disabled={busy}>
@@ -185,7 +193,7 @@ function MemberView({ history, purchase, classId }) {
   )
 }
 
-function Player({ videos, name, viewer }) {
+function Player({ videos, name, viewer, deleteAt }) {
   const { t, language } = useLanguage()
   const [selected, setSelected] = useState(0)
   const [playbackError, setPlaybackError] = useState(false)
@@ -206,8 +214,9 @@ function Player({ videos, name, viewer }) {
         </div>
         {playbackError && <p role="alert">{t('recordings.playbackError')}</p>}
         <div>
-          {current.title && <p className="recordings-caption">{name}</p>}
-          <h2>{current.title || name}</h2>
+          <p className="recordings-caption">{name}</p>
+          <h2>{current.title || t('recordings.video') + ' #' + current.id}</h2>
+          <ViewingDeadline date={deleteAt} />
           <small>{t('recordings.added')} · {date(current)}</small>
         </div>
       </article>
