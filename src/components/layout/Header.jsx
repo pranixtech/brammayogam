@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Brand } from '../common/Brand'
+import { MenuIcon } from '../common/MenuIcon'
 import { SocialLinks } from '../common/SocialLinks'
 import { WhatsAppCommunityLink } from '../common/WhatsAppButton'
 import { NAVIGATION_ITEMS } from '../../data/siteContent'
@@ -10,13 +11,6 @@ import { getUserSession } from '../../services/userAuthApi'
 
 function avatarLetters(name) {
   return Array.from(String(name ?? '').trim()).slice(0, 2).join('').toLocaleUpperCase() || 'U'
-}
-
-const NAVIGATION_KEYS = {
-  '/class-recordings': 'recordings',
-  '/#journey': 'journey', '/bio': 'bio', '/#quotes': 'quotes', '/#contribution': 'contribution', '/#teachings': 'teachings',
-  '/yogam': 'yogam', '/registration': 'registration', '/appointment': 'appointment', '/feedback': 'feedback',
-  '/deeksha': 'deeksha', '/book': 'book', '/photos': 'photos', '/videos': 'videos', '/#purpose': 'purpose',
 }
 
 export function Header({ forceSolid = false }) {
@@ -92,37 +86,36 @@ export function Header({ forceSolid = false }) {
         className={`primary-navigation${isMenuOpen ? ' primary-navigation--open' : ''}`}
         aria-label={t('navigation.label')}
       >
-        {NAVIGATION_ITEMS.map(({ label, href, lang, featured, children }) => (
+        {NAVIGATION_ITEMS.map(({ id, href, featured, children }) => (
           children ? (
-            <details className="navigation-dropdown" key={label}>
+            <details className="navigation-dropdown" key={id}>
               <summary>
-                {t('navigation.gallery')}
-                <span aria-hidden="true">⌄</span>
+                <MenuIcon name={id} />
+                {t(`navigation.${id}`)}
+                <svg className="navigation-dropdown__chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </summary>
               <div className="navigation-dropdown__menu">
                 {children.map((child) => (
-                  <a href={child.href} key={child.href} onClick={closeMenu}>
-                    {t(`navigation.${NAVIGATION_KEYS[child.href]}`)}
+                  <a href={child.href} key={child.id} onClick={closeMenu}>
+                    <MenuIcon name={child.id} />
+                    {t(`navigation.${child.id}`)}
                   </a>
                 ))}
               </div>
             </details>
           ) : (
-            <a
-              className={featured ? 'primary-navigation__featured' : undefined}
-              href={href}
-              key={href}
-              lang={lang}
-              onClick={closeMenu}
-            >
-              {t(`navigation.${NAVIGATION_KEYS[href]}`) || label}
+            <a className={featured ? 'primary-navigation__featured' : undefined} href={href} key={id} onClick={closeMenu}>
+              <MenuIcon name={id} />
+              {t(`navigation.${id}`)}
             </a>
           )
         ))}
 
         <div className="primary-navigation__social-block">
           <SocialLinks as="div" className="primary-navigation__socials" />
-          <WhatsAppCommunityLink />
+          <WhatsAppCommunityLink showIcon />
         </div>
       </nav>
 
@@ -131,7 +124,11 @@ export function Header({ forceSolid = false }) {
           <Link className="header-avatar" to="/dashboard" onClick={closeMenu} title={`Dashboard for ${user.fullName}`} aria-label={`${user.fullName}, open your dashboard`}>
             {avatarLetters(user.fullName)}
           </Link>
-        ) : <Link className="header-login" to="/login" onClick={closeMenu}>Login</Link>}
+        ) : (
+          <Link className="header-login" to="/login" onClick={closeMenu}>
+            <MenuIcon name="login" />Login
+          </Link>
+        )}
         <button
           className={`menu-button${isMenuOpen ? ' menu-button--open' : ''}`}
           type="button"

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import fallback from '../assets/meditation-sunrise.png'
 import { useLanguage } from '../i18n/useLanguage'
+import { MenuIcon } from './common/MenuIcon'
 import { PaymentMethods } from './payments/PaymentMethods'
 import { savedPosition } from '../utils/recordingProgress'
 import { formatIndiaTime } from '../utils/indiaTime'
@@ -99,7 +100,7 @@ export function RecordingCatalog({ catalog, failed, onSelect }) {
     <>
       <div className="recording-catalog__intro">
         <p>{t('recordings.catalogIntro')}</p>
-        <Link to="/class-recordings?view=purchases">{t('recordings.purchases')} →</Link>
+        <Link to="/class-recordings?view=purchases"><MenuIcon name="purchases" />{t('recordings.purchases')}</Link>
       </div>
       {failed ? <p role="alert">{t('recordings.error')}</p> : !courses && <p role="status">{t('recordings.loading')}</p>}
       {courses?.length === 0 && <p className="recordings-panel recordings-empty">{t('recordings.noClasses')}</p>}

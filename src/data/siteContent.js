@@ -2,26 +2,26 @@ export const SITE_NAME = 'Brahmam Foundation'
 export const SHOW_CONTRIBUTIONS = false
 
 export const NAVIGATION_ITEMS = [
-  { label: 'The journey', href: '/#journey' },
-  { label: 'Bio', href: '/bio' },
-  { label: 'Quotes', href: '/#quotes' },
-  ...(SHOW_CONTRIBUTIONS ? [{ label: 'Contribution', href: '/#contribution' }] : []),
-  { label: 'Teachings', href: '/#teachings' },
-  { label: 'Brahma Yogam', href: '/yogam' },
-  { label: 'Registration Form', href: '/registration' },
-  { label: 'Class Recordings', href: '/class-recordings' },
-  { label: 'Appointment', href: '/appointment' },
-  { label: 'Feedback', href: '/feedback' },
-  { label: 'Deeksha', href: '/deeksha' },
-  { label: 'Book', href: '/book' },
+  { id: 'journey', href: '/#journey' },
+  { id: 'bio', href: '/bio' },
+  { id: 'quotes', href: '/#quotes' },
+  ...(SHOW_CONTRIBUTIONS ? [{ id: 'contribution', href: '/#contribution' }] : []),
+  { id: 'teachings', href: '/#teachings' },
+  { id: 'yogam', href: '/yogam' },
+  { id: 'registration', href: '/registration' },
+  { id: 'recordings', href: '/class-recordings' },
+  { id: 'appointment', href: '/appointment' },
+  { id: 'feedback', href: '/feedback' },
+  { id: 'deeksha', href: '/deeksha' },
+  { id: 'book', href: '/book' },
   {
-    label: 'Gallery',
+    id: 'gallery',
     children: [
-      { label: 'Photos', href: '/photos' },
-      { label: 'Videos', href: '/videos' },
+      { id: 'photos', href: '/photos' },
+      { id: 'videos', href: '/videos' },
     ],
   },
-  { label: 'Our purpose', href: '/#purpose', featured: true },
+  { id: 'purpose', href: '/#purpose', featured: true },
 ]
 
 export const SACRED_PLACES = [

@@ -49,40 +49,32 @@
     gap: 0;
     opacity: 0;
     pointer-events: none;
+    visibility: hidden;
     transform: translateY(-8px);
     transition: opacity var(--transition-fast), transform var(--transition-fast);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
-  .primary-navigation--open { opacity: 1; pointer-events: auto; transform: none; }
-  .primary-navigation a {
-    width: min(100%, 360px);
-    padding: 17px 8px;
+  .primary-navigation--open { visibility: visible; opacity: 1; pointer-events: auto; transform: none; }
+  .primary-navigation > a, .navigation-dropdown { width: min(100%, 360px); }
+  .primary-navigation > a, .navigation-dropdown summary {
+    padding: 14px 12px;
     border-bottom: 1px solid var(--color-line);
-    color: var(--color-wine);
-    font-family: var(--font-body);
+    color: #513a2e;
     font-size: 15px;
     font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: 0.16em;
-    text-align: center;
-    text-transform: uppercase;
+    line-height: 1.45;
+    letter-spacing: 0.07em;
+    gap: 15px;
+    flex: none;
   }
-
-  .navigation-dropdown { width: min(100%, 360px); }
-  .navigation-dropdown summary {
-    width: 100%;
-    padding: 17px 8px;
-    border-bottom: 1px solid var(--color-line);
-    color: var(--color-wine);
-    font-family: var(--font-body);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: 0.16em;
-    justify-content: center;
-  }
+  .primary-navigation .menu-icon { width: 23px; height: 23px; }
+  .primary-navigation > a:not(.primary-navigation__featured):is(:hover, :focus-visible),
+  .navigation-dropdown summary:is(:hover, :focus-visible),
+  .navigation-dropdown[open] summary { color: #914a0a; background: rgba(221, 153, 52, 0.09); }
+  .navigation-dropdown__chevron { margin-left: auto; }
+  body[data-language='ta'] .navigation-dropdown summary { letter-spacing: normal; }
   .navigation-dropdown__menu {
     position: static;
     top: auto;
@@ -110,15 +102,18 @@
   }
   .primary-navigation .navigation-dropdown__menu a {
     width: 100%;
-    padding: 14px 8px;
+    padding: 12px 12px 12px 48px;
+    gap: 12px;
     border: 0;
     border-radius: 0;
-    color: var(--color-saffron);
+    color: #513a2e;
     font-size: 13px;
   }
 
+  .primary-navigation__featured .menu-icon { color: inherit; }
   .primary-navigation__featured {
-    margin-top: 24px;
+    justify-content: center;
+    margin-top: 20px;
     padding: 17px 24px !important;
     border: 0 !important;
     border-radius: 999px;
@@ -156,6 +151,28 @@
     white-space: nowrap;
   }
 
+}
+
+@media (min-width: 800px) and (max-width: 2200px) {
+  .primary-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 340px));
+    column-gap: clamp(32px, 5vw, 80px);
+    justify-content: center;
+    align-content: safe center;
+    align-items: start;
+  }
+  .primary-navigation__featured, .primary-navigation__social-block {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .primary-navigation > .primary-navigation__featured { max-width: 300px; margin-top: 30px; }
+}
+
+@media (min-width: 2201px) {
+  .site-header { padding-inline: clamp(28px, 2vw, 64px); }
+  .site-header > .brand { margin-right: 24px; }
+  .primary-navigation { gap: clamp(14px, 0.7vw, 24px); }
 }
 
 @media (max-width: 1100px) {
@@ -343,7 +360,8 @@
   .brand__text strong { font-size: 16px; }
   .brand__text small { font-size: 7px; letter-spacing: 0.19em; }
   .site-header__actions { margin-left: 6px; gap: 2px; }
-  .header-login { min-height: 34px; padding-inline: 9px; font-size: 8px; }
+  .header-login { min-height: 34px; padding-inline: 9px; gap: 4px; font-size: 8px; }
+  .header-login .menu-icon { width: 13px; height: 13px; }
   .header-avatar { flex-basis: 34px; width: 34px; height: 34px; font-size: 11px; }
   .menu-button { width: 38px; height: 38px; }
   .menu-button span { width: 21px; }
@@ -362,7 +380,8 @@
   .site-header { padding-inline: 10px; }
   .site-header .brand__logo { width: 40px; height: 40px; }
   .site-header .brand { gap: 6px; }
-  .brand__text strong { font-size: 15px; }
+  .site-header .brand__text strong { font-size: 14px; }
+  .header-login { padding-inline: 7px; }
   .brand__text small { display: none; }
   .site-header__actions { margin-left: 4px; }
   .menu-button { width: 38px; height: 38px; }
