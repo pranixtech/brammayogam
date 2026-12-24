@@ -8,7 +8,7 @@ import { getFirebaseGoogleIdToken } from '../services/firebaseGoogleAuth'
 import { completeFirebaseGoogleAuth, getUserSession, loginUser, requestUserOtp, verifyUserOtp } from '../services/userAuthApi'
 
 function getSafeReturnTo(value) {
-  return value?.startsWith('/') && !value.startsWith('//') ? value : '/dashboard'
+  return value?.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '/dashboard'
 }
 
 function getCountryFlag(countryCode) {
@@ -26,13 +26,25 @@ function GoogleMark() {
   )
 }
 
-export function UserAuthPage({ mode }) {
+export function UserAuthPage({ mode, onGuest, onSignedIn }) {
   const isRegistering = mode === 'register'
   const isResetting = mode === 'reset'
   const navigate = useNavigate()
   const location = useLocation()
-  const { language } = useLanguage()
-  const returnTo = useMemo(() => getSafeReturnTo(new URLSearchParams(location.search).get('returnTo')), [location.search])
+  const { language, t } = useLanguage()
+  const inline = Boolean(onGuest)
+  const returnTo = inline ? location.pathname + location.search : getSafeReturnTo(new URLSearchParams(location.search).get('returnTo'))
+  const destination = returnTo.split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase()
+  const recordings = destination === '/class-recordings'
+  const registration = destination === '/registration' || destination === '/deeksha'
+  const [choosingProgram, setChoosingProgram] = useState(false)
+  const Heading = inline ? 'h2' : 'h1'
+  const finish = () => onSignedIn ? onSignedIn() : navigate(returnTo, { replace: true })
+  function continueAsGuest() {
+    if (onGuest) onGuest()
+    else if (registration) navigate(returnTo, { state: { guest: true }, replace: true })
+    else setChoosingProgram(current => !current)
+  }
   const [usePassword, setUsePassword] = useState(false)
   const [phone, setPhone] = useState('')
   const [whatsappNumber, setWhatsappNumber] = useState('')
@@ -60,16 +72,17 @@ export function UserAuthPage({ mode }) {
   }), [countryOptions])
 
   useEffect(() => {
+    if (inline) return
     let active = true
     getUserSession()
       .then(({ user }) => {
-        if (active && user) navigate(returnTo, { replace: true })
+        if (active && user && (!recordings || user.googleLinked)) navigate(returnTo, { replace: true })
       })
       .catch((sessionError) => {
         if (active && sessionError.code === 'ACCOUNT_BLOCKED') setError(sessionError.message)
       })
     return () => { active = false }
-  }, [navigate, returnTo])
+  }, [navigate, returnTo, inline, recordings])
 
   const requestCode = async (event) => {
     event.preventDefault()
@@ -103,7 +116,7 @@ export function UserAuthPage({ mode }) {
     setIsSubmitting(true)
     try {
       await verifyUserOtp({ challengeId, otp })
-      navigate(returnTo, { replace: true })
+      finish()
     } catch (verificationError) {
       setError(verificationError.message)
     } finally {
@@ -117,7 +130,7 @@ export function UserAuthPage({ mode }) {
     setIsSubmitting(true)
     try {
       await loginUser({ identifier: email, password })
-      navigate(returnTo, { replace: true })
+      finish()
     } catch (loginError) {
       setError(loginError.message)
     } finally {
@@ -134,7 +147,7 @@ export function UserAuthPage({ mode }) {
       if (result.needsRegistration) {
         setGoogleRegistration({ ...result.profile, idToken })
       } else if (result.user) {
-        navigate(returnTo, { replace: true })
+        finish()
       } else {
         setError('Unable to check your account. Please try again.')
       }
@@ -191,7 +204,7 @@ export function UserAuthPage({ mode }) {
         whatsappNumber: parsedWhatsappNumber.number,
         password,
       })
-      navigate(returnTo, { replace: true })
+      finish()
     } catch (googleError) {
       if (googleError.status === 401 || googleError.status === 409) cancelGoogleRegistration()
       setError(googleError.message)
@@ -221,28 +234,48 @@ export function UserAuthPage({ mode }) {
   const isIndianRegistration = country === 'IN'
   const showGoogle = !isResetting && !googleRegistration && !usePassword
 
-  return (
-    <section className="user-auth-page">
-      <div className="user-auth-page__glow" aria-hidden="true" />
-      <div className="user-auth-card">
+  const card = (
+      <div className={inline ? 'user-auth-card user-auth-card--inline' : 'user-auth-card'}>
         <p className="section-kicker">Brahmam Foundation</p>
-        <h1>{googleRegistration ? 'Complete your profile' : isResetting ? 'Set your password' : isRegistering ? 'Create your account' : 'Welcome back'}</h1>
+        <Heading>{googleRegistration ? 'Complete your profile' : isResetting ? 'Set your password'
+          : recordings ? t('navigation.recordings') : registration && showGoogle ? t('access.choice')
+          : isRegistering ? 'Create your account' : 'Welcome back'}</Heading>
         <p className="user-auth-card__intro">
           {googleRegistration ? 'Add your contact details and create a password for Brahmam Foundation.'
             : isResetting ? 'Verify the Indian mobile number on your account with an SMS code to set a new password.'
             : usePassword ? 'Enter the mobile number or email address linked to your account.'
-            : 'Choose your Google account. If you’re already registered, you’ll sign in right away.'}
+            : recordings ? t('access.recording')
+            : registration ? t('access.intro')
+            : t('access.welcome')}
         </p>
 
         {showGoogle ? (
           <div className="user-auth-form">
             <button className="user-auth-form__google" disabled={isSubmitting} type="button" onClick={continueWithGoogle}>
               <GoogleMark />
-              {isSubmitting ? 'Checking your account…' : isRegistering ? 'Sign up with Google' : 'Sign in with Google'}
+              {isSubmitting ? t('access.checking') : t('access.google')}
             </button>
-            <p className="user-auth-form__privacy-note">New here? You’ll add your details after Google verifies your email.</p>
+            {!recordings && !location.state?.blockedMessage && (
+              <>
+                <button type="button" className="user-auth-form__guest" onClick={continueAsGuest} disabled={isSubmitting}
+                  aria-expanded={!registration ? choosingProgram : undefined}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <circle cx="12" cy="7" r="4" /><path d="M4 21v-2a8 6 0 0 1 16 0v2" />
+                  </svg>
+                  {t('access.guest')}
+                </button>
+                {choosingProgram && (
+                  <div className="user-auth-form__destinations">
+                    <strong>{t('access.select')}</strong>
+                    <Link to="/registration" state={{ guest: true }}>{t('navigation.registration')} →</Link>
+                    <Link to="/deeksha" state={{ guest: true }}>{t('navigation.deeksha')} →</Link>
+                  </div>
+                )}
+                <p className="user-auth-form__privacy-note">{t('access.detail')}</p>
+              </>
+            )}
             {error && <p className="user-auth-message user-auth-message--error" role="alert">{error}</p>}
-            {!isRegistering && (
+            {!isRegistering && !recordings && (
               <button type="button" className="user-auth-form__secondary" disabled={isSubmitting}
                 onClick={() => { setUsePassword(true); setError('') }}>Sign in with an existing password</button>
             )}
@@ -375,6 +408,11 @@ export function UserAuthPage({ mode }) {
           </Link>
         )}
       </div>
+  )
+  return inline ? card : (
+    <section className="user-auth-page">
+      <div className="user-auth-page__glow" aria-hidden="true" />
+      {card}
     </section>
   )
 }

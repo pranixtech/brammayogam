@@ -7,11 +7,13 @@ import { RegistrationPrice } from '../components/payments/RegistrationPrice'
 import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
 import { ClassBenefit } from '../components/ClassBenefit'
-import { clearPaymentAttempt, readPaymentAttempt, savePaymentAttempt } from '../utils/paymentAttempt'
+import { useRegistrationAccess } from '../hooks/useRegistrationAccess'
+import { GuestFields } from '../components/common/GuestFields'
+import { RegistrationAccess } from '../components/common/RegistrationAccess'
+import { guestDetails, sameGuest } from '../utils/guestCheckout'
 import { getUpcomingClasses, subscribeToUpcomingClasses } from '../services/classesApi'
 import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
-import { getUserDashboard } from '../services/userDashboardApi'
 import { loadRazorpayCheckout, openRazorpayCheckout } from '../services/razorpayCheckout'
 
 const EMPTY_FORM = { fullName: '', email: '', phone: '', attendeeRelation: 'SELF', attendeeName: '', attendeePhone: '', city: '', country: '', message: '', classId: '', consent: false }
@@ -51,11 +53,9 @@ export function RegistrationPage() {
   const [showSuccess, setShowSuccess] = useState(false)
   const [successAttendeeName, setSuccessAttendeeName] = useState('')
   const [paymentStep, setPaymentStep] = useState('')
-  const [pendingPayment, setPendingPayment] = useState(() => readPaymentAttempt(PAYMENT_ATTEMPT_KEY))
   const [previewClassId, setPreviewClassId] = useState(null)
   const previewClass = classes.find(item => item.id === previewClassId)
   const [paidClassIds, setPaidClassIds] = useState(() => new Set())
-  const [accountResolved, setAccountResolved] = useState(false)
   const [isFormHighlighted, setIsFormHighlighted] = useState(false)
   const registrationFormRef = useRef(null)
   const entrySelectionApplied = useRef(false)
@@ -64,51 +64,48 @@ export function RegistrationPage() {
   const selectedFee = selectedClass?.feeAmount
   const price = useRegistrationPrice(form.country, selectedFee)
 
+  const access = useRegistrationAccess(PAYMENT_ATTEMPT_KEY, ({ user, classRegistrations = [] }) => {
+    setAccountFullName(user.fullName || '')
+    setAccountPhone(user.whatsappNumber || user.phone || '')
+    setAccountEmail(user.email || '')
+    const paid = new Set(classRegistrations
+      .filter(item => ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) && item.classId && item.attendeeRelation === 'SELF')
+      .map(item => String(item.classId)))
+    setPaidClassIds(paid)
+    setForm(current => ({
+      ...EMPTY_FORM,
+      classId: paid.has(String(current.classId)) ? '' : current.classId,
+      fullName: user.fullName, email: user.email || '', phone: user.whatsappNumber || user.phone || '',
+      city: user.city || '', country: user.country || '',
+    }))
+  })
+  const { guest, pendingPayment } = access
+  const accountResolved = access.mode !== 'loading'
+
+  function paymentComplete(attempt) {
+    access.clearAttempt()
+    if (!guest && (attempt.attendeeRelation || 'SELF') === 'SELF') {
+      setPaidClassIds(current => new Set([...current, String(attempt.classId)]))
+    }
+    setSuccessAttendeeName(guest ? '' : attempt.attendeeName || form.fullName)
+    setForm(current => guest ? EMPTY_FORM : {
+      ...EMPTY_FORM, fullName: current.fullName, email: current.email, phone: current.phone, city: current.city, country: current.country,
+    })
+    setStatus({ type: '', text: '' })
+    setShowSuccess(true)
+  }
+
   const checkLastPayment = async () => {
     if (!pendingPayment) return null
-    const result = await checkRegistrationPayment({ pendingRegistrationId: pendingPayment.order.pendingRegistrationId, email: pendingPayment.email })
+    const { pendingRegistrationId, orderId } = pendingPayment.order
+    const result = await checkRegistrationPayment({ pendingRegistrationId, guest, razorpayOrderId: orderId, email: pendingPayment.email })
     if (result.status === 'VERIFIED') {
-      clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
-      setPendingPayment(null)
-      if ((pendingPayment.attendeeRelation || 'SELF') === 'SELF') {
-        setPaidClassIds((current) => new Set([...current, String(pendingPayment.classId)]))
-      }
-      setSuccessAttendeeName(pendingPayment.attendeeName || form.fullName)
-      setForm((current) => ({ ...EMPTY_FORM, fullName: accountFullName || current.fullName, email: accountEmail || current.email, phone: accountPhone || current.phone, city: current.city, country: current.country }))
-      setShowSuccess(true)
+      paymentComplete(pendingPayment)
     } else {
       setStatus({ type: 'info', text: result.gatewayStatus === 'paid' ? 'Razorpay received the payment. Please check again shortly before making another payment.' : 'No completed payment was found. You can continue with the same payment order.' })
     }
     return result
   }
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getUserDashboard(controller.signal)
-      .then(({ user, classRegistrations = [] }) => {
-        setAccountFullName(user.fullName || '')
-        setAccountPhone(user.whatsappNumber || user.phone || '')
-        setAccountEmail(user.email || '')
-        setPaidClassIds(new Set(
-          classRegistrations
-            .filter((item) => ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) && item.classId && item.attendeeRelation === 'SELF')
-            .map((item) => String(item.classId)),
-        ))
-        setForm((current) => ({
-          ...current,
-          fullName: user.fullName,
-          email: user.email || '',
-          phone: user.whatsappNumber || user.phone || '',
-          city: current.city || user.city || '',
-          country: current.country || user.country || '',
-        }))
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!controller.signal.aborted) setAccountResolved(true)
-      })
-    return () => controller.abort()
-  }, [])
 
   useEffect(() => {
     let controller
@@ -181,7 +178,9 @@ export function RegistrationPage() {
       setStatus({ type: 'error', text: t('forms.alreadyPaidClassError') })
       return
     }
-    setForm((current) => ({ ...current, classId }))
+    setForm(current => guest && current.classId && current.classId !== classId
+      ? { ...EMPTY_FORM, classId }
+      : { ...current, classId })
     setStatus({ type: '', text: '' })
     setIsFormHighlighted(false)
     window.requestAnimationFrame(() => {
@@ -235,35 +234,39 @@ export function RegistrationPage() {
     }
 
     try {
+      const details = guest ? guestDetails(form, t('access.invalid')) : form
       setPaymentStep('opening')
       await loadRazorpayCheckout()
       let order
-      if (pendingPayment) {
+      const matchingGuest = guest && pendingPayment && sameGuest(pendingPayment, details)
+      if (pendingPayment && (!guest || (matchingGuest && String(pendingPayment.classId) === String(form.classId)))) {
         const result = await checkLastPayment()
         if (result.status === 'VERIFIED' || result.gatewayStatus === 'paid') return
       }
-      if (pendingPayment && String(pendingPayment.classId) === String(form.classId) && price.matches(pendingPayment) && pendingPayment.email === form.email.trim().toLowerCase() && (pendingPayment.attendeeRelation || 'SELF') === form.attendeeRelation && (pendingPayment.attendeeName || form.fullName) === (form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim())) {
+      const attendeeName = form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim()
+      const email = form.email.trim().toLowerCase()
+      const sameAttendee = pendingPayment && (guest ? matchingGuest :
+        pendingPayment.email === email && (pendingPayment.attendeeRelation || 'SELF') === form.attendeeRelation &&
+        (pendingPayment.attendeeName || form.fullName) === attendeeName)
+      if (sameAttendee && String(pendingPayment.classId) === String(form.classId) && price.matches(pendingPayment)) {
         order = pendingPayment.order
       } else {
-        order = await createRegistrationPaymentOrder({ ...form, ...price.orderFields })
-        const attempt = { order, classId: form.classId, country: form.country, inrPaise: price.inrPaise, email: form.email.trim().toLowerCase(), attendeeRelation: form.attendeeRelation, attendeeName: form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim() }
-        savePaymentAttempt(PAYMENT_ATTEMPT_KEY, attempt)
-        setPendingPayment(attempt)
+        order = await createRegistrationPaymentOrder({ ...details, classId: form.classId, ...price.orderFields })
+        access.saveAttempt({
+          order, classId: form.classId, country: form.country, city: form.city.trim(), inrPaise: price.inrPaise,
+          email, attendeeRelation: form.attendeeRelation, attendeeName,
+        })
       }
       const payment = await openRazorpayCheckout(order, localizedValue(selectedClass, 'title', language) || order.classTitle)
       setPaymentStep('verifying')
       await confirmRegistrationPayment({
         pendingRegistrationId: order.pendingRegistrationId,
+        guest,
         razorpayOrderId: payment.razorpay_order_id,
         razorpayPaymentId: payment.razorpay_payment_id,
         razorpaySignature: payment.razorpay_signature,
       })
-      clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
-      setPendingPayment(null)
-      if (form.attendeeRelation === 'SELF') setPaidClassIds((current) => new Set([...current, String(form.classId)]))
-      setSuccessAttendeeName(form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim())
-      setForm((current) => ({ ...EMPTY_FORM, fullName: current.fullName, email: current.email, phone: current.phone, city: current.city, country: current.country }))
-      setShowSuccess(true)
+      paymentComplete({ classId: form.classId, attendeeRelation: form.attendeeRelation, attendeeName })
     } catch (error) {
       setStatus({ type: 'error', text: error.message })
     } finally {
@@ -343,76 +346,88 @@ export function RegistrationPage() {
             ref={registrationFormRef}
             tabIndex="-1"
           >
-            <h2>{t('forms.registrationForm')}</h2>
-            <p>{t('forms.required')}</p>
-            <p className="submission-page__payment-note">{t('forms.razorpayPaymentNote')}</p>
-            <form className="submission-form" onSubmit={handleSubmit}>
-            {form.attendeeRelation !== 'SELF' && (
-              <>
-                <label className="submission-form__full"><span>{t('forms.attendeeName')}</span><input name="attendeeName" value={form.attendeeName} maxLength="120" autoComplete="off" required onChange={updateField} /></label>
-                <label className="submission-form__full"><span>{t('forms.attendeePhone')}</span><input name="attendeePhone" type="tel" value={form.attendeePhone} maxLength="30" autoComplete="off" onChange={updateField} /></label>
-              </>
-            )}
-            <label>
-              <span>{form.attendeeRelation === 'SELF' ? t('forms.fullName') : t('forms.payerName')}</span>
-              <input name="fullName" value={form.fullName} maxLength="120" autoComplete="name" required readOnly={Boolean(accountFullName)} onChange={updateField} />
-            </label>
-            <label>
-              <span>{t('forms.email')} *</span>
-              <input name="email" type="email" value={form.email} maxLength="254" autoComplete="email" required readOnly={Boolean(accountEmail)} onChange={updateField} />
-            </label>
-            <label>
-              <span>{t('forms.phone')}</span>
-              <input name="phone" type="tel" value={form.phone} maxLength="30" autoComplete="tel" required readOnly={Boolean(accountPhone)} onChange={updateField} />
-            </label>
-            <label>
-              <span>{t('forms.city')}</span>
-              <input
-                name="city"
-                disabled={isSubmitting}
-                value={form.city}
-                list="registration-city-options"
-                maxLength="80"
-                autoComplete="address-level2"
-                placeholder={t('forms.selectCity')}
-                required
-                onChange={updateCity}
-              />
-              <datalist id="registration-city-options">
-                {CITY_OPTIONS.map(({ name, countryCode }) => (
-                  <option value={name} label={getCountryName(countryCode, language)} key={`${countryCode}-${name}`} />
-                ))}
-              </datalist>
-            </label>
-            <label>
-              <span>{t('forms.country')}</span>
-              <select name="country" value={form.country} autoComplete="country" required disabled={isSubmitting} onChange={updateField}>
-                <option value="">{t('forms.selectCountry')}</option>
-                {countryOptions.map(({ code, label }) => <option value={code} key={code}>{label}</option>)}
-              </select>
-            </label>
-            <label className="submission-form__full">
-              <span>{t('forms.joiningPurpose')}</span>
-              <textarea name="message" value={form.message} maxLength="100" rows="3" onChange={updateField} />
-            </label>
-            {selectedFee != null && <RegistrationPrice price={price} disabled={isSubmitting} />}
-            <label className="submission-form__consent submission-form__full">
-              <input name="consent" type="checkbox" checked={form.consent} required onChange={updateField} />
-              <span>{t('forms.consent')}</span>
-            </label>
-            {status.text && <p className={`submission-status submission-status--${status.type} submission-form__full`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
-            {pendingPayment && <button className="payment-status-button submission-form__full" type="button" disabled={isSubmitting} onClick={() => { void checkLastPayment().catch((error) => setStatus({ type: 'error', text: error.message })) }}>{language === 'ta' ? 'முந்தைய கட்டண நிலையைச் சரிபார்க்கவும்' : 'Check last payment status'}</button>}
-            <button className="submission-form__submit submission-form__full" type="submit" disabled={isSubmitting || price.loading}>
-              {paymentStep === 'opening'
-                ? t('forms.openingRazorpay')
-                : paymentStep === 'verifying'
-                  ? t('forms.verifyingPayment')
-                  : selectedFee
-                    ? `${t('forms.payAndRegister')} ${price.label}`
-                    : t('forms.payAndRegister')}
-            </button>
-            <PaymentMethods currency={price.currency} />
-            </form>
+            <RegistrationAccess access={access}>
+              <h2>{t('forms.registrationForm')}</h2>
+              <p>{t('forms.required')}</p>
+              <p className="submission-page__payment-note">{t('forms.razorpayPaymentNote')}</p>
+              <form className="submission-form" onSubmit={handleSubmit}>
+                {guest ? (
+                  <GuestFields form={form} setForm={setForm} disabled={isSubmitting} onSignIn={() => {
+                    setForm({ ...EMPTY_FORM, classId: form.classId })
+                    setStatus({ type: '', text: '' })
+                    access.signInInstead()
+                  }} />
+                ) : (
+                  <>
+                    {form.attendeeRelation !== 'SELF' && (
+                      <>
+                        <label className="submission-form__full"><span>{t('forms.attendeeName')}</span><input name="attendeeName" value={form.attendeeName} maxLength="120" autoComplete="off" required onChange={updateField} /></label>
+                        <label className="submission-form__full"><span>{t('forms.attendeePhone')}</span><input name="attendeePhone" type="tel" value={form.attendeePhone} maxLength="30" autoComplete="off" onChange={updateField} /></label>
+                      </>
+                    )}
+                    <label>
+                      <span>{form.attendeeRelation === 'SELF' ? t('forms.fullName') : t('forms.payerName')}</span>
+                      <input name="fullName" value={form.fullName} maxLength="120" autoComplete="name" required readOnly={Boolean(accountFullName)} onChange={updateField} />
+                    </label>
+                    <label>
+                      <span>{t('forms.email')} *</span>
+                      <input name="email" type="email" value={form.email} maxLength="254" autoComplete="email" required readOnly={Boolean(accountEmail)} onChange={updateField} />
+                    </label>
+                    <label>
+                      <span>{t('forms.phone')}</span>
+                      <input name="phone" type="tel" value={form.phone} maxLength="30" autoComplete="tel" required readOnly={Boolean(accountPhone)} onChange={updateField} />
+                    </label>
+                    <label>
+                      <span>{t('forms.city')}</span>
+                      <input
+                        name="city"
+                        disabled={isSubmitting}
+                        value={form.city}
+                        list="registration-city-options"
+                        maxLength="80"
+                        autoComplete="address-level2"
+                        placeholder={t('forms.selectCity')}
+                        required
+                        onChange={updateCity}
+                      />
+                      <datalist id="registration-city-options">
+                        {CITY_OPTIONS.map(({ name, countryCode }) => (
+                          <option value={name} label={getCountryName(countryCode, language)} key={`${countryCode}-${name}`} />
+                        ))}
+                      </datalist>
+                    </label>
+                    <label>
+                      <span>{t('forms.country')}</span>
+                      <select name="country" value={form.country} autoComplete="country" required disabled={isSubmitting} onChange={updateField}>
+                        <option value="">{t('forms.selectCountry')}</option>
+                        {countryOptions.map(({ code, label }) => <option value={code} key={code}>{label}</option>)}
+                      </select>
+                    </label>
+                    <label className="submission-form__full">
+                      <span>{t('forms.joiningPurpose')}</span>
+                      <textarea name="message" value={form.message} maxLength="100" rows="3" onChange={updateField} />
+                    </label>
+                  </>
+                )}
+                {selectedFee != null && <RegistrationPrice price={price} disabled={isSubmitting} />}
+                <label className="submission-form__consent submission-form__full">
+                  <input name="consent" type="checkbox" checked={form.consent} required onChange={updateField} />
+                  <span>{t('forms.consent')}</span>
+                </label>
+                {status.text && <p className={`submission-status submission-status--${status.type} submission-form__full`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
+                {pendingPayment && <button className="payment-status-button submission-form__full" type="button" disabled={isSubmitting} onClick={() => { void checkLastPayment().catch((error) => setStatus({ type: 'error', text: error.message })) }}>{language === 'ta' ? 'முந்தைய கட்டண நிலையைச் சரிபார்க்கவும்' : 'Check last payment status'}</button>}
+                <button className="submission-form__submit submission-form__full" type="submit" disabled={isSubmitting || price.loading}>
+                  {paymentStep === 'opening'
+                    ? t('forms.openingRazorpay')
+                    : paymentStep === 'verifying'
+                      ? t('forms.verifyingPayment')
+                      : selectedFee
+                        ? `${t('forms.payAndRegister')} ${price.label}`
+                        : t('forms.payAndRegister')}
+                </button>
+                <PaymentMethods currency={price.currency} />
+              </form>
+            </RegistrationAccess>
           </div>
         </div>
       </div>

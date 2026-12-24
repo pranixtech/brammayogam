@@ -16,7 +16,7 @@ function schedule({ date, time, link, showJoinButton = false }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date
     || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) invalid('Enter a valid class date and time in IST.')
   const url = cleanMeetingUrl(link)
-  if (!url || url.length > 1024 || new URL(url).username || new URL(url).password) invalid('Use a valid Zoom or Google Meet link.')
+  if (!url || url.length > 1024) invalid('Use a valid Zoom or Google Meet link.')
   if (showJoinButton && Date.parse(`${date}T${time}:00+05:30`) + 86400000 <= Date.now()) invalid('The Join button would already be expired.')
   return { date, time, link: url, showJoinButton }
 }
@@ -78,7 +78,7 @@ export function registerClassLinkRoutes(router, registrationFilters) {
         AND ((m.class_date::date + m.class_time::time) AT TIME ZONE 'Asia/Kolkata') + INTERVAL '24 hours' > NOW()`,
     [req.params.token])
     const link = cleanMeetingUrl(course?.meeting_url)
-    if (!link || new URL(link).username || new URL(link).password) return unavailable()
+    if (!link) return unavailable()
     return res.redirect(302, link)
   })
 

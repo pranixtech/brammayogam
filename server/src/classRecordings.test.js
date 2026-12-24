@@ -35,9 +35,31 @@ test('class recording access', async t => {
   const settings = course + '/access'
   const user = { cookie: cookie('user') }
 
-  await t.test('visitors have no playback and members cannot administer recordings', async t => {
+  await t.test('all recording endpoints require a Google-linked account, even with an access code', async t => {
+    let firebaseUid = null
+    t.mock.method(pool, 'query', async (sql, params) => {
+      assert.match(sql, /firebase_uid.*FROM user_accounts WHERE id = \$1/)
+      assert.deepEqual(params, ['12'])
+      return { rows: [{ id: '12', is_blocked: false, firebase_uid: firebaseUid }] }
+    })
+    for (const [url, method] of [[list, 'GET'], [list + '/catalog', 'GET'], [list + '/purchases', 'GET'],
+      [video, 'GET'], [list + '/access', 'POST'], [list + '/order', 'POST'], [list + '/confirm', 'POST']]) {
+      const pass = 'recording_access=11223344-5566-7788-9900-aabbccddeeff'
+      assert.equal((await fetch(url, { method, headers: { cookie: pass } })).status, 401)
+      const response = await fetch(url, { method, headers: { cookie: user.cookie + '; ' + pass } })
+      assert.equal(response.status, 403)
+      assert.equal((await response.json()).code, 'GOOGLE_REQUIRED')
+    }
+    const session = async () => (await (await fetch(origin + '/api/auth/session', { headers: user })).json()).user
+    assert.equal((await session()).googleLinked, false)
+    firebaseUid = 'linked-google-user'
+    const account = await session()
+    assert.equal(account.googleLinked, true)
+    assert.ok(!('firebase_uid' in account))
+  })
+
+  await t.test('members cannot administer recordings', async t => {
     t.mock.method(pool, 'query', () => { throw new Error('Unexpected database access') })
-    for (const url of [list, list + '/purchases', video]) assert.equal((await fetch(url)).status, 401)
     for (const [url, method] of [[admin, 'GET'], [course, 'POST'], [settings, 'PUT'],
       [course + '/schedule', 'PUT'], [course + '/sessions/9/price', 'PUT'],
       [admin + '/9/video', 'GET'], [admin + '/9', 'DELETE']]) {
@@ -45,16 +67,17 @@ test('class recording access', async t => {
     }
   })
 
-  await t.test('code validation works before login but never grants a user session', async t => {
+  await t.test('a class code can be validated after Google signup but never grants a user session', async t => {
     const accessId = '11223344-5566-7788-9900-aabbccddeeff'
     t.mock.method(pool, 'query', async (sql, [code, classId]) => {
+      if (sql.includes('FROM user_accounts')) return { rows: [{ firebase_uid: 'linked-google-user' }] }
       assert.equal(classId, '7')
       assert.match(sql, /class_id::text = \$2/)
       assert.match(sql, /expires_at > NOW\(\)/)
       return { rows: code === 'ABCDEF1234567890' ? [{ access_id: accessId, expires_at: new Date(Date.now() + 60000) }] : [] }
     })
     const enter = (code) => fetch(list + '/access', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, classId: '7' }),
+      method: 'POST', headers: { ...user, 'Content-Type': 'application/json' }, body: JSON.stringify({ code, classId: '7' }),
     })
     assert.equal((await enter('ffffffffffffffff')).status, 400)
     const accepted = await enter('abcd-ef12-3456-7890')
@@ -85,7 +108,7 @@ test('class recording access', async t => {
     await fs.mkdir(privateDir, { recursive: true })
     await fs.writeFile(path.join(privateDir, 'test.mp4'), '0123456789')
     t.mock.method(pool, 'query', async (sql, args) => {
-      if (sql.includes('FROM user_accounts')) return { rows: [{ is_blocked: false }] }
+      if (sql.includes('FROM user_accounts')) return { rows: [{ is_blocked: false, firebase_uid: 'linked-google-user' }] }
       assert.match(sql, /p.class_id = v.class_id/)
       assert.match(sql, /p.paid_at IS NOT NULL/)
       assert.match(sql, /p.recording_id = v.id/)

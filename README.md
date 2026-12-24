@@ -53,6 +53,10 @@ The Annathanam section accepts direct UPI and bank-transfer donations without a 
 
 All new accounts start with Google through Firebase Authentication. Returning users sign in directly. New users complete their city, country, WhatsApp number and account password before a session starts. Existing members can still sign in with a password. BlackSMS only handles password recovery for accounts with an Indian mobile number.
 
+Upcoming Classes and Deeksha also offer **Continue as guest**. Guests enter their city, country and WhatsApp number and give contact consent for each booking. Verified registrations appear in the admin lists as Guest. They stay separate from account history, even if a member uses the same phone number. Guests can check an interrupted payment in the same tab. The browser saves only the two payment references for recovery.
+
+Class Recordings requires a Google-linked account, including for the catalog and free sessions. Existing members can link Google by signing in with the Google email on their account. Class codes, purchases and viewing deadlines still apply.
+
 Add the following server-side values to `.env` before starting Docker:
 
 ```env

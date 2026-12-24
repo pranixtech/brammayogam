@@ -3,6 +3,7 @@ export function cleanMeetingUrl(value) {
   if (!url) return ''
   try {
     const parsed = new URL(url)
+    if (parsed.username || parsed.password) return null
     const host = parsed.hostname.toLowerCase()
     const isZoom = host === 'zoom.us' || host.endsWith('.zoom.us')
     const isGoogleMeet = host === 'meet.google.com'

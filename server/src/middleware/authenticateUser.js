@@ -15,7 +15,7 @@ async function checkedUser(request, response, next, optional) {
       issuer: 'brahmam-foundation',
       audience: 'brahmam-user',
     })
-    const { rows } = await pool.query('SELECT is_blocked, blocked_reason FROM user_accounts WHERE id = $1', [request.user.id])
+    const { rows } = await pool.query('SELECT is_blocked, blocked_reason, firebase_uid FROM user_accounts WHERE id = $1', [request.user.id])
     if (!rows[0]) {
       request.user = null
       response.clearCookie(USER_COOKIE_NAME, { path: '/', sameSite: 'lax', secure: config.cookieSecure })
@@ -25,6 +25,7 @@ async function checkedUser(request, response, next, optional) {
       request.user = null
       return sendBlockedAccount(response, rows[0].blocked_reason)
     }
+    request.user.googleLinked = Boolean(rows[0].firebase_uid)
     return next()
   } catch (error) {
     if (!['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(error.name)) return next(error)

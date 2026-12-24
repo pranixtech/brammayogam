@@ -167,7 +167,7 @@ export function ClassLinkDialog({ scope, onClose }) {
                 Time: {new Date(`2000-01-01T${review.time}:00Z`).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })} IST<br />
                 Joining link: <a href={review.link} target="_blank" rel="noreferrer">{review.showJoinButton ? 'Personal invitation link' : review.link}</a><br /><br />
                 {review.showJoinButton ? 'Tap Join or use the link above 10 minutes before the class begins.' : 'Please join 10 minutes before the class begins. We look forward to seeing you.'}
-                {review.showJoinButton && <strong>↗ Join</strong>}
+                {review.showJoinButton && <a className="class-link-join" href={review.link} target="_blank" rel="noreferrer">↗ Join</a>}
               </article>
             </div>
           ) : <p>No new messages to send. Check the skipped registrations above.</p>}

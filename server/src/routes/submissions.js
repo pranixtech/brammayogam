@@ -8,6 +8,7 @@ import rateLimit from 'express-rate-limit'
 import multer from 'multer'
 import { config } from '../config.js'
 import { finalizeDeekshaPayment } from '../deekshaPayments.js'
+import { guestContact, isGuestOrder, ownsPayment } from '../guestRegistration.js'
 import { priceRegistration, registrationQuote } from '../registrationCurrency.js'
 import { captureRecordingPayment } from '../recordingPayments.js'
 import { pool } from '../db.js'
@@ -269,29 +270,30 @@ function requestError(message, statusCode = 400) {
 }
 
 export async function registrationPaymentFields(request) {
+  const guest = isGuestOrder(request) ? guestContact(request.body) : null
   let account = null
   if (request.user?.id) {
     const accountResult = await pool.query('SELECT full_name, email, COALESCE(whatsapp_number, phone) AS phone FROM user_accounts WHERE id = $1', [request.user.id])
     account = accountResult.rows[0]
   }
 
-  const payerName = account?.full_name || textField(request.body?.fullName, 120)
-  const email = account?.email || textField(request.body?.email, 254)
-  const phone = account?.phone ? `+${account.phone}` : textField(request.body?.phone, 30)
+  const payerName = guest?.fullName ?? (account?.full_name || textField(request.body?.fullName, 120))
+  const email = guest?.email ?? (account?.email || textField(request.body?.email, 254))
+  const phone = guest?.phone ?? (account?.phone ? `+${account.phone}` : textField(request.body?.phone, 30))
   const attendeeRelation = String(request.body?.attendeeRelation ?? 'SELF').toUpperCase()
   const fullName = attendeeRelation === 'SELF' ? payerName : textField(request.body?.attendeeName, 120)
   const attendeePhone = attendeeRelation === 'SELF' ? phone : textField(request.body?.attendeePhone ?? '', 30)
-  const city = textField(request.body?.city, 80)
-  const country = String(request.body?.country ?? '').trim().toUpperCase()
+  const city = guest?.city ?? textField(request.body?.city, 80)
+  const country = guest?.country ?? String(request.body?.country ?? '').trim().toUpperCase()
   const message = textField(request.body?.message ?? '', 100)
   const classId = Number(request.body?.classId)
 
-  if (!payerName || !fullName || !email || !phone || !city || message === null || attendeePhone === null || !/^[A-Z]{2}$/.test(country)) {
+  if (!payerName || !fullName || !phone || !city || message === null || attendeePhone === null || !/^[A-Z]{2}$/.test(country)) {
     throw requestError('Complete the required fields and keep the optional purpose under 100 characters.')
   }
   if (!['SELF', 'FATHER', 'MOTHER', 'SPOUSE', 'CHILD', 'OTHER'].includes(attendeeRelation)) throw requestError('Choose a valid attendee relationship.')
   if (attendeeRelation !== 'SELF' && !request.user?.id) throw requestError('Sign in to register a family member.', 401)
-  if (!validEmail(email)) throw requestError('Enter a valid email address.')
+  if (!guest && (!email || !validEmail(email))) throw requestError('Enter a valid email address.')
   if (!validPhone(phone)) throw requestError('Enter a valid phone or WhatsApp number.')
   if (attendeePhone && !validPhone(attendeePhone)) throw requestError('Enter a valid attendee phone number or leave it blank.')
   if (!Number.isSafeInteger(classId) || classId <= 0) throw requestError('Choose a valid upcoming class.')
@@ -335,7 +337,7 @@ export async function hasCompletedClassPayment({ userId, email, phone, classId, 
         AND (
           ($6 = 'SELF' AND attendee_relation = 'SELF'
             AND (($2::bigint IS NOT NULL AND user_id = $2)
-              OR lower(email) = lower($3)
+              OR lower(email) = lower(NULLIF($3, ''))
               OR regexp_replace(phone, '[^0-9]', '', 'g') = $4))
           OR ($6 <> 'SELF' AND $2::bigint IS NOT NULL AND user_id = $2
             AND lower(btrim(full_name)) = lower(btrim($5)) AND attendee_relation = $6)
@@ -464,25 +466,31 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
       currency: values.currency,
       organizationName: 'Brahmam Foundation',
       classTitle: values.classTitle,
-      prefill: { name: values.payerName, email: values.email, contact: values.phone },
+      prefill: values.email ? { name: values.payerName, email: values.email, contact: values.phone } : { contact: values.phone },
     })
   } catch (error) {
     return next(error)
   }
 })
 
+function ownsClassPayment(request, pending) {
+  // Only the previous anonymous form collected an email without an account.
+  if (pending?.user_id === null && pending.email) return !request.user?.id && !request.body?.guest
+  return ownsPayment(request, pending)
+}
+
 router.post('/registrations/payment-status', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
   try {
     const pendingId = String(request.body?.pendingRegistrationId ?? '')
     const email = String(request.body?.email ?? '').trim().toLowerCase()
-    if (!/^[0-9a-f-]{36}$/i.test(pendingId) || !email) return response.status(400).json({ message: 'Enter your payment reference and email.' })
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pendingId)) return response.status(400).json({ message: 'Invalid payment reference.' })
     const { rows } = await pool.query(
       `SELECT id, user_id, email, amount_paise, currency, status, registration_id, razorpay_order_id
        FROM class_registration_payment_orders WHERE id = $1`, [pendingId],
     )
     const pending = rows[0]
-    if (!pending || pending.email.toLowerCase() !== email || (pending.user_id && String(pending.user_id) !== String(request.user?.id ?? ''))) {
-      return response.status(404).json({ message: 'Payment reference not found for this email.' })
+    if (!ownsClassPayment(request, pending) || pending.email.toLowerCase() !== email) {
+      return response.status(404).json({ message: 'Payment reference not found.' })
     }
     if (pending.status === 'VERIFIED') return response.json({ status: 'VERIFIED', registrationId: String(pending.registration_id) })
     const order = await getRazorpayOrder(pending.razorpay_order_id)
@@ -511,20 +519,20 @@ router.post('/registrations/payment-verify', optionallyAuthenticateUser, submiss
 
   try {
     const pendingResult = await pool.query(
-      `SELECT user_id, amount_paise, currency, razorpay_order_id, status, registration_id
+      `SELECT user_id, email, amount_paise, currency, razorpay_order_id, status, registration_id
        FROM class_registration_payment_orders WHERE id = $1`,
       [pendingId],
     )
     const pending = pendingResult.rows[0]
     if (!pending) return response.status(404).json({ message: 'Payment registration request not found.' })
-    if (pending.user_id !== null && String(pending.user_id) !== String(request.user?.id ?? '')) {
+    if (!ownsClassPayment(request, pending)) {
       return response.status(403).json({ message: 'This payment belongs to another account.' })
-    }
-    if (pending.status === 'VERIFIED' && pending.registration_id) {
-      return response.json({ registrationId: String(pending.registration_id), status: 'VERIFIED' })
     }
     if (pending.razorpay_order_id !== orderId || !validCheckoutSignature({ orderId, paymentId, signature })) {
       return response.status(400).json({ message: 'Razorpay payment verification failed.' })
+    }
+    if (pending.status === 'VERIFIED' && pending.registration_id) {
+      return response.json({ registrationId: String(pending.registration_id), status: 'VERIFIED' })
     }
 
     const order = await getRazorpayOrder(orderId)

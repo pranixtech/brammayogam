@@ -510,10 +510,20 @@ router.get('/auth/session', async (request, response, next) => {
     const payload = jwt.verify(token, config.jwtSecret, {
       algorithms: ['HS256'], issuer: 'brahmam-foundation', audience: 'brahmam-user',
     })
-    const { rows } = await pool.query('SELECT id, full_name, phone, whatsapp_number, email, is_blocked, blocked_reason FROM user_accounts WHERE id = $1', [payload.id])
+    const { rows } = await pool.query('SELECT id, full_name, phone, whatsapp_number, email, firebase_uid, is_blocked, blocked_reason FROM user_accounts WHERE id = $1', [payload.id])
     if (!rows[0]) return response.status(401).json({ message: 'User account not found.' })
     if (rows[0].is_blocked) return sendBlockedAccount(response, rows[0].blocked_reason)
-    return response.json({ user: { id: String(rows[0].id), fullName: rows[0].full_name, phone: rows[0].phone ? `+${rows[0].phone}` : null, whatsappNumber: rows[0].whatsapp_number ? `+${rows[0].whatsapp_number}` : null, email: rows[0].email ?? null } })
+    const account = rows[0]
+    return response.json({
+      user: {
+        id: String(account.id),
+        fullName: account.full_name,
+        phone: account.phone ? `+${account.phone}` : null,
+        whatsappNumber: account.whatsapp_number ? `+${account.whatsapp_number}` : null,
+        email: account.email ?? null,
+        googleLinked: Boolean(account.firebase_uid),
+      },
+    })
   } catch (error) {
     if (error.name !== 'JsonWebTokenError' && error.name !== 'TokenExpiredError') return next(error)
     return response.status(401).json({ message: 'Your login session has expired.' })

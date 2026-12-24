@@ -84,9 +84,6 @@ function CodeForm({ course, onClose }) {
       <h2 id="recording-code-title">{language === 'ta' && course.classTitleTa ? course.classTitleTa : course.classTitle}</h2>
       <strong>{sessionTitle(course, t)}</strong>
       <ViewingDeadline date={course.deleteAt} />
-      {!course.viewer && course.priceInr > 0 && (
-        <p><Link to={'/login?returnTo=' + encodeURIComponent(root + sessionLink(course))}>{t('recordings.buyerLogin')} →</Link></p>
-      )}
       {!course.available && (
         <p className="recording-renewal">
           {t('recordings.needsCode')}{' '}
@@ -126,7 +123,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
       .then(setData)
       .catch((err) => {
         if (controller.signal.aborted) return
-        if (err.status === 401) {
+        if (err.status === 401 || err.code === 'GOOGLE_REQUIRED') {
           const destination = history ? purchases : root + query
           navigate('/login?returnTo=' + encodeURIComponent(destination), { replace: true })
         } else setError(err.status === 403 && !err.code ? t('recordings.invalid') : err.message)

@@ -48,6 +48,17 @@
 .user-auth-form__google:hover:not(:disabled) { border-color: var(--color-saffron); box-shadow: 0 5px 18px rgba(73, 42, 24, 0.1); }
 .user-auth-form__google:disabled { cursor: wait; opacity: 0.6; }
 .user-auth-form__google-mark { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
+.user-auth-card--inline { margin: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+.user-auth-card--inline h2 { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.22 var(--font-display); color: var(--color-wine); }
+.user-auth-form__guest { display: flex; min-height: 54px; padding: 10px 18px; align-items: center; justify-content: center; gap: 12px; border: 1px solid #a4601d; border-radius: 3px; color: #733c13; background: #fff5e5; font: 700 13px var(--font-body); cursor: pointer; }
+.user-auth-form__guest:hover:not(:disabled) { background: #fce7c7; }
+.user-auth-form__guest:disabled { opacity: .6; cursor: wait; }
+.user-auth-form__destinations { display: grid; gap: 10px; font-size: 14px; }
+.user-auth-form__destinations a { padding: 12px 0; border-bottom: 1px solid var(--color-line); color: var(--color-wine); }
+.guest-contact__phone { grid-column: 1 / -1; }
+.guest-contact__phone small { font: 400 12px/1.5 var(--font-body); color: var(--color-muted); letter-spacing: normal; text-transform: none; }
+.guest-contact__header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; color: #733c13; }
+.guest-contact__header .user-auth-form__secondary { color: inherit; }
 .user-auth-form__privacy-note { margin: -4px 0 0; color: var(--color-muted); font-size: 11px; line-height: 1.55; text-align: center; }
 .user-auth-card__sent { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.65; }
 .user-auth-card__sent strong { color: var(--color-ink); }
