@@ -4,6 +4,7 @@ import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { checkRegistrationPayment, confirmRegistrationPayment, createRegistrationPaymentOrder } from '../services/submissionsApi'
 import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
+import { PaymentMethods } from '../components/payments/PaymentMethods'
 import { ClassBenefit } from '../components/ClassBenefit'
 import { formatPaymentAmount } from '../utils/paymentAmount'
 import { clearPaymentAttempt, readPaymentAttempt, savePaymentAttempt } from '../utils/paymentAttempt'
@@ -471,6 +472,7 @@ export function RegistrationPage() {
                     ? `${t('forms.payAndRegister')} ${formatPaymentAmount(selectedFee, effectiveCurrency)}`
                     : t('forms.payAndRegister')}
             </button>
+            <PaymentMethods currency={effectiveCurrency} />
             </form>
           </div>
         </div>

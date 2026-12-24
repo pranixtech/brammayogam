@@ -3,6 +3,7 @@ import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { checkDeekshaPayment, confirmDeekshaPayment, createDeekshaPaymentOrder, getDeekshaPrograms } from '../services/deekshaApi'
 import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
+import { PaymentMethods } from '../components/payments/PaymentMethods'
 import { formatPaymentAmount } from '../utils/paymentAmount'
 import { clearPaymentAttempt, readPaymentAttempt, savePaymentAttempt } from '../utils/paymentAttempt'
 import { useLanguage } from '../i18n/useLanguage'
@@ -281,6 +282,7 @@ export function DeekshaPage() {
                         <button type="button" onClick={() => continueToPayment(program)}>
                           {isSelected ? 'Continue to pay' : 'Pay'}
                         </button>
+                        <PaymentMethods currency={program.feeUsd > 0 ? currency : 'INR'} />
                       </div>
                     )}
                   </article>
@@ -332,6 +334,7 @@ export function DeekshaPage() {
                     ? `Pay ${formatPaymentAmount(paymentAmount, effectiveCurrency)} & Submit`
                     : 'Select a Deeksha program'}
             </button>
+            {selectedIds.length > 0 && <PaymentMethods currency={effectiveCurrency} />}
           </section>
         </form>
       )}
