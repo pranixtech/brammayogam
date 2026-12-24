@@ -36,14 +36,27 @@ export function AdminClassRecordings() {
   )
 }
 
-function AccessSettings({ offer, busy, update, onCopy }) {
+function AccessSettings({ offer, clockOffset, busy, update, onCopy }) {
   const code = offer?.code.match(/.{4}/g).join('-')
-  const [now, setNow] = useState(Date.now)
-  const expired = offer && Date.parse(offer.expiresAt) <= now
+  const [now, setNow] = useState(() => Date.now() + clockOffset)
+  const expiresAt = Date.parse(offer?.expiresAt)
+  const expired = offer && expiresAt <= now
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 10000)
-    return () => clearInterval(timer)
-  }, [])
+    let timer
+    function tick() {
+      clearTimeout(timer)
+      const time = Date.now() + clockOffset
+      setNow(time)
+      const nextMinute = 60000 - time % 60000
+      timer = setTimeout(tick, expiresAt > time ? Math.min(expiresAt - time, nextMinute) : nextMinute)
+    }
+    timer = setTimeout(tick, 0)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [clockOffset, expiresAt])
 
   function submit(event) {
     event.preventDefault()
@@ -61,9 +74,10 @@ function AccessSettings({ offer, busy, update, onCopy }) {
       <h2>Class access</h2>
       {code && (
         <div className="recordings-code">
-          <small>{expired ? 'Expired' : 'Current class code'}</small>
+          <small>Class access code</small>
           <strong>{code}</strong>
-          <button className="recordings-link" type="button" onClick={() => onCopy(code)}>Copy code</button>
+          <small role="status">{expired ? 'Expired' : 'Expires'} · {formatIndiaTime(offer.expiresAt)}</small>
+          {!expired && <button className="recordings-link" type="button" onClick={() => onCopy(code)}>Copy code</button>}
           {expired && <small>To let first-time buyers in, choose a future expiry and save settings or generate a new code.</small>}
         </div>
       )}
@@ -139,6 +153,7 @@ function sessionPrice(video) {
 function RecordingManager({ course, busy, setBusy }) {
   const path = base + '/classes/' + course.id
   const [offer, setOffer] = useState(null)
+  const [clockOffset, setClockOffset] = useState(0)
   const [videos, setVideos] = useState([])
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState('')
@@ -154,6 +169,7 @@ function RecordingManager({ course, busy, setBusy }) {
       .then((data) => {
         setVideos(data.recordings)
         showSchedule(data.deleteAt)
+        setClockOffset(data.serverNow ? data.serverNow - Date.now() : 0)
         setOffer(data.offer)
         setOrders(data.orders)
       })
@@ -256,8 +272,9 @@ function RecordingManager({ course, busy, setBusy }) {
       const data = await request(path + '/access', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
       })
+      setClockOffset(data.serverNow ? data.serverNow - Date.now() : 0)
       setOffer(data.offer)
-      setMessage('Class access saved.')
+      setMessage('Class access saved. Code expires ' + formatIndiaTime(data.offer.expiresAt) + '.')
     })
   }
 
@@ -324,7 +341,7 @@ function RecordingManager({ course, busy, setBusy }) {
             </div>
           ))}
         </div>
-        <AccessSettings key={offer?.code || 'new'} offer={offer} busy={busy} update={update} onCopy={copy} />
+        <AccessSettings key={offer?.code || 'new'} offer={offer} clockOffset={clockOffset} busy={busy} update={update} onCopy={copy} />
       </div>
       <PaymentRecords orders={orders} busy={busy} refresh={() => save(async () => {
         const data = await request(path)

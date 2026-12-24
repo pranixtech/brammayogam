@@ -73,7 +73,7 @@ test('class recording access', async t => {
       if (sql.includes('FROM user_accounts')) return { rows: [{ firebase_uid: 'linked-google-user' }] }
       assert.equal(classId, '7')
       assert.match(sql, /class_id::text = \$2/)
-      assert.match(sql, /expires_at > NOW\(\)/)
+      assert.match(sql, /expires_at > clock_timestamp\(\)/)
       return { rows: code === 'ABCDEF1234567890' ? [{ access_id: accessId, expires_at: new Date(Date.now() + 60000) }] : [] }
     })
     const enter = (code) => fetch(list + '/access', {
@@ -94,7 +94,7 @@ test('class recording access', async t => {
       method: 'PUT', headers: { cookie: cookie('admin'), 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-    for (const expiresAt of [undefined, '2020-01-01', 'not a date']) {
+    for (const expiresAt of [undefined, '2020-01-01', 'not a date', '2099-01-02T15:10', '2099-02-30T15:10:00Z']) {
       assert.equal((await update(settings, { expiresAt })).status, 400)
     }
     for (const priceInr of [undefined, null, '', ' ', -1, 99, 100.5, 100000001]) {
@@ -112,14 +112,15 @@ test('class recording access', async t => {
       assert.match(sql, /p.class_id = v.class_id/)
       assert.match(sql, /p.paid_at IS NOT NULL/)
       assert.match(sql, /p.recording_id = v.id/)
-      assert.match(sql, /o.access_id = \$2 AND o.expires_at > NOW/)
+      assert.match(sql, /o.access_id = ANY\(\$2::uuid\[\]\) AND o.expires_at > clock_timestamp/)
       assert.match(sql, /v\.price_inr = 0/)
-      assert.match(sql, /recordings_delete_at > NOW/)
-      assert.deepEqual(args, ['12', null, '9'])
+      assert.match(sql, /recordings_delete_at > clock_timestamp/)
+      assert.deepEqual(args, ['12', [], '9'])
       return { rows: paid ? [{ file_name: 'test.mp4' }] : [] }
     })
     const seek = () => fetch(video, { headers: { ...user, Range: 'bytes=3-5' } })
     assert.equal((await seek()).status, 404)
+    assert.equal((await fetch(video, { headers: { cookie: user.cookie + '; recording_access=j%3A%7B%7D' } })).status, 404)
     paid = true
     const result = await seek()
     assert.equal(result.status, 206)

@@ -114,6 +114,29 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await request(video, first)).status, 404)
   assert.equal((await request(video, first + '; ' + access)).status, 200)
   assert.equal((await request(library + '/2/video', first + '; ' + access)).status, 404)
+  await t.test('access survives a live IST extension and using another class code, but ends at expiry', async () => {
+    const both = await request(library + '/access', first + '; ' + access, { classId: '2', code: otherCode })
+    const headers = first + '; ' + both.headers.get('set-cookie').split(';')[0]
+    assert.equal((await catalog(headers)).filter(c => c.authorized).length, 2)
+    const changed = await request(course + '/access', admin, { expiresAt: '2099-01-01T00:00:00+05:30' }, 'PUT')
+    const { offer: saved, serverNow } = await changed.json()
+    assert.ok(Number.isFinite(serverNow))
+    assert.equal(saved.expiresAt, '2098-12-31T18:30:00.000Z')
+    const detail = library + '?classId=1&recordingId=1'
+    const session = (await (await request(detail, headers)).json()).course
+    assert.equal(session.purchased, false)
+    assert.equal(session.expiresAt, saved.expiresAt)
+    assert.equal((await request(video, headers)).status, 200)
+    await db.query('UPDATE recording_offers SET expires_at = clock_timestamp() WHERE class_id = 1')
+    assert.equal((await request(video, headers)).status, 404)
+    assert.equal((await request(detail, headers)).status, 403)
+    const expired = await catalog(headers)
+    assert.deepEqual(expired.filter(c => c.authorized).map(c => c.classId), ['2'])
+    assert.equal(expired.find(c => c.classId === '1').sessions[0].unlocked, false)
+    assert.equal(await offer(), free)
+    assert.equal((await request(video, headers)).status, 404)
+    assert.equal((await enter(free)).status, 204)
+  })
   assert.equal((await price('1', 9000)).status, 200)
   const code = await offer(true)
   assert.equal((await request(library + '/catalog', '')).status, 401)
@@ -150,6 +173,22 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await checkout(buyer, 9000, '')).status, 400)
   assert.equal((await checkout(first)).status, 403)
   assert.equal((await checkout(buyer, 1)).status, 409)
+  await t.test('checkout cannot return a gateway order if its code expired during creation', async () => {
+    const original = globalThis.fetch
+    const gateway = t.mock.method(globalThis, 'fetch', async (...args) => {
+      const response = await original(...args)
+      await db.query('UPDATE recording_offers SET expires_at = clock_timestamp() WHERE class_id = 1')
+      return response
+    })
+    try {
+      assert.equal((await checkout(buyer)).status, 403)
+      assert.equal((await db.query('SELECT * FROM recording_orders')).rowCount, 0)
+    } finally {
+      gateway.mock.restore()
+      count = 0
+      await db.query("UPDATE recording_offers SET expires_at = NOW() + INTERVAL '10 minutes' WHERE class_id = 1")
+    }
+  })
   const orders = await Promise.all([checkout(buyer), checkout(buyer)])
   for (const result of orders) assert.equal((await result.json()).orderId, 'order_1')
   assert.equal(count, 1)

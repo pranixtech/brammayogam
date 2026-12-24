@@ -6,20 +6,20 @@
 }
 
 .submission-form > .payment-methods { margin-top: -8px; }
-.deeksha-contact > .payment-methods { --methods-alignment: center; }
-.deeksha-program-card__actions .payment-methods { --methods-alignment: flex-end; }
+.deeksha-contact .payment-methods,
+.recordings-gate .payment-methods { --methods-alignment: center; text-align: center; }
+.deeksha-program-card__actions .payment-methods { --methods-alignment: flex-end; text-align: right; }
 
 .payment-methods__heading,
-.payment-methods__logos,
-.payment-methods__note {
-  display: flex;
-  flex-wrap: wrap;
+.payment-methods__logos {
   align-items: center;
   justify-content: var(--methods-alignment, flex-start);
   gap: 6px;
 }
 
 .payment-methods__heading {
+  display: flex;
+  flex-wrap: wrap;
   color: var(--color-muted);
   font-size: 12px;
   font-weight: 600;
@@ -29,17 +29,23 @@
 
 .payment-methods__heading svg { flex: none; color: #387454; }
 .payment-methods__heading img { width: 86px; height: 19px; object-fit: contain; }
-.payment-methods__note {
+.payment-methods .payment-methods__note {
+  display: block;
   margin-top: 6px;
   color: var(--color-muted);
   font-size: 12px;
   line-height: 1.5;
 }
+
+.payment-methods__logos {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 56px));
+}
 .payment-methods__logos span {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  width: 56px;
+  width: 100%;
   height: 36px;
   border: 1px solid #e6dcd0;
   border-radius: 6px;
@@ -47,20 +53,28 @@
   overflow: hidden;
 }
 
-.payment-methods__logos img { width: 80%; height: 24px; object-fit: contain; }
+.payment-methods__logos img { width: 82%; height: 24px; object-fit: contain; }
 .payment-methods__logos img[alt="PayPal"] { height: 28px; }
 .payment-methods__logos img[alt="RuPay"] { height: 48px; align-self: center; }
+.payment-methods__logos img[alt="Discover"] { width: 90%; }
 
-@container (width < 428px) {
-  .payment-methods__logos { max-width: 242px; }
-  .deeksha-program-card__actions .payment-methods__logos { margin-left: auto; }
-  .deeksha-contact .payment-methods__logos { margin-inline: auto; }
-  .payment-methods__logos span { width: calc((100% - 18px) / 4); }
+@container (width >= 614px) {
+  .payment-methods__logos[data-count="10"] { grid-template-columns: repeat(10, 56px); }
+}
+.payment-methods__logos[data-count="6"] { grid-template-columns: repeat(6, minmax(0, 56px)); }
+@container (width < 294px) {
+  .payment-methods__logos[data-count="6"] { grid-template-columns: repeat(3, 56px); }
 }
 
+.payment-methods--compact { margin-top: 10px; }
+.payment-methods--compact .payment-methods__logos {
+  grid-template-columns: repeat(5, minmax(0, 48px));
+  justify-content: flex-end;
+  gap: 4px;
+}
+.payment-methods--compact .payment-methods__logos span { height: 29px; }
+.payment-methods--compact .payment-methods__logos img { height: 20px; }
+
 @media (max-width: 600px) {
-  .submission-form .payment-methods__heading,
-  .submission-form .payment-methods__note,
-  .submission-form .payment-methods__logos { justify-content: center; margin-inline: auto; }
-  .submission-form .payment-methods__note { text-align: center; }
+  .submission-form .payment-methods { --methods-alignment: center; text-align: center; }
 }

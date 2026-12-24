@@ -55,7 +55,13 @@
 .user-auth-form__guest:disabled { opacity: .6; cursor: wait; }
 .user-auth-form__destinations { display: grid; gap: 10px; font-size: 14px; }
 .user-auth-form__destinations a { padding: 12px 0; border-bottom: 1px solid var(--color-line); color: var(--color-wine); }
-.guest-contact__phone { grid-column: 1 / -1; }
+.guest-contact__phone { display: grid; min-width: 0; grid-column: 1 / -1; gap: 9px; }
+.guest-contact__number { display: grid; grid-template-columns: 106px minmax(0, 1fr); gap: 8px; }
+.guest-contact__dial { position: relative; min-width: 0; }
+.guest-contact__dial select { cursor: pointer; }
+.guest-contact__dial select:focus-visible { outline: 2px solid var(--color-saffron); outline-offset: 2px; }
+.guest-contact__dial span { position: absolute; inset: 1px 19px 1px 1px; display: grid; place-items: center; color: var(--color-ink); background: #fff; font: 600 15px var(--font-body); pointer-events: none; }
+.guest-contact__dial select:disabled + span { color: var(--color-muted); }
 .guest-contact__phone small { font: 400 12px/1.5 var(--font-body); color: var(--color-muted); letter-spacing: normal; text-transform: none; }
 .guest-contact__header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; color: #733c13; }
 .guest-contact__header .user-auth-form__secondary { color: inherit; }

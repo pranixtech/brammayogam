@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
+import { getCountries, getCountryCallingCode } from 'libphonenumber-js/min'
+import { guestDialCountry, guestPhoneFields } from '../../utils/guestCheckout'
 import { CITY_OPTIONS } from '../../data/cities'
 import { getCountryName, getCountryOptions } from '../../data/countries'
 import { useLanguage } from '../../i18n/useLanguage'
@@ -6,9 +8,17 @@ import { useLanguage } from '../../i18n/useLanguage'
 export function GuestFields({ form, setForm, disabled, onSignIn }) {
   const { t, language } = useLanguage()
   const options = useMemo(() => getCountryOptions(language), [language])
+  const dialingOptions = useMemo(() => getCountryOptions(language, getCountries()), [language])
+  const phoneId = useId()
+  const dialCountry = guestDialCountry(form)
+  const flag = String.fromCodePoint(...[...dialCountry].map(letter => 127397 + letter.charCodeAt(0)))
+
   function update(event) {
     const { name, value } = event.target
-    setForm(current => ({ ...current, [name]: value }))
+    setForm(current => ({
+      ...current,
+      ...(name === 'phone' ? guestPhoneFields(current, value) : { [name]: value }),
+    }))
   }
   return (
     <>
@@ -31,12 +41,24 @@ export function GuestFields({ form, setForm, disabled, onSignIn }) {
           {options.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
         </select>
       </label>
-      <label className="guest-contact__phone">
-        <span>{t('access.phone')}</span>
-        <input type="tel" name="phone" autoComplete="off" value={form.phone} maxLength={30} onChange={update}
-          placeholder="+91 98765 43210" required disabled={disabled} />
-        <small>{t('access.phoneHint')}</small>
-      </label>
+      <div className="guest-contact__phone">
+        <label htmlFor={phoneId}>{t('access.phone')}</label>
+        <div className="guest-contact__number">
+          <div className="guest-contact__dial">
+            <select name="dialCountry" aria-label={t('access.dialCountry')} value={dialCountry}
+              onChange={update} autoComplete="off" required disabled={disabled}>
+              {dialingOptions.map(({ code, label }) => (
+                <option key={code} value={code}>{label} (+{getCountryCallingCode(code)})</option>
+              ))}
+            </select>
+            <span aria-hidden="true">{flag} +{getCountryCallingCode(dialCountry)}</span>
+          </div>
+          <input id={phoneId} type="tel" name="phone" autoComplete="off" value={form.phone} maxLength={30}
+            aria-describedby={phoneId + '-hint'} onChange={update} required disabled={disabled}
+            placeholder={dialCountry === 'IN' ? '98765 43210' : t('access.localNumber')} />
+        </div>
+        <small id={phoneId + '-hint'}>{t('access.phoneHint')}</small>
+      </div>
     </>
   )
 }

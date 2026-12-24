@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import fallback from '../assets/meditation-sunrise.png'
 import { useLanguage } from '../i18n/useLanguage'
-import { request } from '../services/apiClient'
+import { PaymentMethods } from './payments/PaymentMethods'
 import { savedPosition } from '../utils/recordingProgress'
 import { formatIndiaTime } from '../utils/indiaTime'
 import { formatPaymentAmount } from '../utils/paymentAmount'
@@ -48,6 +48,7 @@ function Session({ course, session, onSelect, viewer }) {
           </>
         ) : <small>{t('recordings.unpriced')}</small>}
       </div>
+      {!playable && priceInr > 0 && <PaymentMethods compact />}
     </li>
   )
 }
@@ -69,6 +70,9 @@ function ClassCard({ course, onSelect, viewer }) {
       <div className="recording-card__body">
         <h3>{title}</h3>
         <ViewingDeadline date={course.deleteAt} />
+        {course.sessions.some(s => !s.purchased && (s.priceInr === 0 || !course.returningBuyer)) && course.expiresAt && (
+          <small className="recording-code-time">{t(course.available ? 'recordings.expires' : 'recordings.expired')} · <time dateTime={course.expiresAt}>{formatIndiaTime(course.expiresAt, language)}</time></small>
+        )}
         <ol>
           {course.sessions.map(session => (
             <Session key={session.recordingId} course={course} session={session} onSelect={onSelect} viewer={viewer} />
@@ -79,20 +83,10 @@ function ClassCard({ course, onSelect, viewer }) {
   )
 }
 
-export function RecordingCatalog({ onSelect }) {
+export function RecordingCatalog({ catalog, failed, onSelect }) {
   const { t } = useLanguage()
-  const [catalog, setCatalog] = useState(null)
   const courses = catalog?.classes
-  const [failed, setFailed] = useState(false)
   const [filter, setFilter] = useState('')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    request('/api/class-recordings/catalog', { signal: controller.signal })
-      .then(setCatalog)
-      .catch(() => { if (!controller.signal.aborted) setFailed(true) })
-    return () => controller.abort()
-  }, [])
 
   const groups = new Map()
   for (const course of courses || []) {
