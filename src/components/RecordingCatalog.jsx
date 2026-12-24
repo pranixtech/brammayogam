@@ -35,7 +35,7 @@ function Session({ course, session, onSelect }) {
         ) : course.available ? (
           <>
             <strong>{free ? t('recordings.free') : formatPaymentAmount(priceInr / 100, 'INR')}
-              {priceUsd && <small>{formatPaymentAmount(priceUsd / 100, 'USD')} USD</small>}
+              {priceUsd && <small>{formatPaymentAmount(priceUsd / 100, 'USD')}</small>}
             </strong>
             <button className="recordings-cta" type="button" onClick={() => onSelect({ ...course, ...session })}
               aria-haspopup="dialog" aria-label={action + ' ' + title}>{action}</button>

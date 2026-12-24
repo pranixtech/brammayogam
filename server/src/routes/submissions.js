@@ -8,6 +8,7 @@ import rateLimit from 'express-rate-limit'
 import multer from 'multer'
 import { config } from '../config.js'
 import { finalizeDeekshaPayment } from '../deekshaPayments.js'
+import { priceRegistration, registrationQuote } from '../registrationCurrency.js'
 import { captureRecordingPayment } from '../recordingPayments.js'
 import { pool } from '../db.js'
 import { cleanTranslations, legacyValue } from '../localizedContent.js'
@@ -283,7 +284,6 @@ export async function registrationPaymentFields(request) {
   const city = textField(request.body?.city, 80)
   const country = String(request.body?.country ?? '').trim().toUpperCase()
   const message = textField(request.body?.message ?? '', 100)
-  const currency = request.body?.currency ?? 'INR'
   const classId = Number(request.body?.classId)
 
   if (!payerName || !fullName || !email || !phone || !city || message === null || attendeePhone === null || !/^[A-Z]{2}$/.test(country)) {
@@ -294,23 +294,16 @@ export async function registrationPaymentFields(request) {
   if (!validEmail(email)) throw requestError('Enter a valid email address.')
   if (!validPhone(phone)) throw requestError('Enter a valid phone or WhatsApp number.')
   if (attendeePhone && !validPhone(attendeePhone)) throw requestError('Enter a valid attendee phone number or leave it blank.')
-  if (!['INR', 'USD'].includes(currency)) throw requestError('Choose INR or USD for payment.')
   if (!Number.isSafeInteger(classId) || classId <= 0) throw requestError('Choose a valid upcoming class.')
   if (request.body?.consent !== true) throw requestError('Please agree to be contacted about online classes.')
 
   const classResult = await pool.query(
-    'SELECT title, fee_amount, fee_usd, non_refundable FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL',
+    'SELECT title, fee_amount, non_refundable FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL',
     [classId],
   )
   const upcomingClass = classResult.rows[0]
   if (!upcomingClass) throw requestError('The selected class is no longer available.')
-  const feeAmount = currency === 'USD' ? upcomingClass.fee_usd : upcomingClass.fee_amount
-  if (feeAmount === null) throw requestError(`The ${currency} class fee is not available. Please choose INR or contact the administrator.`, 409)
-
-  const amountPaise = Math.round(Number(feeAmount) * 100)
-  if (!Number.isSafeInteger(amountPaise) || amountPaise < 100 || amountPaise > 50_000_000) {
-    throw requestError('The configured class fee is invalid. Please contact the administrator.', 409)
-  }
+  const { currency, amountPaise, feeAmount } = await priceRegistration([upcomingClass.fee_amount], country, request.body)
 
   return {
     userId: request.user?.id ?? null,
@@ -419,6 +412,13 @@ async function finalizeRazorpayRegistration({ pendingId, orderId, paymentId, ver
     client.release()
   }
 }
+
+router.get('/registration-currency', async (request, response) => {
+  const country = String(request.query.country ?? '').toUpperCase()
+  if (!/^[A-Z]{2}$/.test(country)) return response.status(400).json({ message: 'Select a country.' })
+  response.set('Cache-Control', 'no-store')
+  response.json(await registrationQuote(country))
+})
 
 router.post('/registrations/payment-order', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
   try {

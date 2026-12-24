@@ -1,6 +1,7 @@
 import { ClassLinkAction, ClassLinkDialog, WhatsAppIcon } from './ClassLinkDialog'
 import { useEffect, useState } from 'react'
 import { getCountryName } from '../../data/countries'
+import { formatPaymentAmount } from '../../utils/paymentAmount'
 import {
   approveRegistration,
   deleteAdminRegistration,
@@ -373,7 +374,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                   <td>{item.city || '—'}<small>{getCountryName(item.country)}</small></td>
                   <td>
                     {item.paymentMethod || 'No payment collected'}
-                    {item.feeAmount != null && <small>Fee: {item.currency === 'USD' ? '$' : '₹'}{Number(item.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</small>}
+                    {item.feeAmount != null && <small>Fee: {formatPaymentAmount(item.feeAmount, item.currency)}</small>}
                     {item.nonRefundable && <small>Non-refundable</small>}
                     {item.razorpayPaymentId && <small>Payment: {item.razorpayPaymentId}</small>}
                     {item.razorpayOrderId && <small>Order: {item.razorpayOrderId}</small>}

@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
 import { logoutUser } from '../services/userAuthApi'
 import { getUserDashboard, updateUserWhatsapp } from '../services/userDashboardApi'
+import { formatPaymentAmount } from '../utils/paymentAmount'
 
 function formatDate(value) {
   const date = new Date(value)
@@ -175,7 +176,7 @@ export function UserDashboardPage() {
                 <p>{language === 'ta' ? 'கலந்துகொள்பவர்' : 'Attendee'}: <strong>{registration.attendeeName || user.fullName}</strong>{registration.attendeeRelation && registration.attendeeRelation !== 'SELF' ? ` · ${t(`forms.attendee${registration.attendeeRelation}`)}` : ''}</p>
                 {registration.attendeeRelation && registration.attendeeRelation !== 'SELF' && <p>{language === 'ta' ? 'கட்டணம் செலுத்தியவர்' : 'Paid by'}: {registration.payerName || user.fullName}</p>}
                 <p>Submitted {formatDate(registration.createdAt)}{registration.paymentMethod ? ` · ${registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : registration.paymentMethod === 'RAZORPAY' ? 'Razorpay' : 'UPI'}` : ' · No payment collected at registration'}</p>
-                {registration.feeAmount != null && <p>Class fee: {registration.currency === 'USD' ? '$' : '₹'}{Number(registration.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}{registration.nonRefundable && ' · Non-refundable'}</p>}
+                {registration.feeAmount != null && <p>Class fee: {formatPaymentAmount(registration.feeAmount, registration.currency)}{registration.nonRefundable && ' · Non-refundable'}</p>}
                 {['VERIFIED', 'APPROVED'].includes(registration.paymentStatus) ? (
                   registration.meetingUrl
                     ? <MeetingLink url={registration.meetingUrl} label="class meeting" />
@@ -198,7 +199,7 @@ export function UserDashboardPage() {
               <article className="user-dashboard__card" key={submission.id}>
                 <div className="user-dashboard__card-top"><span>Selection #{submission.id}</span><b className={submission.paymentStatus === 'VERIFIED' ? 'is-verified' : 'is-selected'}>{submission.paymentStatus === 'VERIFIED' ? 'Payment verified' : 'Submitted'}</b></div>
                 <p>Submitted {formatDate(submission.createdAt)}</p>
-                {submission.feeAmount != null && <p>Paid {submission.currency === 'USD' ? '$' : '₹'}{Number(submission.feeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })} via {submission.paymentMethod || 'Razorpay'}</p>}
+                {submission.feeAmount != null && <p>Paid {formatPaymentAmount(submission.feeAmount, submission.currency)} via {submission.paymentMethod || 'Razorpay'}</p>}
                 <ul className="user-dashboard__programs">
                   {(submission.selectedPrograms || []).map((program) => {
                     const content = (submission.programContent || []).find((item) => String(item.id) === String(program.id)) || program

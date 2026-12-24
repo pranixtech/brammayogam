@@ -10,8 +10,10 @@
 .deeksha-program-card__actions .payment-methods { --methods-alignment: flex-end; }
 
 .payment-methods__heading,
-.payment-methods__logos {
+.payment-methods__logos,
+.payment-methods__note {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: var(--methods-alignment, flex-start);
   gap: 6px;
@@ -26,7 +28,13 @@
 }
 
 .payment-methods__heading svg { flex: none; color: #387454; }
-.payment-methods__logos { flex-wrap: wrap; }
+.payment-methods__heading img { width: 86px; height: 19px; object-fit: contain; }
+.payment-methods__note {
+  margin-top: 6px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
 .payment-methods__logos span {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -40,6 +48,7 @@
 }
 
 .payment-methods__logos img { width: 80%; height: 24px; object-fit: contain; }
+.payment-methods__logos img[alt="PayPal"] { height: 28px; }
 .payment-methods__logos img[alt="RuPay"] { height: 48px; align-self: center; }
 
 @container (width < 428px) {
@@ -51,5 +60,7 @@
 
 @media (max-width: 600px) {
   .submission-form .payment-methods__heading,
+  .submission-form .payment-methods__note,
   .submission-form .payment-methods__logos { justify-content: center; margin-inline: auto; }
+  .submission-form .payment-methods__note { text-align: center; }
 }

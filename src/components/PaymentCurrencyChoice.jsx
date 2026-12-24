@@ -8,7 +8,7 @@ export function PaymentCurrencyChoice({ currency, onChange, feeInr, feeUsd, lang
       <p className="payment-currency-choice__heading">{tamil ? 'கட்டண நாணயம்' : 'Payment currency'}</p>
       <div className="payment-currency-choice__options" role="radiogroup" aria-label={tamil ? 'கட்டண நாணயம்' : 'Payment currency'}>
         <label><input type="radio" name="paymentCurrency" value="INR" checked={currency === 'INR'} onChange={() => onChange('INR')} /><span>INR · {formatPaymentAmount(feeInr, 'INR')}</span></label>
-        {usdAvailable && <label><input type="radio" name="paymentCurrency" value="USD" checked={currency === 'USD'} onChange={() => onChange('USD')} /><span>USD · {formatPaymentAmount(feeUsd, 'USD')}</span></label>}
+        {usdAvailable && <label><input type="radio" name="paymentCurrency" value="USD" checked={currency === 'USD'} onChange={() => onChange('USD')} /><span>{formatPaymentAmount(feeUsd, 'USD')}</span></label>}
       </div>
       <p className="payment-currency-choice__note">
         {currency === 'USD'

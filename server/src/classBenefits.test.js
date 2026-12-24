@@ -63,10 +63,10 @@ test('publish, localize, edit and clear class benefits without replacing the pos
   const other = { id: 8, title: 'Another class', translations: titles }
   const query = async (sql, params) => {
     if (sql.includes('COUNT(*)')) return { rows: [{ count: 1 }] }
-    if (sql.includes('INSERT INTO upcoming_classes')) row.file_name = params[6]
+    if (sql.includes('INSERT INTO upcoming_classes')) row.file_name = params[5]
     else if (sql.includes('UPDATE upcoming_classes')) {
-      assert.equal(params[9], '7')
-      assert.equal(params[6], row.file_name)
+      assert.equal(params[8], '7')
+      assert.equal(params[5], row.file_name)
     } else if (sql.startsWith('SELECT file_name')) return { rows: [row] }
     else if (sql.startsWith('SELECT id, title')) return { rows: [row, other] }
     else return { rows: [] }
@@ -84,6 +84,7 @@ test('publish, localize, edit and clear class benefits without replacing the pos
   assert.deepEqual(localizedValue(classes[0], 'benefits', 'en'), ['Inner peace'])
   assert.deepEqual(localizedValue(classes[0], 'benefits', 'ta'), ['மன அமைதி'])
   assert.equal(classes[0].meetingUrl, undefined)
+  assert.equal(classes[0].feeUsd, undefined)
   assert.deepEqual(classes[1].translations, titles)
   const richCopy = copy(
     [{ ops: [{ insert: 'Focus '.repeat(1500), attributes: { bold: true } }, { insert: '\n', attributes: { list: 'ordered' } }] }, 'A'.repeat(1500)],

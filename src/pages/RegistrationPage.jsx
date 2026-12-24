@@ -3,10 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { checkRegistrationPayment, confirmRegistrationPayment, createRegistrationPaymentOrder } from '../services/submissionsApi'
-import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
+import { RegistrationPrice } from '../components/payments/RegistrationPrice'
+import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
 import { ClassBenefit } from '../components/ClassBenefit'
-import { formatPaymentAmount } from '../utils/paymentAmount'
 import { clearPaymentAttempt, readPaymentAttempt, savePaymentAttempt } from '../utils/paymentAttempt'
 import { getUpcomingClasses, subscribeToUpcomingClasses } from '../services/classesApi'
 import { useLanguage } from '../i18n/useLanguage'
@@ -16,7 +16,6 @@ import { loadRazorpayCheckout, openRazorpayCheckout } from '../services/razorpay
 
 const EMPTY_FORM = { fullName: '', email: '', phone: '', attendeeRelation: 'SELF', attendeeName: '', attendeePhone: '', city: '', country: '', message: '', classId: '', consent: false }
 const PAYMENT_ATTEMPT_KEY = 'brahmam-class-payment-attempt'
-const formatClassFee = (amount) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
 function ClassBenefits({ item, preview = false }) {
   const { t, language } = useLanguage()
@@ -52,7 +51,6 @@ export function RegistrationPage() {
   const [showSuccess, setShowSuccess] = useState(false)
   const [successAttendeeName, setSuccessAttendeeName] = useState('')
   const [paymentStep, setPaymentStep] = useState('')
-  const [currency, setCurrency] = useState('INR')
   const [pendingPayment, setPendingPayment] = useState(() => readPaymentAttempt(PAYMENT_ATTEMPT_KEY))
   const [previewClassId, setPreviewClassId] = useState(null)
   const previewClass = classes.find(item => item.id === previewClassId)
@@ -63,8 +61,8 @@ export function RegistrationPage() {
   const entrySelectionApplied = useRef(false)
   const countryOptions = useMemo(() => getCountryOptions(language), [language])
   const selectedClass = classes.find((item) => item.id === form.classId)
-  const effectiveCurrency = currency === 'USD' && selectedClass?.feeUsd ? 'USD' : 'INR'
-  const selectedFee = effectiveCurrency === 'USD' ? selectedClass?.feeUsd : selectedClass?.feeAmount
+  const selectedFee = selectedClass?.feeAmount
+  const price = useRegistrationPrice(form.country, selectedFee)
 
   const checkLastPayment = async () => {
     if (!pendingPayment) return null
@@ -220,6 +218,7 @@ export function RegistrationPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (price.loading || isSubmitting) return
     setIsSubmitting(true)
     setStatus({ type: '', text: '' })
 
@@ -243,11 +242,11 @@ export function RegistrationPage() {
         const result = await checkLastPayment()
         if (result.status === 'VERIFIED' || result.gatewayStatus === 'paid') return
       }
-      if (pendingPayment && String(pendingPayment.classId) === String(form.classId) && pendingPayment.currency === effectiveCurrency && pendingPayment.email === form.email.trim().toLowerCase() && (pendingPayment.attendeeRelation || 'SELF') === form.attendeeRelation && (pendingPayment.attendeeName || form.fullName) === (form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim())) {
+      if (pendingPayment && String(pendingPayment.classId) === String(form.classId) && price.matches(pendingPayment) && pendingPayment.email === form.email.trim().toLowerCase() && (pendingPayment.attendeeRelation || 'SELF') === form.attendeeRelation && (pendingPayment.attendeeName || form.fullName) === (form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim())) {
         order = pendingPayment.order
       } else {
-        order = await createRegistrationPaymentOrder({ ...form, currency: effectiveCurrency })
-        const attempt = { order, classId: form.classId, currency: effectiveCurrency, email: form.email.trim().toLowerCase(), attendeeRelation: form.attendeeRelation, attendeeName: form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim() }
+        order = await createRegistrationPaymentOrder({ ...form, ...price.orderFields })
+        const attempt = { order, classId: form.classId, country: form.country, inrPaise: price.inrPaise, email: form.email.trim().toLowerCase(), attendeeRelation: form.attendeeRelation, attendeeName: form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim() }
         savePaymentAttempt(PAYMENT_ATTEMPT_KEY, attempt)
         setPendingPayment(attempt)
       }
@@ -293,7 +292,7 @@ export function RegistrationPage() {
             {accountFullName && (
               <div className="class-selector__attendee-choice">
                 <label htmlFor="class-attendee-relation">{t('forms.whoAttends')}</label>
-                <select id="class-attendee-relation" value={form.attendeeRelation} onChange={updateAttendeeRelation}>
+                <select id="class-attendee-relation" value={form.attendeeRelation} disabled={isSubmitting} onChange={updateAttendeeRelation}>
                   {['SELF', 'FATHER', 'MOTHER', 'SPOUSE', 'CHILD', 'OTHER'].map((relation) => <option value={relation} key={relation}>{t(`forms.attendee${relation}`)}</option>)}
                 </select>
                 <small>{t('forms.familyPaymentNote')}</small>
@@ -316,7 +315,7 @@ export function RegistrationPage() {
                       <ClassBenefits item={item} />
                       {item.feeAmount != null && (
                         <div className="class-selector__fee">
-                          <span>{t('forms.classFee')} <strong>{formatClassFee(item.feeAmount)}</strong></span>
+                          <span>{t('forms.classFee')} <strong>{price.cardFee(item.feeAmount)}</strong></span>
                           {item.nonRefundable && <small>{t('forms.nonRefundable')}</small>}
                         </div>
                       )}
@@ -324,7 +323,7 @@ export function RegistrationPage() {
                         className="class-selector__select"
                         type="button"
                         aria-pressed={form.classId === item.id}
-                        disabled={form.attendeeRelation === 'SELF' && paidClassIds.has(String(item.id))}
+                        disabled={isSubmitting || (form.attendeeRelation === 'SELF' && paidClassIds.has(String(item.id)))}
                         onClick={() => selectClass(item.id)}
                       >
                         {form.attendeeRelation === 'SELF' && paidClassIds.has(String(item.id))
@@ -355,13 +354,6 @@ export function RegistrationPage() {
                 <label className="submission-form__full"><span>{t('forms.attendeePhone')}</span><input name="attendeePhone" type="tel" value={form.attendeePhone} maxLength="30" autoComplete="off" onChange={updateField} /></label>
               </>
             )}
-            {selectedClass?.feeAmount != null && <div className="submission-form__full"><PaymentCurrencyChoice currency={effectiveCurrency} onChange={setCurrency} feeInr={selectedClass.feeAmount} feeUsd={selectedClass.feeUsd} language={language} /></div>}
-            {selectedClass?.feeAmount != null && (
-              <div className="submission-form__fee-note submission-form__full">
-                <span>{t('forms.classFee')}: <strong>{formatPaymentAmount(selectedFee, effectiveCurrency)}</strong></span>
-                {selectedClass.nonRefundable && <span>{t('forms.nonRefundable')}</span>}
-              </div>
-            )}
             <label>
               <span>{form.attendeeRelation === 'SELF' ? t('forms.fullName') : t('forms.payerName')}</span>
               <input name="fullName" value={form.fullName} maxLength="120" autoComplete="name" required readOnly={Boolean(accountFullName)} onChange={updateField} />
@@ -378,6 +370,7 @@ export function RegistrationPage() {
               <span>{t('forms.city')}</span>
               <input
                 name="city"
+                disabled={isSubmitting}
                 value={form.city}
                 list="registration-city-options"
                 maxLength="80"
@@ -394,7 +387,7 @@ export function RegistrationPage() {
             </label>
             <label>
               <span>{t('forms.country')}</span>
-              <select name="country" value={form.country} autoComplete="country" required onChange={updateField}>
+              <select name="country" value={form.country} autoComplete="country" required disabled={isSubmitting} onChange={updateField}>
                 <option value="">{t('forms.selectCountry')}</option>
                 {countryOptions.map(({ code, label }) => <option value={code} key={code}>{label}</option>)}
               </select>
@@ -403,22 +396,23 @@ export function RegistrationPage() {
               <span>{t('forms.joiningPurpose')}</span>
               <textarea name="message" value={form.message} maxLength="100" rows="3" onChange={updateField} />
             </label>
+            {selectedFee != null && <RegistrationPrice price={price} disabled={isSubmitting} nonRefundable={selectedClass.nonRefundable} />}
             <label className="submission-form__consent submission-form__full">
               <input name="consent" type="checkbox" checked={form.consent} required onChange={updateField} />
               <span>{t('forms.consent')}</span>
             </label>
             {status.text && <p className={`submission-status submission-status--${status.type} submission-form__full`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
             {pendingPayment && <button className="payment-status-button submission-form__full" type="button" disabled={isSubmitting} onClick={() => { void checkLastPayment().catch((error) => setStatus({ type: 'error', text: error.message })) }}>{language === 'ta' ? 'முந்தைய கட்டண நிலையைச் சரிபார்க்கவும்' : 'Check last payment status'}</button>}
-            <button className="submission-form__submit submission-form__full" type="submit" disabled={isSubmitting}>
+            <button className="submission-form__submit submission-form__full" type="submit" disabled={isSubmitting || price.loading}>
               {paymentStep === 'opening'
                 ? t('forms.openingRazorpay')
                 : paymentStep === 'verifying'
                   ? t('forms.verifyingPayment')
                   : selectedFee
-                    ? `${t('forms.payAndRegister')} ${formatPaymentAmount(selectedFee, effectiveCurrency)}`
+                    ? `${t('forms.payAndRegister')} ${price.label}`
                     : t('forms.payAndRegister')}
             </button>
-            <PaymentMethods currency={effectiveCurrency} />
+            <PaymentMethods currency={price.currency} />
             </form>
           </div>
         </div>
@@ -458,14 +452,14 @@ export function RegistrationPage() {
                 <ClassBenefits item={previewClass} preview />
                 {previewClass.feeAmount != null && (
                   <p className="class-preview-modal__fee">
-                    {t('forms.classFee')}: {formatClassFee(previewClass.feeAmount)}
+                    {t('forms.classFee')}: {price.cardFee(previewClass.feeAmount)}
                     {previewClass.nonRefundable && ` · ${t('forms.nonRefundable')}`}
                   </p>
                 )}
               </div>
               <button
                 type="button"
-                disabled={form.attendeeRelation === 'SELF' && paidClassIds.has(String(previewClass.id))}
+                disabled={isSubmitting || (form.attendeeRelation === 'SELF' && paidClassIds.has(String(previewClass.id)))}
                 onClick={() => {
                   selectClass(previewClass.id)
                   setPreviewClassId(null)
