@@ -323,7 +323,7 @@
   .legal-page__contact dl div { grid-template-columns: 1fr; gap: 5px; }
   .whatsapp-fab {
     right: max(16px, env(safe-area-inset-right));
-    bottom: calc(env(safe-area-inset-bottom) + 2.5in);
+    bottom: calc(env(safe-area-inset-bottom) + 16px);
     width: 52px;
     height: 52px;
   }

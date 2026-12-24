@@ -19,7 +19,13 @@
   gap: 6px;
 }
 .registration-price small { color: var(--color-muted); font-size: 12px; line-height: 1.5; }
-.registration-price__heading small { color: #863a1d; font-weight: 600; }
+.registration-price__heading a {
+  color: #805013;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .registration-price__total { color: var(--color-wine); font-size: 18px; }
 .registration-price__options {
   display: grid;

@@ -265,7 +265,7 @@ export function DeekshaPage() {
                     </div>
                     <h3>{title}</h3>
                     {subtitle && <h4>{subtitle}</h4>}
-                    <p className="deeksha-program-card__fee">{program.feeAmount == null ? 'Fee not configured' : `Program fee ${price.cardFee(program.feeAmount)}`}{program.nonRefundable ? ' · Non-refundable' : ''}</p>
+                    <p className="deeksha-program-card__fee">{program.feeAmount == null ? 'Fee not configured' : `Program fee ${price.cardFee(program.feeAmount)}`}</p>
                     {description && <p>{description}</p>}
                     {benefits?.length > 0 && (
                       <details>
@@ -317,8 +317,7 @@ export function DeekshaPage() {
                 <span>I agree to be contacted by Brahmam Foundation about my Deeksha selection.</span>
               </label>
             </div>
-            {selectedPrograms.length > 0 && <RegistrationPrice price={price} disabled={isSubmitting}
-              nonRefundable={selectedPrograms.every(program => program.nonRefundable)} />}
+            {selectedPrograms.length > 0 && <RegistrationPrice price={price} disabled={isSubmitting} />}
             {status.text && <p className={`deeksha-status deeksha-status--${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
             {pendingPayment && <button className="payment-status-button" type="button" disabled={isSubmitting} onClick={() => { void checkLastPayment().catch((error) => setStatus({ type: 'error', text: error.message })) }}>{language === 'ta' ? 'முந்தைய கட்டண நிலையைச் சரிபார்க்கவும்' : 'Check last payment status'}</button>}
             <button className="deeksha-submit" type="submit" disabled={isSubmitting || price.loading || !programs.length || !selectedIds.length}>

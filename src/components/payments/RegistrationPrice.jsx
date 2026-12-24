@@ -2,18 +2,20 @@ import { useLanguage } from '../../i18n/useLanguage'
 import { formatPaymentAmount } from '../../utils/paymentAmount'
 import './RegistrationPrice.css'
 
-export function RegistrationPrice({ price, disabled, nonRefundable }) {
+export function RegistrationPrice({ price, disabled }) {
   const { language, t } = useLanguage()
   const ta = language === 'ta'
   const { international, loading, local, currency, inrPaise, quote, choose } = price
   const inr = formatPaymentAmount(inrPaise / 100, 'INR')
   const localLabel = local?.amount ? formatPaymentAmount(local.feeAmount, local.currency) : ''
-  const heading = ta ? 'செலுத்த வேண்டிய தொகை' : 'Payment total'
+  const heading = t('forms.totalPayment')
   return (
     <div className="registration-price" aria-live="polite">
       <div className="registration-price__heading">
         <strong>{heading}</strong>
-        {nonRefundable && <small>{t('forms.nonRefundable')}</small>}
+        <a href="/terms-and-conditions#legal-section-5" target="_blank" rel="noopener noreferrer">
+          {t('forms.paymentTerms')}
+        </a>
       </div>
       {local?.payable ? (
         <div className="registration-price__options" role="radiogroup" aria-label={ta ? 'கட்டண நாணயம்' : 'Payment currency'}>
