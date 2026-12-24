@@ -316,7 +316,6 @@ export function RegistrationPage() {
                       {item.feeAmount != null && (
                         <div className="class-selector__fee">
                           <span>{t('forms.classFee')} <strong>{price.cardFee(item.feeAmount)}</strong></span>
-                          {item.nonRefundable && <small>{t('forms.nonRefundable')}</small>}
                         </div>
                       )}
                       <button
@@ -396,7 +395,7 @@ export function RegistrationPage() {
               <span>{t('forms.joiningPurpose')}</span>
               <textarea name="message" value={form.message} maxLength="100" rows="3" onChange={updateField} />
             </label>
-            {selectedFee != null && <RegistrationPrice price={price} disabled={isSubmitting} nonRefundable={selectedClass.nonRefundable} />}
+            {selectedFee != null && <RegistrationPrice price={price} disabled={isSubmitting} />}
             <label className="submission-form__consent submission-form__full">
               <input name="consent" type="checkbox" checked={form.consent} required onChange={updateField} />
               <span>{t('forms.consent')}</span>
@@ -453,7 +452,6 @@ export function RegistrationPage() {
                 {previewClass.feeAmount != null && (
                   <p className="class-preview-modal__fee">
                     {t('forms.classFee')}: {price.cardFee(previewClass.feeAmount)}
-                    {previewClass.nonRefundable && ` · ${t('forms.nonRefundable')}`}
                   </p>
                 )}
               </div>

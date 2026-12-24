@@ -232,7 +232,7 @@
   position: fixed;
   z-index: 45;
   right: max(22px, env(safe-area-inset-right));
-  bottom: calc(env(safe-area-inset-bottom) + 2.5in);
+  bottom: calc(env(safe-area-inset-bottom) + 22px);
   display: grid;
   width: 58px;
   height: 58px;
