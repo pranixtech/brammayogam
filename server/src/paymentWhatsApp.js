@@ -24,8 +24,8 @@ function formatDate(value) {
 
 function formatAmount(value, currency = 'INR') {
   const amount = Number(value)
-  return Number.isFinite(amount)
-    ? `${currency === 'USD' ? 'USD' : 'INR'} ${amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+  return value != null && Number.isFinite(amount)
+    ? `${currency} ${amount.toLocaleString(currency === 'INR' ? 'en-IN' : 'en', { maximumFractionDigits: 2 })}`
     : '—'
 }
 

@@ -59,7 +59,6 @@ function toUpcomingClass(row) {
     title: row.title,
     translations: row.translations || {},
     feeAmount: row.fee_amount === null ? null : Number(row.fee_amount),
-    feeUsd: row.fee_usd === null ? null : Number(row.fee_usd),
     nonRefundable: row.non_refundable,
     image: `/uploads/${row.file_name}`,
     createdAt: row.created_at,
@@ -77,14 +76,6 @@ function cleanFeeAmount(value) {
   return parsed <= 500000 ? parsed : null
 }
 
-function cleanUsdFee(value) {
-  const amount = String(value ?? '').trim()
-  if (!amount) return undefined
-  if (!/^[1-9]\d{0,5}(?:\.\d{1,2})?$/.test(amount)) return null
-  const parsed = Number(amount)
-  return parsed <= 500000 ? parsed : null
-}
-
 function cleanNonRefundable(value) {
   if (value === true || value === 'true') return true
   if (value === false || value === 'false') return false
@@ -94,7 +85,7 @@ function cleanNonRefundable(value) {
 router.get('/upcoming-classes', async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id, title, translations, fee_amount, fee_usd, non_refundable, file_name, created_at FROM upcoming_classes WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 10',
+      'SELECT id, title, translations, fee_amount, non_refundable, file_name, created_at FROM upcoming_classes WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 10',
     )
     response.set('Cache-Control', 'no-store, no-cache, must-revalidate')
     return response.json({ classes: rows.map(toUpcomingClass) })
@@ -106,7 +97,7 @@ router.get('/upcoming-classes', async (_request, response, next) => {
 router.get('/admin/upcoming-classes', authenticateAdmin, async (_request, response, next) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at FROM upcoming_classes WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 10',
+      'SELECT id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at FROM upcoming_classes WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 10',
     )
     response.set('Cache-Control', 'no-store')
     return response.json({ classes: rows.map(toAdminUpcomingClass) })
@@ -121,7 +112,6 @@ router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image')
   const title = legacyValue(translations, 'title')
   const meetingUrl = cleanMeetingUrl(request.body?.meetingUrl)
   const feeAmount = cleanFeeAmount(request.body?.feeAmount)
-  const feeUsd = cleanUsdFee(request.body?.feeUsd)
   const nonRefundable = cleanNonRefundable(request.body?.nonRefundable)
   if (!file) return response.status(400).json({ message: 'Choose a JPG, PNG or WebP image.' })
   if (!title) {
@@ -132,7 +122,7 @@ router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image')
     await fs.unlink(file.path).catch(() => undefined)
     return response.status(400).json({ message: 'Use a valid Zoom or Google Meet link.' })
   }
-  if (feeAmount === null || feeUsd === null || nonRefundable === null) {
+  if (feeAmount === null || nonRefundable === null) {
     await fs.unlink(file.path).catch(() => undefined)
     return response.status(400).json({ message: 'Enter a valid class fee between ₹1 and ₹5,00,000 and choose the refund policy.' })
   }
@@ -159,10 +149,10 @@ router.post('/admin/upcoming-classes', authenticateAdmin, upload.single('image')
     }
     const fileSize = (await fs.stat(webpPath)).size
     const { rows } = await client.query(
-      `INSERT INTO upcoming_classes (title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, original_name, file_size)
-       VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at`,
-      [title, JSON.stringify(translations), meetingUrl, feeAmount, feeUsd ?? null, nonRefundable, webpName, file.originalname, fileSize],
+      `INSERT INTO upcoming_classes (title, translations, meeting_url, fee_amount, non_refundable, file_name, original_name, file_size)
+       VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7, $8)
+       RETURNING id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at`,
+      [title, JSON.stringify(translations), meetingUrl, feeAmount, nonRefundable, webpName, file.originalname, fileSize],
     )
     await client.query('COMMIT')
     return response.status(201).json({ upcomingClass: toAdminUpcomingClass(rows[0]) })
@@ -182,7 +172,6 @@ router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('imag
   const title = legacyValue(translations, 'title')
   const meetingUrl = cleanMeetingUrl(request.body?.meetingUrl)
   const feeAmount = cleanFeeAmount(request.body?.feeAmount)
-  const feeUsd = cleanUsdFee(request.body?.feeUsd)
   const nonRefundable = cleanNonRefundable(request.body?.nonRefundable)
   if (!title) {
     await fs.unlink(file?.path).catch(() => undefined)
@@ -192,7 +181,7 @@ router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('imag
     await fs.unlink(file?.path).catch(() => undefined)
     return response.status(400).json({ message: 'Use a valid Zoom or Google Meet link.' })
   }
-  if (feeAmount === null || feeUsd === null || nonRefundable === null) {
+  if (feeAmount === null || nonRefundable === null) {
     await fs.unlink(file?.path).catch(() => undefined)
     return response.status(400).json({ message: 'Enter a valid class fee between ₹1 and ₹5,00,000 and choose the refund policy.' })
   }
@@ -226,11 +215,11 @@ router.put('/admin/upcoming-classes/:id', authenticateAdmin, upload.single('imag
         }
     const { rows } = await pool.query(
       `UPDATE upcoming_classes
-       SET title = $1, translations = $2::jsonb, meeting_url = $3, fee_amount = $4, fee_usd = $5, non_refundable = $6,
-           file_name = $7, original_name = $8, file_size = $9
-       WHERE id = $10 AND deleted_at IS NULL
-       RETURNING id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at`,
-      [title, JSON.stringify(translations), meetingUrl, feeAmount, feeUsd ?? null, nonRefundable, image.fileName, image.originalName, image.fileSize, request.params.id],
+       SET title = $1, translations = $2::jsonb, meeting_url = $3, fee_amount = $4, non_refundable = $5,
+           file_name = $6, original_name = $7, file_size = $8
+       WHERE id = $9 AND deleted_at IS NULL
+       RETURNING id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at`,
+      [title, JSON.stringify(translations), meetingUrl, feeAmount, nonRefundable, image.fileName, image.originalName, image.fileSize, request.params.id],
     )
     if (!rows[0]) {
       if (webpPath) await fs.unlink(webpPath).catch(() => undefined)
@@ -253,7 +242,7 @@ router.patch('/admin/upcoming-classes/:id/meeting-link', authenticateAdmin, asyn
   try {
     const { rows } = await pool.query(
       `UPDATE upcoming_classes SET meeting_url = $1 WHERE id = $2 AND deleted_at IS NULL
-       RETURNING id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at`,
+       RETURNING id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at`,
       [meetingUrl, request.params.id],
     )
     if (!rows[0]) return response.status(404).json({ message: 'Upcoming class not found.' })
@@ -272,7 +261,7 @@ router.patch('/admin/upcoming-classes/:id/fees', authenticateAdmin, async (reque
   try {
     const { rows } = await pool.query(
       `UPDATE upcoming_classes SET fee_amount = $1, non_refundable = $2 WHERE id = $3 AND deleted_at IS NULL
-       RETURNING id, title, translations, meeting_url, fee_amount, fee_usd, non_refundable, file_name, created_at`,
+       RETURNING id, title, translations, meeting_url, fee_amount, non_refundable, file_name, created_at`,
       [feeAmount, nonRefundable, request.params.id],
     )
     if (!rows[0]) return response.status(404).json({ message: 'Upcoming class not found.' })

@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CITY_OPTIONS, findCityOption } from '../data/cities'
 import { getCountryName, getCountryOptions } from '../data/countries'
 import { checkDeekshaPayment, confirmDeekshaPayment, createDeekshaPaymentOrder, getDeekshaPrograms } from '../services/deekshaApi'
-import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
+import { RegistrationPrice } from '../components/payments/RegistrationPrice'
+import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
-import { formatPaymentAmount } from '../utils/paymentAmount'
 import { clearPaymentAttempt, readPaymentAttempt, savePaymentAttempt } from '../utils/paymentAttempt'
 import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
@@ -14,7 +14,6 @@ const EMPTY_FORM = {
   fullName: '', email: '', phone: '', city: '', country: '', message: '', consent: false,
 }
 const PAYMENT_ATTEMPT_KEY = 'brahmam-deeksha-payment-attempt'
-const formatFee = (amount) => `₹${Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 let razorpayScriptPromise
 
 function loadRazorpayCheckout() {
@@ -79,7 +78,6 @@ export function DeekshaPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [paymentStep, setPaymentStep] = useState('')
-  const [currency, setCurrency] = useState('INR')
   const [pendingPayment, setPendingPayment] = useState(() => readPaymentAttempt(PAYMENT_ATTEMPT_KEY))
   const [paidProgramIds, setPaidProgramIds] = useState(() => new Set())
   const [status, setStatus] = useState({ type: '', text: '' })
@@ -93,10 +91,7 @@ export function DeekshaPage() {
     () => selectedPrograms.reduce((total, program) => total + Number(program.feeAmount || 0), 0),
     [selectedPrograms],
   )
-  const usdAvailable = selectedPrograms.length > 0 && selectedPrograms.every((program) => Number(program.feeUsd) > 0)
-  const effectiveCurrency = currency === 'USD' && usdAvailable ? 'USD' : 'INR'
-  const selectedFeeUsd = usdAvailable ? selectedPrograms.reduce((total, program) => total + Number(program.feeUsd), 0) : null
-  const paymentAmount = effectiveCurrency === 'USD' ? selectedFeeUsd : selectedFee
+  const price = useRegistrationPrice(form.country, selectedFee)
 
   const checkLastPayment = async () => {
     if (!pendingPayment) return null
@@ -184,6 +179,7 @@ export function DeekshaPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (price.loading || isSubmitting) return
     if (!selectedIds.length) {
       setStatus({ type: 'error', text: 'Choose at least one Deeksha program.' })
       document.getElementById('deeksha-programs')?.scrollIntoView({ block: 'start' })
@@ -200,11 +196,11 @@ export function DeekshaPage() {
         const result = await checkLastPayment()
         if (result.status === 'VERIFIED' || result.gatewayStatus === 'paid') return
       }
-      if (pendingPayment && pendingPayment.selectionKey === selectionKey && pendingPayment.currency === effectiveCurrency) {
+      if (pendingPayment && pendingPayment.selectionKey === selectionKey && price.matches(pendingPayment)) {
         order = pendingPayment.order
       } else {
-        order = await createDeekshaPaymentOrder({ ...form, programIds: selectedIds, currency: effectiveCurrency })
-        const attempt = { order, selectionKey, currency: effectiveCurrency }
+        order = await createDeekshaPaymentOrder({ ...form, programIds: selectedIds, ...price.orderFields })
+        const attempt = { order, selectionKey, country: form.country, inrPaise: price.inrPaise }
         savePaymentAttempt(PAYMENT_ATTEMPT_KEY, attempt)
         setPendingPayment(attempt)
       }
@@ -269,7 +265,7 @@ export function DeekshaPage() {
                     </div>
                     <h3>{title}</h3>
                     {subtitle && <h4>{subtitle}</h4>}
-                    <p className="deeksha-program-card__fee">{program.feeAmount == null ? 'Fee not configured' : `Program fee ${formatFee(program.feeAmount)}`}{program.nonRefundable ? ' · Non-refundable' : ''}</p>
+                    <p className="deeksha-program-card__fee">{program.feeAmount == null ? 'Fee not configured' : `Program fee ${price.cardFee(program.feeAmount)}`}{program.nonRefundable ? ' · Non-refundable' : ''}</p>
                     {description && <p>{description}</p>}
                     {benefits?.length > 0 && (
                       <details>
@@ -279,10 +275,10 @@ export function DeekshaPage() {
                     )}
                     {!isPaid && !feeMissing && (
                       <div className="deeksha-program-card__actions">
-                        <button type="button" onClick={() => continueToPayment(program)}>
+                        <button type="button" disabled={isSubmitting} onClick={() => continueToPayment(program)}>
                           {isSelected ? 'Continue to pay' : 'Pay'}
                         </button>
-                        <PaymentMethods currency={program.feeUsd > 0 ? currency : 'INR'} />
+                        <PaymentMethods currency={price.cardCurrency(program.feeAmount)} />
                       </div>
                     )}
                   </article>
@@ -296,23 +292,21 @@ export function DeekshaPage() {
               <p className="section-kicker">Begin your journey</p>
               <h2 id="deeksha-contact-title">Share your details</h2>
               <p>Our team will contact you regarding your selected Deeksha programs.</p>
-              {selectedPrograms.length > 0 && <p className="deeksha-contact__total">Total payment: <strong>{formatPaymentAmount(paymentAmount, effectiveCurrency)}</strong></p>}
             </div>
-            {selectedPrograms.length > 0 && <PaymentCurrencyChoice currency={effectiveCurrency} onChange={setCurrency} feeInr={selectedFee} feeUsd={selectedFeeUsd} language={language} />}
             <div className="deeksha-contact__fields">
               <label><span>Full name *</span><input name="fullName" value={form.fullName} maxLength="120" required readOnly /></label>
               <label><span>Email address</span><input type="email" name="email" value={form.email} maxLength="254" readOnly /></label>
               <label><span>Phone / WhatsApp *</span><input type="tel" name="phone" value={form.phone} maxLength="30" required readOnly /></label>
               <label>
                 <span>City</span>
-                <input name="city" value={form.city} list="deeksha-city-options" maxLength="100" onChange={updateCity} />
+                <input name="city" value={form.city} list="deeksha-city-options" maxLength="100" disabled={isSubmitting} onChange={updateCity} />
                 <datalist id="deeksha-city-options">
                   {CITY_OPTIONS.map(({ name, countryCode }) => <option value={name} label={getCountryName(countryCode, language)} key={`${countryCode}-${name}`} />)}
                 </datalist>
               </label>
               <label>
                 <span>Country</span>
-                <select name="country" value={form.country} onChange={updateField}>
+                <select name="country" value={form.country} disabled={isSubmitting} onChange={updateField}>
                   <option value="">Select country</option>
                   {countryOptions.map(({ code, label }) => <option value={code} key={code}>{label}</option>)}
                 </select>
@@ -323,18 +317,20 @@ export function DeekshaPage() {
                 <span>I agree to be contacted by Brahmam Foundation about my Deeksha selection.</span>
               </label>
             </div>
+            {selectedPrograms.length > 0 && <RegistrationPrice price={price} disabled={isSubmitting}
+              nonRefundable={selectedPrograms.every(program => program.nonRefundable)} />}
             {status.text && <p className={`deeksha-status deeksha-status--${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
             {pendingPayment && <button className="payment-status-button" type="button" disabled={isSubmitting} onClick={() => { void checkLastPayment().catch((error) => setStatus({ type: 'error', text: error.message })) }}>{language === 'ta' ? 'முந்தைய கட்டண நிலையைச் சரிபார்க்கவும்' : 'Check last payment status'}</button>}
-            <button className="deeksha-submit" type="submit" disabled={isSubmitting || !programs.length || !selectedIds.length}>
+            <button className="deeksha-submit" type="submit" disabled={isSubmitting || price.loading || !programs.length || !selectedIds.length}>
               {paymentStep === 'opening'
                 ? 'Opening secure payment…'
                 : paymentStep === 'verifying'
                   ? 'Verifying payment…'
                   : selectedIds.length
-                    ? `Pay ${formatPaymentAmount(paymentAmount, effectiveCurrency)} & Submit`
+                    ? `Pay ${price.label} & Submit`
                     : 'Select a Deeksha program'}
             </button>
-            {selectedIds.length > 0 && <PaymentMethods currency={effectiveCurrency} />}
+            {selectedIds.length > 0 && <PaymentMethods currency={price.currency} />}
           </section>
         </form>
       )}

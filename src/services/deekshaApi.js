@@ -35,7 +35,6 @@ function createProgramFormData(details) {
   formData.append('translations', JSON.stringify(details.translations))
   formData.append('meetingUrl', details.meetingUrl)
   formData.append('feeAmount', String(details.feeAmount))
-  formData.append('feeUsd', String(details.feeUsd ?? ''))
   formData.append('nonRefundable', String(details.nonRefundable))
   formData.append('sortOrder', String(details.sortOrder))
   formData.append('isPublished', String(details.isPublished))

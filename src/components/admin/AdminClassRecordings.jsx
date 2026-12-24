@@ -165,7 +165,7 @@ function sessionPrice(video, offer) {
   if (!price) return 'Set class access to start selling'
   if (!price.priceInr) return 'Free'
   return formatPaymentAmount(price.priceInr / 100, 'INR') +
-    (price.priceUsd ? ' · ' + formatPaymentAmount(price.priceUsd / 100, 'USD') + ' USD' : '')
+    (price.priceUsd ? ' · ' + formatPaymentAmount(price.priceUsd / 100, 'USD') : '')
 }
 
 function RecordingManager({ course, busy, setBusy }) {

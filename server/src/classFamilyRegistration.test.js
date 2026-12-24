@@ -10,7 +10,7 @@ const baseBody = {
   city: 'Chennai',
   country: 'IN',
   classId: 12,
-  currency: 'USD',
+  currency: 'INR',
   consent: true,
 }
 
@@ -35,7 +35,8 @@ test('one account can create distinct paid class attendees', async () => {
     assert.equal(father.fullName, 'Father Name')
     assert.equal(father.attendeeRelation, 'FATHER')
     assert.equal(father.attendeePhone, '+919123456789')
-    assert.equal(father.amountPaise, 1900)
+    assert.equal(father.amountPaise, 149900)
+    assert.equal(father.currency, 'INR')
     assert.equal(mother.fullName, 'Mother Name')
     assert.equal(mother.attendeeRelation, 'MOTHER')
 

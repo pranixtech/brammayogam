@@ -71,7 +71,6 @@ export function AdminClassesManager() {
   const [titles, setTitles] = useState(() => classCopy())
   const [meetingUrl, setMeetingUrl] = useState('')
   const [feeAmount, setFeeAmount] = useState('')
-  const [feeUsd, setFeeUsd] = useState('')
   const [nonRefundable, setNonRefundable] = useState(false)
   const [meetingLinks, setMeetingLinks] = useState({})
   const [feeSettings, setFeeSettings] = useState({})
@@ -94,7 +93,6 @@ export function AdminClassesManager() {
         setMeetingLinks(Object.fromEntries(payload.classes.map((item) => [item.id, item.meetingUrl || ''])))
         setFeeSettings(Object.fromEntries(payload.classes.map((item) => [item.id, {
           feeAmount: item.feeAmount == null ? '' : String(item.feeAmount),
-          feeUsd: item.feeUsd == null ? '' : String(item.feeUsd),
           nonRefundable: item.nonRefundable,
         }])))
       })
@@ -120,7 +118,6 @@ export function AdminClassesManager() {
     formData.append('translations', translationsFor(titles))
     formData.append('meetingUrl', meetingUrl.trim())
     formData.append('feeAmount', feeAmount)
-    formData.append('feeUsd', feeUsd)
     formData.append('nonRefundable', String(nonRefundable))
     formData.append('image', file)
     setIsUploading(true)
@@ -132,13 +129,11 @@ export function AdminClassesManager() {
       setMeetingLinks((current) => ({ ...current, [upcomingClass.id]: upcomingClass.meetingUrl || '' }))
       setFeeSettings((current) => ({ ...current, [upcomingClass.id]: {
         feeAmount: String(upcomingClass.feeAmount),
-        feeUsd: upcomingClass.feeUsd == null ? '' : String(upcomingClass.feeUsd),
         nonRefundable: upcomingClass.nonRefundable,
       } }))
       setTitles(classCopy())
       setMeetingUrl('')
       setFeeAmount('')
-      setFeeUsd('')
       setNonRefundable(false)
       setFile(null)
       if (fileInput.current) fileInput.current.value = ''
@@ -159,7 +154,6 @@ export function AdminClassesManager() {
     formData.append('translations', translationsFor(updatedTitles))
     formData.append('meetingUrl', meetingLinks[item.id] ?? '')
     formData.append('feeAmount', settings.feeAmount)
-    formData.append('feeUsd', settings.feeUsd ?? '')
     formData.append('nonRefundable', String(settings.nonRefundable))
     if (replacementImages[item.id]) formData.append('image', replacementImages[item.id])
     setMessage({ type: '', text: '' })
@@ -171,7 +165,6 @@ export function AdminClassesManager() {
       setMeetingLinks((current) => ({ ...current, [item.id]: upcomingClass.meetingUrl || '' }))
       setFeeSettings((current) => ({ ...current, [item.id]: {
         feeAmount: String(upcomingClass.feeAmount),
-        feeUsd: upcomingClass.feeUsd == null ? '' : String(upcomingClass.feeUsd),
         nonRefundable: upcomingClass.nonRefundable,
       } }))
       setReplacementImages((current) => ({ ...current, [item.id]: null }))
@@ -223,7 +216,6 @@ export function AdminClassesManager() {
             <span>Class fee (₹)</span>
             <input type="number" min="1" max="500000" step="0.01" value={feeAmount} required placeholder="999" onChange={(event) => setFeeAmount(event.target.value)} />
           </label>
-          <label className="admin-activities__field"><span>International fee (USD) <small>optional; enables USD checkout</small></span><input type="number" min="1" max="500000" step="0.01" value={feeUsd} placeholder="25.00" onChange={(event) => setFeeUsd(event.target.value)} /></label>
           <label className="admin-classes__refund-option">
             <input type="checkbox" checked={nonRefundable} onChange={(event) => setNonRefundable(event.target.checked)} />
             <span>Non-refundable fee</span>
@@ -275,7 +267,6 @@ export function AdminClassesManager() {
                     <span>Class fee (₹)</span>
                     <input type="number" min="1" max="500000" step="0.01" value={feeSettings[item.id]?.feeAmount ?? ''} onChange={(event) => setFeeSettings((current) => ({ ...current, [item.id]: { ...current[item.id], feeAmount: event.target.value } }))} />
                   </label>
-                  <label className="admin-classes__meeting-link"><span>International fee (USD) · optional</span><input type="number" min="1" max="500000" step="0.01" value={feeSettings[item.id]?.feeUsd ?? ''} onChange={(event) => setFeeSettings((current) => ({ ...current, [item.id]: { ...current[item.id], feeUsd: event.target.value } }))} /></label>
                   <label className="admin-classes__refund-option">
                     <input type="checkbox" checked={feeSettings[item.id]?.nonRefundable ?? false} onChange={(event) => setFeeSettings((current) => ({ ...current, [item.id]: { ...current[item.id], nonRefundable: event.target.checked } }))} />
                     <span>Non-refundable fee</span>

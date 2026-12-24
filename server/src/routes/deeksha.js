@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit'
 import multer from 'multer'
 import sharp from 'sharp'
 import { config } from '../config.js'
+import { priceRegistration } from '../registrationCurrency.js'
 import { finalizeDeekshaPayment } from '../deekshaPayments.js'
 import { pool } from '../db.js'
 import { cleanTranslations, legacyValue } from '../localizedContent.js'
@@ -48,7 +49,7 @@ const submissionLimiter = rateLimit({
 const publicProgramColumns = `
   id, title, subtitle, description, benefits, translations,
   CASE WHEN file_name <> '' THEN '/uploads/' || file_name ELSE NULL END AS image,
-  fee_amount::double precision AS "feeAmount", fee_usd::double precision AS "feeUsd", non_refundable AS "nonRefundable",
+  fee_amount::double precision AS "feeAmount", non_refundable AS "nonRefundable",
   sort_order AS "sortOrder",
   is_published AS "isPublished", seed_key IS NOT NULL AS "isBuiltIn",
   created_at AS "createdAt", updated_at AS "updatedAt"`
@@ -78,24 +79,15 @@ function cleanProgram(body) {
   const sortOrder = Number(body?.sortOrder ?? 0)
   const isPublished = body?.isPublished === true || body?.isPublished === 'true'
   const feeAmount = cleanFeeAmount(body?.feeAmount)
-  const feeUsd = cleanUsdFee(body?.feeUsd)
   const nonRefundable = cleanBoolean(body?.nonRefundable)
   const meetingUrl = cleanMeetingUrl(body?.meetingUrl)
   if (!title || subtitle === null || description === null || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) return null
-  if (meetingUrl === null || feeAmount === null || feeUsd === null || nonRefundable === null) return null
-  return { title, subtitle, description, benefits, translations, sortOrder, isPublished, meetingUrl, feeAmount, feeUsd: feeUsd ?? null, nonRefundable }
+  if (meetingUrl === null || feeAmount === null || nonRefundable === null) return null
+  return { title, subtitle, description, benefits, translations, sortOrder, isPublished, meetingUrl, feeAmount, nonRefundable }
 }
 
 function cleanFeeAmount(value) {
   const amount = String(value ?? '').trim()
-  if (!/^[1-9]\d{0,5}(?:\.\d{1,2})?$/.test(amount)) return null
-  const parsed = Number(amount)
-  return parsed <= 500000 ? parsed : null
-}
-
-function cleanUsdFee(value) {
-  const amount = String(value ?? '').trim()
-  if (!amount) return undefined
   if (!/^[1-9]\d{0,5}(?:\.\d{1,2})?$/.test(amount)) return null
   const parsed = Number(amount)
   return parsed <= 500000 ? parsed : null
@@ -173,26 +165,21 @@ async function deekshaPaymentFields(request) {
   const city = cleanText(request.body?.city ?? '', 100)
   const country = String(request.body?.country ?? '').trim().toUpperCase()
   const message = cleanText(request.body?.message ?? '', 1000)
-  const currency = request.body?.currency ?? 'INR'
   const selectedIds = [...new Set(Array.isArray(request.body?.programIds) ? request.body.programIds.map(positiveId).filter(Boolean) : [])]
   if (!account.full_name || !account.phone || city === null || message === null) throw requestError('Complete your account and Deeksha details.')
-  if (!['INR', 'USD'].includes(currency)) throw requestError('Choose INR or USD for payment.')
   if (account.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.email)) throw requestError('Enter a valid email address.')
   if (country && !/^[A-Z]{2}$/.test(country)) throw requestError('Choose a valid country.')
   if (!selectedIds.length || selectedIds.length > 20) throw requestError('Choose at least one Deeksha program.')
   if (request.body?.consent !== true) throw requestError('Please agree to be contacted about your Deeksha selection.')
 
   const { rows: programs } = await pool.query(
-    `SELECT id, title, fee_amount, fee_usd, non_refundable
+    `SELECT id, title, fee_amount, non_refundable
      FROM deeksha_programs
      WHERE is_published = TRUE AND id = ANY($1::bigint[])
      ORDER BY sort_order ASC, id ASC`,
     [selectedIds],
   )
   if (programs.length !== selectedIds.length) throw requestError('One or more selected Deeksha programs are no longer available.')
-  if (programs.some((program) => (currency === 'USD' ? program.fee_usd : program.fee_amount) === null)) {
-    throw requestError(`The ${currency} fee for one or more selected Deeksha programs is unavailable. Choose INR or contact the administrator.`, 409)
-  }
 
   const existing = await pool.query(
     `SELECT program_id FROM deeksha_enrollments
@@ -202,16 +189,15 @@ async function deekshaPaymentFields(request) {
   )
   if (existing.rows[0]) throw requestError('You have already paid for one or more selected Deeksha programs.', 409)
 
-  const snapshot = programs.map((program) => ({
+  const { currency, amountPaise, feeAmount, itemAmounts } = await priceRegistration(
+    programs.map(program => program.fee_amount), country, request.body,
+  )
+  const snapshot = programs.map((program, index) => ({
     id: String(program.id),
     title: program.title,
-    feeAmount: Number(currency === 'USD' ? program.fee_usd : program.fee_amount),
+    feeAmount: itemAmounts[index],
     nonRefundable: program.non_refundable,
   }))
-  const amountPaise = snapshot.reduce((total, program) => total + Math.round(program.feeAmount * 100), 0)
-  if (!Number.isSafeInteger(amountPaise) || amountPaise < 100 || amountPaise > 50_000_000) {
-    throw requestError('The configured Deeksha fee is invalid. Please contact the administrator.', 409)
-  }
 
   return {
     userId: request.user.id,
@@ -223,7 +209,7 @@ async function deekshaPaymentFields(request) {
     message,
     snapshot,
     amountPaise,
-    feeAmount: amountPaise / 100,
+    feeAmount,
     currency,
     nonRefundable: snapshot.every((program) => program.nonRefundable),
   }
@@ -389,8 +375,8 @@ router.post('/admin/deeksha-programs', authenticateAdmin, deekshaImageUpload.sin
     const { rows } = await pool.query(
       `INSERT INTO deeksha_programs
         (title, subtitle, description, meeting_url, benefits, translations, sort_order, is_published,
-         file_name, original_name, file_size, fee_amount, fee_usd, non_refundable)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11, $12, $13, $14)
+         file_name, original_name, file_size, fee_amount, non_refundable)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11, $12, $13)
        RETURNING ${adminProgramColumns}`,
       [
         fields.title,
@@ -405,7 +391,6 @@ router.post('/admin/deeksha-programs', authenticateAdmin, deekshaImageUpload.sin
         request.file.originalname,
         convertedImage.fileSize,
         fields.feeAmount,
-        fields.feeUsd,
         fields.nonRefundable,
       ],
     )
@@ -447,8 +432,8 @@ router.put('/admin/deeksha-programs/:id', authenticateAdmin, deekshaImageUpload.
       `UPDATE deeksha_programs
        SET title = $1, subtitle = $2, description = $3, meeting_url = $4, benefits = $5::jsonb,
          translations = $6::jsonb, sort_order = $7, is_published = $8, file_name = $9, original_name = $10, file_size = $11,
-         fee_amount = $12, fee_usd = $13, non_refundable = $14, updated_at = NOW()
-       WHERE id = $15
+         fee_amount = $12, non_refundable = $13, updated_at = NOW()
+       WHERE id = $14
        RETURNING ${adminProgramColumns}`,
       [
         fields.title,
@@ -463,7 +448,6 @@ router.put('/admin/deeksha-programs/:id', authenticateAdmin, deekshaImageUpload.
         imageDetails.originalName,
         imageDetails.fileSize,
         fields.feeAmount,
-        fields.feeUsd,
         fields.nonRefundable,
         id,
       ],

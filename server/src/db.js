@@ -493,7 +493,7 @@ export async function initializeDatabase() {
       fee_amount NUMERIC(10, 2) NOT NULL CHECK (fee_amount > 0),
       non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
       amount_paise INTEGER NOT NULL CHECK (amount_paise >= 100),
-      currency TEXT NOT NULL DEFAULT 'INR' CHECK (currency IN ('INR', 'USD')),
+      currency TEXT NOT NULL DEFAULT 'INR',
       razorpay_order_id TEXT NOT NULL UNIQUE,
       razorpay_payment_id TEXT UNIQUE,
       status TEXT NOT NULL DEFAULT 'CREATED' CHECK (status IN ('CREATED', 'VERIFIED', 'FAILED')),
@@ -559,7 +559,7 @@ export async function initializeDatabase() {
       fee_amount NUMERIC(10, 2) NOT NULL CHECK (fee_amount > 0),
       non_refundable BOOLEAN NOT NULL DEFAULT FALSE,
       amount_paise INTEGER NOT NULL CHECK (amount_paise >= 100),
-      currency TEXT NOT NULL DEFAULT 'INR' CHECK (currency IN ('INR', 'USD')),
+      currency TEXT NOT NULL DEFAULT 'INR',
       razorpay_order_id TEXT NOT NULL UNIQUE,
       razorpay_payment_id TEXT UNIQUE,
       status TEXT NOT NULL DEFAULT 'CREATED' CHECK (status IN ('CREATED', 'VERIFIED', 'FAILED')),
@@ -701,9 +701,9 @@ export async function initializeDatabase() {
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS fee_usd NUMERIC(10, 2) CHECK (fee_usd > 0);
     ALTER TABLE class_registration_payment_orders DROP CONSTRAINT IF EXISTS class_registration_payment_orders_currency_check;
-    ALTER TABLE class_registration_payment_orders ADD CONSTRAINT class_registration_payment_orders_currency_check CHECK (currency IN ('INR', 'USD'));
+    ALTER TABLE class_registration_payment_orders ADD CONSTRAINT class_registration_payment_orders_currency_check CHECK (currency ~ '^[A-Z]{3}$');
     ALTER TABLE deeksha_payment_orders DROP CONSTRAINT IF EXISTS deeksha_payment_orders_currency_check;
-    ALTER TABLE deeksha_payment_orders ADD CONSTRAINT deeksha_payment_orders_currency_check CHECK (currency IN ('INR', 'USD'));
+    ALTER TABLE deeksha_payment_orders ADD CONSTRAINT deeksha_payment_orders_currency_check CHECK (currency ~ '^[A-Z]{3}$');
     ALTER TABLE deeksha_programs ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
     CREATE UNIQUE INDEX IF NOT EXISTS user_accounts_email_lower_unique_idx
       ON user_accounts (lower(email)) WHERE email IS NOT NULL;

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { config } from './config.js'
+import { supportsCurrency } from './registrationCurrency.js'
 
 const API_BASE_URL = 'https://api.razorpay.com/v1'
 
@@ -45,7 +46,7 @@ async function razorpayRequest(path, options = {}) {
 }
 
 export function createRazorpayOrder({ amount, currency = 'INR', receipt, notes }) {
-  if (!['INR', 'USD'].includes(currency)) throw new Error('Unsupported payment currency.')
+  if (!supportsCurrency(currency)) throw new Error('Unsupported payment currency.')
   return razorpayRequest('/orders', {
     method: 'POST',
     body: JSON.stringify({ amount, currency, receipt, notes }),
