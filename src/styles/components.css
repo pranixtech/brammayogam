@@ -24,7 +24,25 @@
 .brand__text strong { display: block; color: var(--color-wine); font-family: var(--font-brand); font-size: 25px; font-weight: 600; line-height: 0.95; letter-spacing: 0.01em; }
 .brand__text small { display: block; margin-top: 2px; color: var(--color-saffron); font-size: 8px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
 
-.primary-navigation { display: flex; margin-left: auto; align-items: center; gap: clamp(14px, 1.8vw, 30px); }
+.menu-icon {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  vertical-align: middle;
+}
+.primary-navigation { display: flex; margin-left: auto; align-items: center; }
+.primary-navigation > a, .navigation-dropdown__menu a { display: flex; align-items: center; gap: 7px; }
+.header-login { gap: 6px; }
+.header-login .menu-icon { width: 15px; height: 15px; }
+.site-footer__policies a, .user-dashboard__section-heading a, .user-dashboard__hero button,
+.user-dashboard--state a, .recordings-page a:has(> .menu-icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.primary-navigation .social-community-link img { flex: none; margin-right: 7px; border-radius: 50%; }
+
 .primary-navigation a { color: #56443b; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-decoration: none; text-transform: uppercase; transition: color var(--transition-fast); }
 .primary-navigation a:hover { color: var(--color-saffron); }
 .primary-navigation a[lang='ta'] { font-family: var(--font-body); letter-spacing: 0.03em; }
@@ -118,8 +136,8 @@
 .navigation-dropdown summary::-webkit-details-marker { display: none; }
 .navigation-dropdown summary:hover,
 .navigation-dropdown[open] summary { color: var(--color-saffron); }
-.navigation-dropdown summary span { font-size: 15px; line-height: 0.7; transition: transform var(--transition-fast); }
-.navigation-dropdown[open] summary span { transform: rotate(180deg); }
+.navigation-dropdown__chevron { flex: none; transition: transform var(--transition-fast); }
+.navigation-dropdown[open] .navigation-dropdown__chevron { transform: rotate(180deg); }
 .navigation-dropdown__menu {
   position: absolute;
   top: calc(100% + 14px);

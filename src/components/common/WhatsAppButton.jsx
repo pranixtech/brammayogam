@@ -4,7 +4,7 @@ import whatsappIcon from '../../assets/social/whatsapp.jpeg'
 const WHATSAPP_URL = 'https://wa.me/919514313331'
 const WHATSAPP_COMMUNITY_URL = 'https://chat.whatsapp.com/FbKK9dVT6FHGmmjckBomNf'
 
-export function WhatsAppCommunityLink({ className = '' }) {
+export function WhatsAppCommunityLink({ className = '', showIcon = false }) {
   const { t } = useLanguage()
   return (
     <a
@@ -13,6 +13,7 @@ export function WhatsAppCommunityLink({ className = '' }) {
       target="_blank"
       rel="noreferrer"
     >
+      {showIcon && <img src={whatsappIcon} width="18" height="18" alt="" />}
       {t('whatsapp.community')}
     </a>
   )

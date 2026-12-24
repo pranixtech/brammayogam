@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/min'
 import { getCountryName, getCountryOptions } from '../data/countries'
+import { MenuIcon } from '../components/common/MenuIcon'
 import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
 import { logoutUser } from '../services/userAuthApi'
@@ -105,7 +106,7 @@ export function UserDashboardPage() {
     return (
       <section className="user-dashboard user-dashboard--state">
         <p>{error || 'Your dashboard could not be loaded.'}</p>
-        <Link to="/login">Return to login</Link>
+        <Link to="/login"><MenuIcon name="login" />Return to login</Link>
       </section>
     )
   }
@@ -119,7 +120,7 @@ export function UserDashboardPage() {
           <h1>Welcome, {user.fullName}</h1>
           <p>Keep track of your online class registrations, Deeksha selections, and meeting access in one place.</p>
         </div>
-        <button type="button" onClick={signOut} disabled={isLoggingOut}>{isLoggingOut ? 'Signing out…' : 'Log out'}</button>
+        <button type="button" onClick={signOut} disabled={isLoggingOut}><MenuIcon name="logout" />{isLoggingOut ? 'Signing out…' : 'Log out'}</button>
       </header>
 
       <section className="user-dashboard__profile" aria-label="Account details">
@@ -156,7 +157,7 @@ export function UserDashboardPage() {
       <section className="user-dashboard__section">
         <div className="user-dashboard__section-heading">
           <div><p className="section-kicker">Classes</p><h2>Your class registrations</h2></div>
-          <Link to="/registration">Register for a class</Link>
+          <Link to="/registration"><MenuIcon name="registration" />Register for a class</Link>
         </div>
         {classRegistrations.length ? (
           <div className="user-dashboard__grid">
@@ -187,7 +188,7 @@ export function UserDashboardPage() {
       <section className="user-dashboard__section">
         <div className="user-dashboard__section-heading">
           <div><p className="section-kicker">Deeksha</p><h2>Your Deeksha selections</h2></div>
-          <Link to="/deeksha">Explore Deeksha</Link>
+          <Link to="/deeksha"><MenuIcon name="deeksha" />Explore Deeksha</Link>
         </div>
         {deekshaSubmissions.length ? (
           <div className="user-dashboard__grid">

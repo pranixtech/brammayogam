@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { MenuIcon } from '../components/common/MenuIcon'
 import { RegistrationPrice } from '../components/payments/RegistrationPrice'
 import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
 import { useRecordingData } from '../utils/useRecordingData'
@@ -39,8 +40,8 @@ export function ClassRecordingsPage() {
       {open ? (
         <>
           <nav className="recordings-links">
-            <Link to={root}>← {t('recordings.catalog')}</Link>
-            {!history && <Link to={purchases}>{t('recordings.purchases')}</Link>}
+            <Link to={root}><MenuIcon name="recordings" />{t('recordings.catalog')}</Link>
+            {!history && <Link to={purchases}><MenuIcon name="purchases" />{t('recordings.purchases')}</Link>}
           </nav>
           <MemberView key={params.toString()} history={history} purchase={purchase} classId={classId} recordingId={recordingId} />
         </>
@@ -178,7 +179,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
         <p role="alert">{data?.unavailable === 'removed' ? t('recordings.removed')
           : data?.unavailable === 'expired' ? t('recordings.expired') + ' · ' + formatIndiaTime(course.expiresAt, language)
             : loadError.status === 403 ? t('recordings.invalid') : loadError.message}</p>
-        <Link to={root}>{t('recordings.catalog')} →</Link>
+        <Link to={root}><MenuIcon name="recordings" />{t('recordings.catalog')}</Link>
         {lastOrder && !course?.purchased && (
           <div><button type="button" className="recordings-link" disabled={busy} onClick={() => pay(lastOrder)}>{t('recordings.check')}</button></div>
         )}
