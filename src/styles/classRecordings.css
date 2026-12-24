@@ -185,7 +185,7 @@
 .recordings-panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .recordings-panel button:disabled { cursor: wait; opacity: 0.65; }
 .recordings-links { display: flex; gap: 24px; flex-wrap: wrap; margin: 18px 0; }
-.recordings-page a, .recordings-link {
+.recordings-page a:not(.recordings-cta), .recordings-link {
   border: 0;
   background: transparent;
   color: #8a510c;
