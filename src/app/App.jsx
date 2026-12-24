@@ -14,6 +14,7 @@ import { DeekshaPage } from '../pages/DeekshaPage'
 import { HomePage } from '../pages/HomePage'
 import { PhotosPage } from '../pages/PhotosPage'
 import { RegistrationPage } from '../pages/RegistrationPage'
+import { ClassRecordingsPage } from '../pages/ClassRecordingsPage'
 import { VideosPage } from '../pages/VideosPage'
 import { YogamPage } from '../pages/YogamPage'
 import { LegalPage } from '../pages/LegalPage'
@@ -23,6 +24,7 @@ import { privacyPolicy, refundPolicy, termsAndConditions } from '../data/legalPo
 import { useLanguage } from '../i18n/useLanguage'
 
 const PAGE_TITLE_KEYS = {
+  '/class-recordings': 'recordings',
   '/class': 'class', '/registration': 'registration', '/appointment': 'appointment', '/feedback': 'feedback', '/deeksha': 'deeksha',
   '/book': 'book', '/photos': 'photos', '/videos': 'videos', '/yogam': 'yogam', '/bio': 'bio',
 }
@@ -71,6 +73,7 @@ export default function App() {
           <Route path="/bio" element={<BioPage />} />
           <Route path="/class" element={<ComingSoonPage titleKey="class" action={{ href: '/registration', labelKey: 'comingSoon.register' }} />} />
           <Route path="/registration" element={<RegistrationPage />} />
+          <Route path="/class-recordings" element={<RequireUser><ClassRecordingsPage /></RequireUser>} />
           <Route path="/appointment" element={<AppointmentPage />} />
           <Route path="/login" element={<UserAuthPage key="login" mode="login" />} />
           <Route path="/register" element={<UserAuthPage key="register" mode="register" />} />

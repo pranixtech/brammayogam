@@ -1,8 +1,18 @@
 export const TRANSLATIONS = {
   en: {
+    recordings: {
+      intro: 'Watch recordings from classes you attended.',
+      empty: 'No recordings yet',
+      help: 'Videos appear here once the team confirms your attendance and uploads the recording.',
+      loading: 'Loading recordings…',
+      error: 'Unable to load your recordings. Please refresh the page.',
+      playbackError: 'This video is unavailable. Refresh the page to check your access.',
+      added: 'Uploaded',
+    },
     brand: { name: 'Brahmam Foundation', tagline: 'The inward path', home: 'Brahmam Foundation home' },
     language: { label: 'Choose site language', english: 'English', tamil: 'தமிழ்' },
     navigation: {
+      recordings: 'Class Recordings',
       label: 'Main navigation', open: 'Open navigation', close: 'Close navigation',
       journey: 'The journey', bio: 'Bio', quotes: 'Quotes', contribution: 'Contribution', teachings: 'Teachings', yogam: 'Brahma Yogam',
       class: 'Upcoming Classes', registration: 'Upcoming Classes', appointment: 'Appointment', feedback: 'Feedback', deeksha: 'Deeksha', book: 'Book',
@@ -111,12 +121,22 @@ export const TRANSLATIONS = {
     slider: { gallery: 'Spiritual image gallery', portraits: 'Spiritual portraits', alts: ['Illustration of Siva Prabhakara Siddha Yogi seated in meditation', 'Archival photograph of the yogi seated indoors', 'Photograph of the yogi seated with hands joined in prayer'] },
   },
   ta: {
+    recordings: {
+      intro: 'நீங்கள் பங்கேற்ற வகுப்புகளின் காணொளிகளை இங்கே பார்க்கலாம்.',
+      empty: 'தற்போது காணொளிகள் இல்லை',
+      help: 'நிர்வாகக் குழு உங்கள் வருகையை உறுதிசெய்து காணொளியைப் பதிவேற்றியதும் அது இங்கே தோன்றும்.',
+      loading: 'காணொளிகள் ஏற்றப்படுகின்றன…',
+      error: 'காணொளிகளை ஏற்ற முடியவில்லை. பக்கத்தைப் புதுப்பிக்கவும்.',
+      playbackError: 'இந்தக் காணொளியை இயக்க முடியவில்லை. உங்கள் அணுகலைச் சரிபார்க்கப் பக்கத்தைப் புதுப்பிக்கவும்.',
+      added: 'பதிவேற்றிய நாள்',
+    },
     brand: { name: 'பிரம்மம் அறக்கட்டளை', tagline: 'அகப்பயணப் பாதை', home: 'பிரம்மம் அறக்கட்டளையின் முகப்புப் பக்கம்' },
     language: { label: 'தள மொழியைத் தேர்ந்தெடுக்கவும்', english: 'English', tamil: 'தமிழ்' },
     navigation: {
       label: 'முதன்மை வழிசெலுத்தல்', open: 'வழிசெலுத்தலைத் திறக்கவும்', close: 'வழிசெலுத்தலை மூடவும்',
       journey: 'ஆன்மீகப் பயணம்', bio: 'வாழ்க்கை வரலாறு', quotes: 'பொன்மொழிகள்', contribution: 'பங்களிப்பு', teachings: 'போதனைகள்', yogam: 'பிரம்ம யோகம்',
       class: 'வரவிருக்கும் வகுப்புகள்', registration: 'வரவிருக்கும் வகுப்புகள்', appointment: 'சந்திப்பு', feedback: 'கருத்துப் பதிவு', deeksha: 'தீட்சை', book: 'நூல்',
+      recordings: 'வகுப்புக் காணொளிகள்',
       gallery: 'காட்சியகம்', photos: 'புகைப்படங்கள்', videos: 'காணொளிகள்', purpose: 'எங்கள் நோக்கம்',
     },
     hero: {
