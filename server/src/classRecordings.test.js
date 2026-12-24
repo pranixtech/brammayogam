@@ -46,12 +46,14 @@ test('class recording access', async t => {
 
   await t.test('code validation works before login but never grants a user session', async t => {
     const accessId = '11223344-5566-7788-9900-aabbccddeeff'
-    t.mock.method(pool, 'query', async (sql, [code]) => {
+    t.mock.method(pool, 'query', async (sql, [code, classId]) => {
+      assert.equal(classId, '7')
+      assert.match(sql, /class_id::text = \$2/)
       assert.match(sql, /expires_at > NOW\(\)/)
       return { rows: code === 'ABCDEF1234567890' ? [{ access_id: accessId, expires_at: new Date(Date.now() + 60000) }] : [] }
     })
     const enter = (code) => fetch(list + '/access', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, classId: '7' }),
     })
     assert.equal((await enter('ffffffffffffffff')).status, 400)
     const accepted = await enter('abcd-ef12-3456-7890')

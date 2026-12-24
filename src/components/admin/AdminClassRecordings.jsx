@@ -57,6 +57,7 @@ function AccessSettings({ offer, busy, update, onCopy }) {
     const regenerate = event.nativeEvent.submitter?.value === 'rotate'
     if (regenerate && !window.confirm('Replace this code? The old code will stop working. Paid access will continue.')) return
     update({
+      category: values.get('category'),
       priceInr: free ? 0 : Math.round(Number(values.get('priceInr')) * 100),
       priceUsd: !free && values.get('priceUsd') ? Math.round(Number(values.get('priceUsd')) * 100) : null,
       expiresAt: new Date(values.get('expiresAt')).toISOString(), regenerate,
@@ -75,6 +76,10 @@ function AccessSettings({ offer, busy, update, onCopy }) {
       )}
       <form onSubmit={submit}>
         <fieldset disabled={busy}>
+          <label className="recordings-field">Catalog category
+            <input name="category" maxLength={60} defaultValue={offer?.category || ''} placeholder="General" />
+            <small>Use the same category name to group classes. Each class has its own code and purchase.</small>
+          </label>
           <label className="recordings-field">Code expires ({Intl.DateTimeFormat().resolvedOptions().timeZone})
             <input type="datetime-local" required name="expiresAt" defaultValue={localDate(offer?.expiresAt)} />
           </label>
@@ -215,6 +220,7 @@ function RecordingManager({ course, busy, setBusy }) {
       <div className="recordings-workspace">
         <div className="recordings-panel">
           <h2>Class videos</h2>
+          <p>Video titles appear in the public catalog. Playback is restricted to this class.</p>
           <form onSubmit={upload}>
             <label className="recordings-field">Recording title (optional)
               <input name="title" placeholder="e.g. Day 1 · Morning session" maxLength={160} disabled={busy} />
