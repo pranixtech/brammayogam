@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
+import { RecordingCatalog } from '../components/RecordingCatalog'
 import { useLanguage } from '../i18n/useLanguage'
 import { request } from '../services/apiClient'
 import { loadRazorpayCheckout, openRazorpayCheckout } from '../services/razorpayCheckout'
@@ -22,26 +23,39 @@ export function ClassRecordingsPage() {
   const { t } = useLanguage()
   const [params] = useSearchParams()
   const purchase = params.get('purchase')
+  const classId = params.get('classId')
   const history = params.get('view') === 'purchases'
-  const open = history || purchase || params.get('view') === 'class'
+  const open = history || purchase || classId
+  const [selected, setSelected] = useState(null)
   return (
     <section className="recordings-page" aria-labelledby="recordings-heading">
       <h1 id="recordings-heading">{t('navigation.recordings')}</h1>
       {open ? (
         <>
           <nav className="recordings-links">
-            <Link to={root}>{t('recordings.enter')}</Link>
+            <Link to={root}>← {t('recordings.catalog')}</Link>
             {!history && <Link to={purchases}>{t('recordings.purchases')}</Link>}
           </nav>
-          <MemberView key={params.toString()} history={history} purchase={purchase} />
+          <MemberView key={params.toString()} history={history} purchase={purchase} classId={classId} />
         </>
-      ) : <CodeForm />}
+      ) : (
+        <>
+          <RecordingCatalog onSelect={setSelected} />
+          {selected && <CodeForm course={selected} onClose={() => setSelected(null)} />}
+        </>
+      )}
     </section>
   )
 }
 
-function CodeForm() {
-  const { t } = useLanguage()
+function CodeForm({ course, onClose }) {
+  const { t, language } = useLanguage()
+  const dialog = useRef(null)
+  useEffect(() => {
+    const node = dialog.current
+    node.showModal()
+    return () => node.close()
+  }, [])
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -50,15 +64,18 @@ function CodeForm() {
     setBusy(true)
     setError('')
     try {
-      await post('/access', { code: new FormData(event.currentTarget).get('code') })
-      navigate(root + '?view=class')
+      await post('/access', { classId: course.classId, code: new FormData(event.currentTarget).get('code') })
+      onClose()
+      navigate(root + '?classId=' + course.classId)
     } catch (err) {
       setError(err.status === 400 ? t('recordings.invalid') : err.message)
       setBusy(false)
     }
   }
   return (
-    <div className="recordings-panel recordings-gate">
+    <dialog className="recordings-panel recordings-gate recording-dialog" ref={dialog}
+      aria-labelledby="recording-code-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose() }}>
+      <h2 id="recording-code-title">{language === 'ta' && course.classTitleTa ? course.classTitleTa : course.classTitle}</h2>
       <form onSubmit={enter}>
         <label className="recordings-field">{t('recordings.enter')}
           <input name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={32}
@@ -68,12 +85,12 @@ function CodeForm() {
         {error && <p role="alert">{error}</p>}
         <button className="recordings-cta" type="submit" disabled={busy}>{busy ? t('recordings.loading') : t('recordings.continue')}</button>
       </form>
-      <Link to={purchases}>{t('recordings.purchases')} →</Link>
-    </div>
+      <button type="button" className="recordings-link" disabled={busy} onClick={onClose}>{t('recordings.cancel')}</button>
+    </dialog>
   )
 }
 
-function MemberView({ history, purchase }) {
+function MemberView({ history, purchase, classId }) {
   const { language, t } = useLanguage()
   const navigate = useNavigate()
   const [data, setData] = useState(null)
@@ -82,7 +99,7 @@ function MemberView({ history, purchase }) {
   const [currency, setCurrency] = useState('INR')
   const [pending, setPending] = useState('')
   const title = (item) => language === 'ta' && item.classTitleTa ? item.classTitleTa : item.classTitle
-  const query = purchase ? '?purchase=' + encodeURIComponent(purchase) : ''
+  const query = purchase ? '?purchase=' + encodeURIComponent(purchase) : '?classId=' + encodeURIComponent(classId)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -91,7 +108,7 @@ function MemberView({ history, purchase }) {
       .catch((err) => {
         if (controller.signal.aborted) return
         if (err.status === 401) {
-          const destination = history ? purchases : root + (query || '?view=class')
+          const destination = history ? purchases : root + query
           navigate('/login?returnTo=' + encodeURIComponent(destination), { replace: true })
         } else setError(err.status === 403 && !err.code ? t('recordings.invalid') : err.message)
       })

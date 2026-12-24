@@ -419,6 +419,7 @@ export async function initializeDatabase() {
       price_inr INTEGER NOT NULL CHECK (price_inr >= 0),
       price_usd INTEGER CHECK (price_usd IS NULL OR (price_usd >= 100 AND price_inr > 0))
     );
+    ALTER TABLE recording_offers ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
     CREATE TABLE IF NOT EXISTS recording_orders (
       order_id TEXT PRIMARY KEY,
       class_id BIGINT NOT NULL REFERENCES upcoming_classes(id) ON DELETE RESTRICT,

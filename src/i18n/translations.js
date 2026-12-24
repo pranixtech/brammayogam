@@ -1,9 +1,13 @@
 export const TRANSLATIONS = {
   en: {
     recordings: {
-      intro: 'Use the code shared by your class organiser. You’ll sign in after we check it.',
+      intro: 'Use the code for this class only. If you’re signed out, you’ll sign in next.',
+      catalog: 'All recordings', all: 'All categories', general: 'General', purchase: 'Purchase',
+      play: 'Play', owned: 'Purchased', free: 'Free', unlock: 'Enter code', cancel: 'Cancel',
+      unavailable: 'Currently unavailable', video: 'Video', noClasses: 'No class recordings are available yet.',
+      catalogIntro: 'Choose a class to see its recordings. One purchase covers all videos in that class.',
       enter: 'Enter class access code', continue: 'Continue', purchases: 'My purchases',
-      invalid: 'This code is invalid or expired. Enter a current code or open My purchases.',
+      invalid: 'This code is expired or doesn’t match the selected class. Check the code and try again.',
       empty: 'No videos have been uploaded for this class yet.', noOrders: 'You have no recording orders yet.',
       count: 'Videos', ownership: 'Pay once for this class. You can keep watching from My purchases after the code expires.',
       expires: 'Code expires', buy: 'Buy recordings', watch: 'Watch', paid: 'Paid', pending: 'Pending',
@@ -128,9 +132,13 @@ export const TRANSLATIONS = {
   },
   ta: {
     recordings: {
-      intro: 'வகுப்பு ஒருங்கிணைப்பாளர் வழங்கிய குறியீட்டை உள்ளிடவும். சரிபார்த்த பிறகு உள்நுழையலாம்.',
+      intro: 'இந்த வகுப்பிற்கான குறியீட்டை மட்டும் உள்ளிடவும். தேவைப்பட்டால் அடுத்து உள்நுழையலாம்.',
+      catalog: 'அனைத்து வகுப்புக் காணொளிகளும்', all: 'அனைத்துப் பிரிவுகள்', general: 'பொது', purchase: 'வாங்கவும்',
+      play: 'பார்க்கவும்', owned: 'வாங்கப்பட்டது', free: 'இலவசம்', unlock: 'குறியீட்டை உள்ளிடவும்', cancel: 'ரத்து செய்',
+      unavailable: 'தற்போது கிடைக்கவில்லை', video: 'காணொளி', noClasses: 'இன்னும் வகுப்புக் காணொளிகள் இல்லை.',
+      catalogIntro: 'ஒரு வகுப்பைத் தேர்ந்தெடுக்கவும். ஒருமுறை வாங்கினால் அந்த வகுப்பின் அனைத்துக் காணொளிகளையும் பார்க்கலாம்.',
       enter: 'வகுப்பு அணுகல் குறியீட்டை உள்ளிடவும்', continue: 'தொடரவும்', purchases: 'எனது கொள்முதல்கள்',
-      invalid: 'குறியீடு தவறானது அல்லது காலாவதியானது. புதிய குறியீட்டை உள்ளிடவும் அல்லது எனது கொள்முதல்களைப் பார்க்கவும்.',
+      invalid: 'இந்தக் குறியீடு காலாவதியாகிவிட்டது அல்லது இந்த வகுப்புக்குப் பொருந்தவில்லை. சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
       empty: 'இந்த வகுப்பிற்குக் காணொளிகள் இன்னும் பதிவேற்றப்படவில்லை.', noOrders: 'நீங்கள் இன்னும் காணொளிகளை வாங்கவில்லை.',
       count: 'காணொளிகள்', ownership: 'இந்த வகுப்பிற்கு ஒருமுறை கட்டணம் செலுத்தினால் போதும். குறியீடு காலாவதியான பிறகும் எனது கொள்முதல்கள் பகுதியில் பார்க்கலாம்.',
       expires: 'குறியீடு காலாவதியாகும் நேரம்', buy: 'காணொளிகளை வாங்கவும்', watch: 'பார்க்கவும்', paid: 'கட்டணம் செலுத்தப்பட்டது', pending: 'நிலுவையில் உள்ளது',
