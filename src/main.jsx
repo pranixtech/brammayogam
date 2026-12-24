@@ -17,6 +17,7 @@ import './styles/adminUsers.css'
 import './styles/userDashboard.css'
 import './styles/responsive.css'
 import './styles/adminNavigation.css'
+import './styles/classRecordings.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

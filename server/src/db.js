@@ -398,6 +398,19 @@ export async function initializeDatabase() {
     );
 
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS attended_at TIMESTAMPTZ;
+    CREATE INDEX IF NOT EXISTS class_attendance_idx ON class_registrations (user_id, class_id)
+      WHERE attended_at IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS class_recordings (
+      id BIGSERIAL PRIMARY KEY,
+      class_id BIGINT NOT NULL REFERENCES upcoming_classes(id) ON DELETE RESTRICT,
+      title TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS class_recordings_class_idx ON class_recordings (class_id, created_at DESC);
+
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;

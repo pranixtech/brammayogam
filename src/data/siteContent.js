@@ -9,6 +9,7 @@ export const NAVIGATION_ITEMS = [
   { label: 'Teachings', href: '/#teachings' },
   { label: 'Brahma Yogam', href: '/yogam' },
   { label: 'Registration Form', href: '/registration' },
+  { label: 'Class Recordings', href: '/class-recordings' },
   { label: 'Appointment', href: '/appointment' },
   { label: 'Feedback', href: '/feedback' },
   { label: 'Deeksha', href: '/deeksha' },

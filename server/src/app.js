@@ -17,6 +17,7 @@ import { adminUsersRouter } from './routes/adminUsers.js'
 import { appointmentsRouter } from './routes/appointments.js'
 import { adsRouter } from './routes/ads.js'
 import { classesRouter } from './routes/classes.js'
+import { classRecordingsRouter } from './routes/classRecordings.js'
 import { contentTranslationsRouter } from './routes/contentTranslations.js'
 import { contributionsRouter } from './routes/contributions.js'
 import { donationsRouter } from './routes/donations.js'
@@ -231,7 +232,9 @@ export async function createApp() {
   }))
   app.use(cookieParser())
   app.use('/uploads/registration-payments', (_request, response) => response.status(404).end())
-  app.use('/uploads', express.static(config.uploadDirectory, { immutable: true, maxAge: '30d', fallthrough: false }))
+  // Private class recordings live in a dot directory on the persistent uploads volume.
+  app.use('/uploads', express.static(config.uploadDirectory, { dotfiles: 'deny', immutable: true, maxAge: '30d', fallthrough: false }))
+  app.use('/api', classRecordingsRouter)
   app.use('/api', activitiesRouter)
   app.use('/api', adminUsersRouter)
   app.use('/api', appointmentsRouter)

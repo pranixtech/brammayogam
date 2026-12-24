@@ -13,6 +13,7 @@ function avatarLetters(name) {
 }
 
 const NAVIGATION_KEYS = {
+  '/class-recordings': 'recordings',
   '/#journey': 'journey', '/bio': 'bio', '/#quotes': 'quotes', '/#contribution': 'contribution', '/#teachings': 'teachings',
   '/yogam': 'yogam', '/registration': 'registration', '/appointment': 'appointment', '/feedback': 'feedback',
   '/deeksha': 'deeksha', '/book': 'book', '/photos': 'photos', '/videos': 'videos', '/#purpose': 'purpose',

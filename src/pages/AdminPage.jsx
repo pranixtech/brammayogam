@@ -7,6 +7,7 @@ import { AdminContributionsManager } from '../components/admin/AdminContribution
 import { AdminDonationsManager } from '../components/admin/AdminDonationsManager'
 import { AdminBankDetailsManager } from '../components/admin/AdminBankDetailsManager'
 import { AdminClassesManager } from '../components/admin/AdminClassesManager'
+import { AdminClassRecordings } from '../components/admin/AdminClassRecordings'
 import { AdminQuotesManager } from '../components/admin/AdminQuotesManager'
 import { AdminSubmissionsPanel } from '../components/admin/AdminSubmissionsPanel'
 import { AdminFeedbackManager } from '../components/admin/AdminFeedbackManager'
@@ -63,6 +64,7 @@ const MANAGER_TABS = [
   { id: 'donations', label: 'Donations', group: 'Payments', icon: '₹' },
   { id: 'bank-details', label: 'Bank Details', group: 'Payments', icon: '▣' },
   { id: 'classes', label: 'Upcoming Classes', group: 'Programs', icon: '◇' },
+  { id: 'class-recordings', label: 'Class Recordings', group: 'Programs', icon: '▶' },
   { id: 'registrations', label: 'Registrations', group: 'Programs', icon: '✓' },
   { id: 'users', label: 'User', group: 'Accounts', icon: '♙' },
   { id: 'deeksha', label: 'Deeksha', group: 'Programs', icon: 'ॐ' },
@@ -522,6 +524,7 @@ function AdminDashboard({ admin, onLogout }) {
         {activeManager === 'donations' && <AdminDonationsManager />}
         {activeManager === 'bank-details' && <AdminBankDetailsManager />}
         {activeManager === 'classes' && <AdminClassesManager />}
+        {activeManager === 'class-recordings' && <AdminClassRecordings />}
 
         {activeManager === 'registrations' && <AdminSubmissionsPanel kind="registrations" focusRegistrationId={focusedRegistrationId} key={focusedRegistrationId || 'registrations'} />}
         {activeManager === 'users' && <AdminUsersManager />}
