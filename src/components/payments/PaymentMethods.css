@@ -1,0 +1,55 @@
+.payment-methods {
+  container-type: inline-size;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.submission-form > .payment-methods { margin-top: -8px; }
+.deeksha-contact > .payment-methods { --methods-alignment: center; }
+.deeksha-program-card__actions .payment-methods { --methods-alignment: flex-end; }
+
+.payment-methods__heading,
+.payment-methods__logos {
+  display: flex;
+  align-items: center;
+  justify-content: var(--methods-alignment, flex-start);
+  gap: 6px;
+}
+
+.payment-methods__heading {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  margin-bottom: 8px;
+}
+
+.payment-methods__heading svg { flex: none; color: #387454; }
+.payment-methods__logos { flex-wrap: wrap; }
+.payment-methods__logos span {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  width: 56px;
+  height: 36px;
+  border: 1px solid #e6dcd0;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.payment-methods__logos img { width: 80%; height: 24px; object-fit: contain; }
+.payment-methods__logos img[alt="RuPay"] { height: 48px; align-self: center; }
+
+@container (width < 428px) {
+  .payment-methods__logos { max-width: 242px; }
+  .deeksha-program-card__actions .payment-methods__logos { margin-left: auto; }
+  .deeksha-contact .payment-methods__logos { margin-inline: auto; }
+  .payment-methods__logos span { width: calc((100% - 18px) / 4); }
+}
+
+@media (max-width: 600px) {
+  .submission-form .payment-methods__heading,
+  .submission-form .payment-methods__logos { justify-content: center; margin-inline: auto; }
+}
