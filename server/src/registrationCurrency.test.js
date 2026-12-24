@@ -139,4 +139,19 @@ test('admin INR prices convert to the registered country and persist on both rec
   const { rows } = await db.query(`SELECT fee_amount, currency FROM class_registrations
     UNION ALL SELECT fee_amount, currency FROM deeksha_submissions ORDER BY currency`)
   assert.deepEqual(rows, [{ fee_amount: '9.00', currency: 'GBP' }, { fee_amount: '50.00', currency: 'MYR' }])
+
+  await t.test('registration date filters use Indian midnight for overseas customers', async () => {
+    const path = origin + '/admin/registrations?dateFrom=2026-12-25&dateTo=2026-12-25'
+    for (const [instant, count] of [
+      ['2026-12-24T18:29:59Z', 0], ['2026-12-24T18:30:00Z', 1],
+      ['2026-12-25T18:29:59Z', 1], ['2026-12-25T18:30:00Z', 0],
+    ]) {
+      await db.query("UPDATE class_registrations SET created_at = $1 WHERE currency = 'MYR'", [instant])
+      const result = await client(path, { headers: { cookie: cookie('admin') } })
+      assert.equal(result.status, 200)
+      const { registrations, total } = await result.json()
+      assert.equal(total, count, instant)
+      assert.equal(registrations.length, count, instant)
+    }
+  })
 })

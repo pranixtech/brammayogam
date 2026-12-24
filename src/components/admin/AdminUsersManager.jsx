@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getCountryName } from '../../data/countries'
 import { getAdminUsers, setAdminUserAccess } from '../../services/adminUsersApi'
-
-function formatDate(value) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-}
+import { formatIndiaTime } from '../../utils/indiaTime'
 
 function formatPhone(value) {
   return value ? `+${value}` : '—'
@@ -100,9 +96,9 @@ export function AdminUsersManager() {
                 <div><dt>WhatsApp</dt><dd>{formatPhone(user.whatsappNumber)}</dd></div>
                 <div><dt>Email</dt><dd>{user.email || '—'}</dd></div>
                 <div><dt>Location</dt><dd>{[user.city, user.country && (getCountryName(user.country) || user.country)].filter(Boolean).join(', ') || '—'}</dd></div>
-                <div><dt>Registered</dt><dd>{formatDate(user.createdAt)}</dd></div>
+                <div><dt>Registered</dt><dd>{formatIndiaTime(user.createdAt)}</dd></div>
               </dl>
-              {user.isBlocked && <p className="admin-users__reason"><strong>Block reason:</strong> {user.blockedReason}<small>Blocked {formatDate(user.blockedAt)}{user.blockedBy ? ` by ${user.blockedBy}` : ''}</small></p>}
+              {user.isBlocked && <p className="admin-users__reason"><strong>Block reason:</strong> {user.blockedReason}<small>Blocked {formatIndiaTime(user.blockedAt)}{user.blockedBy ? ` by ${user.blockedBy}` : ''}</small></p>}
               <div className="admin-users__actions">
                 {user.isBlocked ? <button type="button" disabled={busyId === user.id} onClick={() => updateUser(user, false)}>{busyId === user.id ? 'Updating…' : 'Unblock user'}</button>
                   : <button type="button" disabled={busyId === user.id} onClick={() => { setEditingId(user.id); setReason('') }}>Block user</button>}

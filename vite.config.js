@@ -9,6 +9,7 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] })
   ],
   server: {
+    headers: { 'Permissions-Policy': 'geolocation=()' },
     proxy: {
       '/api': 'http://localhost:4000',
       '/uploads': 'http://localhost:4000',

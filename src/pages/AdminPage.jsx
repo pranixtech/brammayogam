@@ -41,6 +41,7 @@ import {
   notifyGuruInterviewsUpdated,
 } from '../services/guruContentApi'
 import { connectAdminNotifications } from '../services/adminRealtime'
+import { formatIndiaTime } from '../utils/indiaTime'
 
 const CATEGORIES = [
   { id: 'guru', label: 'Guru' },
@@ -322,7 +323,7 @@ function AdminDashboard({ admin, onLogout }) {
                     {notifications.map((notification) => (
                       <button className={notification.isRead ? '' : 'is-unread'} type="button" key={notification.id} onClick={() => openRegistrationNotification(notification)}>
                         <span className="admin-notifications__dot" aria-hidden="true" />
-                        <span><strong>New class registration</strong><small>{notification.registration.fullName} · {notification.registration.classTitle || 'General enquiry'}</small><time>{new Date(notification.registration.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time></span>
+                        <span><strong>New class registration</strong><small>{notification.registration.fullName} · {notification.registration.classTitle || 'General enquiry'}</small><time>{formatIndiaTime(notification.registration.createdAt)}</time></span>
                       </button>
                     ))}
                   </div>

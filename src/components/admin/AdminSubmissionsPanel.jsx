@@ -9,16 +9,12 @@ import {
   undoRegistrationPaymentVerification,
   verifyRegistrationPayment,
 } from '../../services/submissionsApi'
+import { formatIndiaTime } from '../../utils/indiaTime'
 
 const PANEL = {
   title: 'Online class registrations',
   description: 'Search registrations, approve new entries, and review earlier payment proofs.',
   empty: 'No online class registrations match these filters.',
-}
-
-function formatDate(value) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
@@ -302,11 +298,11 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
           </select>
         </label>
         <label>
-          <span>From date</span>
+          <span>From date (IST)</span>
           <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setPage(1); setIsLoading(true) }} />
         </label>
         <label>
-          <span>To date</span>
+          <span>To date (IST)</span>
           <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1); setIsLoading(true) }} />
         </label>
         {(search || classId || paymentStatus || dateFrom || dateTo || sortBy !== 'createdAt' || sortDirection !== 'desc') && <button className="admin-registration-filters__clear" type="button" onClick={clearFilters}>Clear filters</button>}
@@ -384,9 +380,9 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                     <span className={`admin-payment-status admin-payment-status--${(item.paymentStatus || 'none').toLowerCase()}`}>
                       {item.paymentStatus === 'REGISTERED' ? 'Received' : item.paymentStatus === 'APPROVED' ? 'Approved' : item.paymentStatus || 'Not submitted'}
                     </span>
-                    {item.paymentStatusUpdatedAt && <small>{formatDate(item.paymentStatusUpdatedAt)} · {item.paymentStatusUpdatedBy}</small>}
+                    {item.paymentStatusUpdatedAt && <small>{formatIndiaTime(item.paymentStatusUpdatedAt)} · {item.paymentStatusUpdatedBy}</small>}
                   </td>
-                  <td><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></td>
+                  <td><time dateTime={item.createdAt}>{formatIndiaTime(item.createdAt)}</time></td>
                   <td>
                     <div className="admin-registration-table__actions">
                       {item.paymentStatus === 'REGISTERED' ? (
