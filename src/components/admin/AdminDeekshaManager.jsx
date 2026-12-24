@@ -9,16 +9,12 @@ import {
   getAdminDeekshaSubmissions,
   updateDeekshaProgram,
 } from '../../services/deekshaApi'
+import { formatIndiaTime } from '../../utils/indiaTime'
 
 const EMPTY_FORM = {
   titleEn: '', titleTa: '', subtitleEn: '', subtitleTa: '', descriptionEn: '', descriptionTa: '',
   benefitsTextEn: '', benefitsTextTa: '', meetingUrl: '', feeAmount: '', nonRefundable: false,
   sortOrder: '0', isPublished: true, image: '',
-}
-
-function formatDate(value) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 function formatFee(value) {
@@ -234,12 +230,12 @@ export function AdminDeekshaManager() {
               <thead><tr><th>ID / Date</th><th>Name</th><th>Contact</th><th>Location</th><th>Selected Deeksha</th><th>Payment</th><th>Message</th></tr></thead>
               <tbody>{submissions.map((submission) => (
                 <tr key={submission.id}>
-                  <td data-label="ID / Date"><div><strong>#{submission.id}</strong><small>{formatDate(submission.createdAt)}</small></div></td>
+                  <td data-label="ID / Date"><div><strong>#{submission.id}</strong><small>{formatIndiaTime(submission.createdAt)}</small></div></td>
                   <td data-label="Name"><div><strong>{submission.fullName}</strong>{submission.userId && <small>Account #{submission.userId}</small>}</div></td>
                   <td data-label="Contact"><div>{submission.email && <a href={`mailto:${submission.email}`}>{submission.email}</a>}<a href={`tel:${submission.phone.replace(/[^\d+]/g, '')}`}>{submission.phone}</a></div></td>
                   <td data-label="Location"><div>{submission.city || '—'}<small>{getCountryName(submission.country)}</small></div></td>
                   <td data-label="Selected Deeksha"><div><ul>{submission.selectedPrograms.map((program) => <li key={`${submission.id}-${program.id}`}>{program.title}</li>)}</ul></div></td>
-                  <td data-label="Payment"><div><strong>{formatPaymentAmount(submission.feeAmount, submission.currency)}</strong><small>{submission.paymentMethod || '—'} · {submission.paymentStatus || 'Legacy submission'}</small>{submission.razorpayPaymentId && <small>Payment: {submission.razorpayPaymentId}</small>}{submission.razorpayOrderId && <small>Order: {submission.razorpayOrderId}</small>}{submission.paymentVerifiedAt && <small>Verified {formatDate(submission.paymentVerifiedAt)} by {submission.paymentVerifiedBy}</small>}{submission.paymentMethod === 'RAZORPAY' && <small>WhatsApp: {submission.whatsappConfirmationStatus || 'Pending'}</small>}{submission.whatsappConfirmationError && <small>{submission.whatsappConfirmationError}</small>}{submission.nonRefundable && <small>Non-refundable</small>}</div></td>
+                  <td data-label="Payment"><div><strong>{formatPaymentAmount(submission.feeAmount, submission.currency)}</strong><small>{submission.paymentMethod || '—'} · {submission.paymentStatus || 'Legacy submission'}</small>{submission.razorpayPaymentId && <small>Payment: {submission.razorpayPaymentId}</small>}{submission.razorpayOrderId && <small>Order: {submission.razorpayOrderId}</small>}{submission.paymentVerifiedAt && <small>Verified {formatIndiaTime(submission.paymentVerifiedAt)} by {submission.paymentVerifiedBy}</small>}{submission.paymentMethod === 'RAZORPAY' && <small>WhatsApp: {submission.whatsappConfirmationStatus || 'Pending'}</small>}{submission.whatsappConfirmationError && <small>{submission.whatsappConfirmationError}</small>}{submission.nonRefundable && <small>Non-refundable</small>}</div></td>
                   <td data-label="Message"><div>{submission.message || '—'}</div></td>
                 </tr>
               ))}</tbody>

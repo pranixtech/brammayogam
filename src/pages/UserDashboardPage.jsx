@@ -7,11 +7,7 @@ import { localizedValue } from '../i18n/localizedContent'
 import { logoutUser } from '../services/userAuthApi'
 import { getUserDashboard, updateUserWhatsapp } from '../services/userDashboardApi'
 import { formatPaymentAmount } from '../utils/paymentAmount'
-
-function formatDate(value) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-}
+import { formatIndiaTime } from '../utils/indiaTime'
 
 function MeetingLink({ url, label }) {
   if (!url) return null
@@ -175,7 +171,7 @@ export function UserDashboardPage() {
                 <h3>{localizedValue({ title: registration.classTitle, translations: registration.classTranslations }, 'title', language) || 'Online class registration'}</h3>
                 <p>{language === 'ta' ? 'கலந்துகொள்பவர்' : 'Attendee'}: <strong>{registration.attendeeName || user.fullName}</strong>{registration.attendeeRelation && registration.attendeeRelation !== 'SELF' ? ` · ${t(`forms.attendee${registration.attendeeRelation}`)}` : ''}</p>
                 {registration.attendeeRelation && registration.attendeeRelation !== 'SELF' && <p>{language === 'ta' ? 'கட்டணம் செலுத்தியவர்' : 'Paid by'}: {registration.payerName || user.fullName}</p>}
-                <p>Submitted {formatDate(registration.createdAt)}{registration.paymentMethod ? ` · ${registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : registration.paymentMethod === 'RAZORPAY' ? 'Razorpay' : 'UPI'}` : ' · No payment collected at registration'}</p>
+                <p>Submitted {formatIndiaTime(registration.createdAt)}{registration.paymentMethod ? ` · ${registration.paymentMethod === 'BANK_TRANSFER' ? 'Bank transfer' : registration.paymentMethod === 'RAZORPAY' ? 'Razorpay' : 'UPI'}` : ' · No payment collected at registration'}</p>
                 {registration.feeAmount != null && <p>Class fee: {formatPaymentAmount(registration.feeAmount, registration.currency)}{registration.nonRefundable && ' · Non-refundable'}</p>}
                 {['VERIFIED', 'APPROVED'].includes(registration.paymentStatus) ? (
                   registration.meetingUrl
@@ -198,7 +194,7 @@ export function UserDashboardPage() {
             {deekshaSubmissions.map((submission) => (
               <article className="user-dashboard__card" key={submission.id}>
                 <div className="user-dashboard__card-top"><span>Selection #{submission.id}</span><b className={submission.paymentStatus === 'VERIFIED' ? 'is-verified' : 'is-selected'}>{submission.paymentStatus === 'VERIFIED' ? 'Payment verified' : 'Submitted'}</b></div>
-                <p>Submitted {formatDate(submission.createdAt)}</p>
+                <p>Submitted {formatIndiaTime(submission.createdAt)}</p>
                 {submission.feeAmount != null && <p>Paid {formatPaymentAmount(submission.feeAmount, submission.currency)} via {submission.paymentMethod || 'Razorpay'}</p>}
                 <ul className="user-dashboard__programs">
                   {(submission.selectedPrograms || []).map((program) => {

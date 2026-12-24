@@ -4,6 +4,7 @@ import fallback from '../assets/meditation-sunrise.png'
 import { useLanguage } from '../i18n/useLanguage'
 import { request } from '../services/apiClient'
 import { savedPosition } from '../utils/recordingProgress'
+import { formatIndiaTime } from '../utils/indiaTime'
 import { formatPaymentAmount } from '../utils/paymentAmount'
 
 export function ViewingDeadline({ date }) {
@@ -11,8 +12,7 @@ export function ViewingDeadline({ date }) {
   if (!date) return null
   return (
     <small className="recording-deadline">
-      {t('recordings.ends')} · <time dateTime={date}>{new Date(date).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN',
-        { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}</time>
+      {t('recordings.ends')} · <time dateTime={date}>{formatIndiaTime(date, language)}</time>
     </small>
   )
 }

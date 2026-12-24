@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { RegistrationPrice } from '../components/payments/RegistrationPrice'
 import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
 import { useRecordingProgress } from '../utils/recordingProgress'
+import { formatIndiaDate, formatIndiaTime } from '../utils/indiaTime'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
 import { RecordingCatalog, ViewingDeadline } from '../components/RecordingCatalog'
 import { useLanguage } from '../i18n/useLanguage'
@@ -178,7 +179,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
             {order.available && <ViewingDeadline date={order.deleteAt} />}
             <small>{order.orderId}</small><small>{order.paymentId}</small></div>
           <div><strong>{formatPaymentAmount(order.feeAmount ?? order.amount / 100, order.currency)} · {t(order.paidAt ? 'recordings.paid' : 'recordings.pending')}</strong>
-            <small>{new Date(order.paidAt || order.createdAt).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN')}</small></div>
+            <small>{formatIndiaTime(order.paidAt || order.createdAt, language)}</small></div>
           {order.paidAt ? (order.available ? <Link to={purchaseLink(order.orderId)}>{t('recordings.watch')} →</Link>
             : <small>{t('recordings.removed')}</small>)
             : <button type="button" className="recordings-link" disabled={busy} onClick={() => pay(order.orderId)}>{t('recordings.check')}</button>}
@@ -195,7 +196,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
       <ViewingDeadline date={course.deleteAt} />
       <p>{t('recordings.ownership')}</p>
       {course.returningBuyer ? <small className="recording-card__owned">{t('recordings.returning')}</small> : (
-        <small>{t('recordings.expires')} · {new Date(course.expiresAt).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN')}</small>
+        <small>{t('recordings.expires')} · {formatIndiaTime(course.expiresAt, language)}</small>
       )}
       <fieldset disabled={busy}>
         <RegistrationPrice price={price} disabled={busy} />
@@ -216,7 +217,7 @@ function Player({ videos, name, viewer, deleteAt }) {
   const [playbackError, setPlaybackError] = useState(false)
   const current = videos[selected]
   const videoRef = useRecordingProgress(viewer, current.id)
-  const date = (video) => new Date(video.createdAt).toLocaleDateString(language === 'ta' ? 'ta-IN' : 'en-IN', { dateStyle: 'medium' })
+  const date = (video) => formatIndiaDate(video.createdAt, language)
   return (
     <div className="recordings-library">
       <article className="recordings-panel recordings-player">

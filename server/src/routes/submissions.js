@@ -685,11 +685,11 @@ function registrationFilters(query) {
   }
   if (dateFrom) {
     values.push(dateFrom)
-    filters.push(`created_at >= $${values.length}::date`)
+    filters.push(`created_at >= ($${values.length}::date::timestamp AT TIME ZONE 'Asia/Kolkata')`)
   }
   if (dateTo) {
     values.push(dateTo)
-    filters.push(`created_at < ($${values.length}::date + INTERVAL '1 day')`)
+    filters.push(`created_at < (($${values.length}::date + INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata')`)
   }
   const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : ''
   return { whereClause, values, classId }

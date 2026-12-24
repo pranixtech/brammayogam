@@ -3,14 +3,11 @@ import {
   getAdminDonations,
   updateDonationStatus,
 } from '../../services/donationsApi'
+import { formatIndiaTime } from '../../utils/indiaTime'
 
 const formatMoney = (amount) => new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', maximumFractionDigits: 2,
 }).format(amount)
-
-const formatDate = (value) => value ? new Intl.DateTimeFormat('en-IN', {
-  dateStyle: 'medium', timeStyle: 'short',
-}).format(new Date(value)) : '—'
 
 export function AdminDonationsManager() {
   const [donations, setDonations] = useState([])
@@ -75,11 +72,11 @@ export function AdminDonationsManager() {
               <thead><tr><th>ID / Date</th><th>Donor</th><th>Payment</th><th>UTR</th><th>Status / Audit</th><th>Actions</th></tr></thead>
               <tbody>{donations.map((donation) => (
                 <tr key={donation.id}>
-                  <td><strong>#{donation.id}</strong><small>{formatDate(donation.createdAt)}</small></td>
+                  <td><strong>#{donation.id}</strong><small>{formatIndiaTime(donation.createdAt)}</small></td>
                   <td><strong>{donation.donorName}</strong><small>{donation.email}</small><small>{donation.phone}</small>{donation.message && <small className="is-message">{donation.message}</small>}</td>
                   <td><strong>{formatMoney(donation.amount)}</strong><small>{donation.paymentMethod === 'BANK_TRANSFER' ? 'Bank Transfer' : 'UPI'}</small></td>
                   <td><code>{donation.utrNumber}</code></td>
-                  <td><span className={`donation-status is-${donation.status.toLowerCase()}`}>{donation.status}</span><small>By: {donation.verifiedBy || '—'}</small><small>At: {formatDate(donation.verifiedAt)}</small></td>
+                  <td><span className={`donation-status is-${donation.status.toLowerCase()}`}>{donation.status}</span><small>By: {donation.verifiedBy || '—'}</small><small>At: {formatIndiaTime(donation.verifiedAt)}</small></td>
                   <td>{donation.status === 'PENDING' ? <div className="admin-donation-actions"><button type="button" disabled={updatingId === donation.id} onClick={() => changeStatus(donation, 'VERIFIED')}>Verify Donation</button><button className="is-reject" type="button" disabled={updatingId === donation.id} onClick={() => changeStatus(donation, 'REJECTED')}>Reject Donation</button></div> : '—'}</td>
                 </tr>
               ))}</tbody>

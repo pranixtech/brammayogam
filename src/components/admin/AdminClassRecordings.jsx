@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { request } from '../../services/apiClient'
+import { formatIndiaTime, indiaTimeInput, parseIndiaTime } from '../../utils/indiaTime'
 import { formatPaymentAmount } from '../../utils/paymentAmount'
 
 const base = '/api/admin/class-recordings'
@@ -35,12 +36,6 @@ export function AdminClassRecordings() {
   )
 }
 
-function localDate(iso) {
-  if (!iso) return ''
-  const date = new Date(iso)
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-}
-
 function AccessSettings({ offer, busy, update, onCopy }) {
   const code = offer?.code.match(/.{4}/g).join('-')
   const [now, setNow] = useState(Date.now)
@@ -57,7 +52,7 @@ function AccessSettings({ offer, busy, update, onCopy }) {
     if (regenerate && !window.confirm('Replace this code? The old code will stop working. Paid access will continue.')) return
     update({
       category: values.get('category'),
-      expiresAt: new Date(values.get('expiresAt')).toISOString(), regenerate,
+      expiresAt: parseIndiaTime(values.get('expiresAt')).toISOString(), regenerate,
     })
   }
 
@@ -78,8 +73,8 @@ function AccessSettings({ offer, busy, update, onCopy }) {
             <input name="category" maxLength={60} defaultValue={offer?.category || ''} placeholder="General" />
             <small>Use the same category name to group classes. The code works only for this class.</small>
           </label>
-          <label className="recordings-field">Code expires ({Intl.DateTimeFormat().resolvedOptions().timeZone})
-            <input type="datetime-local" required name="expiresAt" min={localDate(now + 60000)} defaultValue={localDate(offer?.expiresAt)} />
+          <label className="recordings-field">Code expires (IST)
+            <input type="datetime-local" required name="expiresAt" min={indiaTimeInput(now + 60000)} defaultValue={indiaTimeInput(offer?.expiresAt)} />
           </label>
           <p>Each payment unlocks one session. Buyers can purchase more sessions in this class without another code, even after expiry. Purchased videos remain accessible until deleted.</p>
           <button className="admin-button admin-button--primary" type="submit">{offer ? 'Save settings' : 'Generate code'}</button>
@@ -108,7 +103,7 @@ function PaymentRecords({ orders, refresh, busy }) {
           <div><strong>{order.name} · #{order.userId}</strong><small>{order.email} {order.phone}</small>
             <small>{order.recordingTitle || (order.recordingId ? 'Session #' + order.recordingId : 'Legacy class purchase')}</small></div>
           <div><strong className={order.paidAt ? 'recordings-success' : ''}>{order.paidAt ? 'Paid' : 'Pending'} · {formatPaymentAmount(order.feeAmount ?? order.amount / 100, order.currency)}</strong>
-            <small>{new Date(order.paidAt || order.createdAt).toLocaleString('en-IN')}</small></div>
+            <small>{formatIndiaTime(order.paidAt || order.createdAt)}</small></div>
           <div><small>Order · {order.orderId}</small>{order.paymentId && <small>Payment · {order.paymentId}</small>}</div>
         </div>
       ))}
@@ -182,16 +177,16 @@ function RecordingManager({ course, busy, setBusy }) {
 
   function showSchedule(date) {
     setDeleteAt(date)
-    setSchedule(localDate(date))
+    setSchedule(indiaTimeInput(date))
   }
 
   function confirmSchedule() {
-    const date = new Date(schedule)
+    const date = parseIndiaTime(schedule)
     if (!schedule || !(date.getTime() > Date.now())) {
       setError('Choose a future date and time. Use Cancel deletion to remove a saved schedule.')
       return false
     }
-    return window.confirm('Permanently delete every video in “' + course.title + '” on ' + date.toLocaleString() +
+    return window.confirm('Permanently delete every video in “' + course.title + '” on ' + formatIndiaTime(date) +
       '? All viewers, including buyers, will lose access. Payment records will remain.')
   }
 
@@ -200,7 +195,7 @@ function RecordingManager({ course, busy, setBusy }) {
     save(async () => {
       const data = await request(path + '/schedule', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deleteAt: cancel ? null : new Date(schedule).toISOString() }),
+        body: JSON.stringify({ deleteAt: cancel ? null : parseIndiaTime(schedule).toISOString() }),
       })
       showSchedule(data.deleteAt)
       setMessage(cancel ? 'Playlist deletion cancelled.' : 'Playlist deletion scheduled.')
@@ -230,9 +225,9 @@ function RecordingManager({ course, busy, setBusy }) {
       setError('Choose a video up to 200 MB.')
       return
     }
-    if (schedule !== localDate(deleteAt)) {
+    if (schedule !== indiaTimeInput(deleteAt)) {
       if (!confirmSchedule()) return
-      body.set('deleteAt', new Date(schedule).toISOString())
+      body.set('deleteAt', parseIndiaTime(schedule).toISOString())
     }
     body.set('priceInr', String(priceInPaise(body)))
     setUploading(true)
@@ -283,8 +278,8 @@ function RecordingManager({ course, busy, setBusy }) {
           <p>Upload one video per session and set its price in Indian rupees.</p>
           <section className="recordings-schedule">
             <strong>Automatic playlist deletion</strong>
-            <small>{deleteAt ? 'Scheduled for ' + new Date(deleteAt).toLocaleString() : 'No deletion scheduled'}</small>
-            <label className="recordings-field">Delete entire playlist ({Intl.DateTimeFormat().resolvedOptions().timeZone})
+            <small>{deleteAt ? 'Scheduled for ' + formatIndiaTime(deleteAt) : 'No deletion scheduled'}</small>
+            <label className="recordings-field">Delete entire playlist (IST)
               <input type="datetime-local" value={schedule} disabled={busy} onChange={e => setSchedule(e.target.value)} />
             </label>
             <small>Optional. Uploading saves the selected date for all sessions in this class. Deletion permanently ends paid access too. Payment records are kept.</small>
@@ -318,7 +313,7 @@ function RecordingManager({ course, busy, setBusy }) {
                   </fieldset>
                 </form>
               </details>
-              <small>{new Date(video.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</small>
+              <small>{formatIndiaTime(video.createdAt)}</small>
               <div>
                 <button type="button" onClick={() => setPreview(preview === video.id ? null : video.id)}>
                   {preview === video.id ? 'Close preview' : 'Preview'}

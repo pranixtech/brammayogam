@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getClassLinkBatch, previewClassLinks, sendClassLinks } from '../../services/submissionsApi'
+import { formatIndiaTime } from '../../utils/indiaTime'
 import '../../styles/class-links.css'
 
 export function WhatsAppIcon() {
@@ -30,7 +31,7 @@ export function ClassLinkAction({ item, onOpen }) {
       {last && !busy && (
         <div className="class-link-state" data-status={last.status}>
           <b>{labels[last.status]}</b>
-          <small>+{last.recipient} · {new Date(last.updatedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</small>
+          <small>+{last.recipient} · {formatIndiaTime(last.updatedAt)}</small>
           {last.error && <small>{last.error}</small>}
         </div>
       )}
