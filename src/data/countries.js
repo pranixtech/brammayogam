@@ -13,7 +13,7 @@ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ
 VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
 `.trim().split(/\s+/)
 
-export function getCountryOptions(language) {
+export function getCountryOptions(language, codes = COUNTRY_CODES) {
   let displayNames
   try {
     displayNames = new Intl.DisplayNames([language], { type: 'region' })
@@ -21,7 +21,7 @@ export function getCountryOptions(language) {
     displayNames = null
   }
 
-  return COUNTRY_CODES
+  return codes
     .map((code) => ({ code, label: displayNames?.of(code) ?? code }))
     .sort((first, second) => {
       if (first.code === 'IN') return -1

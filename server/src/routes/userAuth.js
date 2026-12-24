@@ -531,6 +531,7 @@ router.get('/auth/session', async (request, response, next) => {
 })
 
 router.post('/auth/logout', (_request, response) => {
+  response.clearCookie('recording_access', { path: '/api/class-recordings', sameSite: 'lax', secure: config.cookieSecure })
   response.clearCookie(USER_COOKIE_NAME, { path: '/', sameSite: 'lax', secure: config.cookieSecure })
   return response.status(204).end()
 })

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { RegistrationPrice } from '../components/payments/RegistrationPrice'
 import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
+import { useRecordingData } from '../utils/useRecordingData'
 import { useRecordingProgress } from '../utils/recordingProgress'
 import { formatIndiaDate, formatIndiaTime } from '../utils/indiaTime'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
@@ -32,7 +33,6 @@ export function ClassRecordingsPage() {
   const history = params.get('view') === 'purchases'
   const recordingId = params.get('recordingId')
   const open = history || purchase || (classId && recordingId)
-  const [selected, setSelected] = useState(null)
   return (
     <section className="recordings-page" aria-labelledby="recordings-heading">
       <h1 id="recordings-heading">{t('navigation.recordings')}</h1>
@@ -45,12 +45,21 @@ export function ClassRecordingsPage() {
           <MemberView key={params.toString()} history={history} purchase={purchase} classId={classId} recordingId={recordingId} />
         </>
       ) : (
-        <>
-          <RecordingCatalog onSelect={setSelected} />
-          {selected && <CodeForm course={selected} onClose={() => setSelected(null)} />}
-        </>
+        <CatalogView />
       )}
     </section>
+  )
+}
+
+function CatalogView() {
+  const [selected, setSelected] = useState(null)
+  const { data, error } = useRecordingData(api + '/catalog')
+  const course = data?.classes.find(item => item.classId === selected?.classId)
+  return (
+    <>
+      <RecordingCatalog catalog={error ? null : data} failed={error} onSelect={setSelected} />
+      {!error && course && <CodeForm course={{ ...selected, ...course }} onClose={() => setSelected(null)} />}
+    </>
   )
 }
 
@@ -84,6 +93,9 @@ function CodeForm({ course, onClose }) {
       <h2 id="recording-code-title">{language === 'ta' && course.classTitleTa ? course.classTitleTa : course.classTitle}</h2>
       <strong>{sessionTitle(course, t)}</strong>
       <ViewingDeadline date={course.deleteAt} />
+      {course.expiresAt && <small className="recording-code-time" role="status">
+        {t(course.available ? 'recordings.expires' : 'recordings.expired')} · {formatIndiaTime(course.expiresAt, language)}
+      </small>}
       {!course.available && (
         <p className="recording-renewal">
           {t('recordings.needsCode')}{' '}
@@ -110,29 +122,23 @@ function CodeForm({ course, onClose }) {
 function MemberView({ history, purchase, classId, recordingId }) {
   const { language, t } = useLanguage()
   const navigate = useNavigate()
-  const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState('')
   const title = (item) => language === 'ta' && item.classTitleTa ? item.classTitleTa : item.classTitle
   const query = purchase ? '?purchase=' + encodeURIComponent(purchase) : sessionLink({ classId, recordingId })
 
+  const { data, error: loadError } = useRecordingData(api + (history ? '/purchases' : query))
   useEffect(() => {
-    const controller = new AbortController()
-    request(api + (history ? '/purchases' : query), { signal: controller.signal })
-      .then(setData)
-      .catch((err) => {
-        if (controller.signal.aborted) return
-        if (err.status === 401 || err.code === 'GOOGLE_REQUIRED') {
-          const destination = history ? purchases : root + query
-          navigate('/login?returnTo=' + encodeURIComponent(destination), { replace: true })
-        } else setError(err.status === 403 && !err.code ? t('recordings.invalid') : err.message)
-      })
-    return () => controller.abort()
-  }, [history, navigate, query, t])
+    if (loadError?.status === 401 || loadError?.code === 'GOOGLE_REQUIRED') {
+      const destination = history ? purchases : root + query
+      navigate('/login?returnTo=' + encodeURIComponent(destination), { replace: true })
+    }
+  }, [history, navigate, query, loadError])
 
   const course = data?.course
-  const price = useRegistrationPrice(data?.recordings?.length === 0 ? course?.country : '', (course?.priceInr ?? 0) / 100)
+  const unavailable = data?.unavailable || loadError
+  const price = useRegistrationPrice(!unavailable && data?.recordings?.length === 0 ? course?.country : '', (course?.priceInr ?? 0) / 100)
   async function pay(orderId) {
     setBusy(true)
     setError('')
@@ -164,7 +170,23 @@ function MemberView({ history, purchase, classId, recordingId }) {
     }
   }
 
-  if (!data) return error ? <p role="alert">{error}</p> : <p role="status">{t('recordings.loading')}</p>
+  if (unavailable) {
+    const lastOrder = pending || course?.orderId
+    return (
+      <section className="recordings-panel recordings-gate">
+        {course && <h2>{sessionTitle(course, t)}</h2>}
+        <p role="alert">{data?.unavailable === 'removed' ? t('recordings.removed')
+          : data?.unavailable === 'expired' ? t('recordings.expired') + ' · ' + formatIndiaTime(course.expiresAt, language)
+            : loadError.status === 403 ? t('recordings.invalid') : loadError.message}</p>
+        <Link to={root}>{t('recordings.catalog')} →</Link>
+        {lastOrder && !course?.purchased && (
+          <div><button type="button" className="recordings-link" disabled={busy} onClick={() => pay(lastOrder)}>{t('recordings.check')}</button></div>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    )
+  }
+  if (!data) return <p role="status">{t('recordings.loading')}</p>
   if (history) return (
     <section className="recordings-panel recording-orders">
       <h2>{t('recordings.purchases')}</h2>
@@ -184,7 +206,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
       ))}
     </section>
   )
-  if (data.recordings.length) return <Player videos={data.recordings} viewer={data.viewer} name={title(course)} deleteAt={course.deleteAt} />
+  if (data.recordings.length) return <Player videos={data.recordings} viewer={data.viewer} name={title(course)} deleteAt={course.deleteAt} expiresAt={course.purchased ? null : course.expiresAt} />
   const lastOrder = pending || course.orderId
   return (
     <section className="recordings-panel recordings-gate">
@@ -208,12 +230,19 @@ function MemberView({ history, purchase, classId, recordingId }) {
   )
 }
 
-function Player({ videos, name, viewer, deleteAt }) {
+function Player({ videos, name, viewer, deleteAt, expiresAt }) {
   const { t, language } = useLanguage()
   const [selected, setSelected] = useState(0)
   const [playbackError, setPlaybackError] = useState(false)
-  const current = videos[selected]
+  const current = videos[selected] ?? videos[0]
   const videoRef = useRecordingProgress(viewer, current.id)
+  useEffect(() => {
+    const video = videoRef.current
+    return () => {
+      // Removing the player alone can leave buffered media playing in a detached element.
+      video.pause()
+    }
+  }, [videoRef, current.id])
   const date = (video) => formatIndiaDate(video.createdAt, language)
   return (
     <div className="recordings-library">
@@ -233,15 +262,16 @@ function Player({ videos, name, viewer, deleteAt }) {
           <p className="recordings-caption">{name}</p>
           <h2>{current.title || t('recordings.video') + ' #' + current.id}</h2>
           <ViewingDeadline date={deleteAt} />
+          {expiresAt && <small className="recording-code-time">{t('recordings.expires')} · {formatIndiaTime(expiresAt, language)}</small>}
           <small>{t('recordings.added')} · {date(current)}</small>
         </div>
       </article>
       {videos.length > 1 && (
         <div className="recordings-panel recordings-playlist">
           {videos.map((video, index) => (
-            <button key={video.id} type="button" aria-pressed={index === selected}
+            <button key={video.id} type="button" aria-pressed={video.id === current.id}
               onClick={() => { if (index !== selected) { setSelected(index); setPlaybackError(false) } }}>
-              <span aria-hidden="true">{index === selected ? '▶' : index + 1}</span>
+              <span aria-hidden="true">{video.id === current.id ? '▶' : index + 1}</span>
               <span><strong>{video.title || name}</strong><small>{date(video)}</small></span>
             </button>
           ))}

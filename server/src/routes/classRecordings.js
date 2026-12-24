@@ -70,9 +70,14 @@ const codeLimit = rateLimit({
   message: { message: 'Too many attempts. Please wait 15 minutes before trying again.' },
 })
 const cookieName = 'recording_access'
-function accessId(req) {
-  const id = req.cookies[cookieName]
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null
+// Keep multiple class grants in a bounded cookie. Existing single-grant cookies still work.
+// Each grant must match the class and live database deadline on every request.
+const maxGrants = 32
+function accessIds(req) {
+  const grants = req.cookies[cookieName]
+  if (typeof grants !== 'string') return []
+  return grants.split('.').slice(0, maxGrants)
+    .filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
 }
 
 router.post('/class-recordings/access', codeLimit, async (req, res) => {
@@ -82,15 +87,17 @@ router.post('/class-recordings/access', codeLimit, async (req, res) => {
     return res.status(400).json({ message: 'Choose a class and enter its access code.' })
   }
   const { rows: [offer] } = await pool.query(
-    `SELECT access_id, expires_at FROM recording_offers o JOIN upcoming_classes c ON c.id = o.class_id
-     WHERE code = $1 AND class_id::text = $2 AND expires_at > NOW() AND ${activePlaylist}
+    `SELECT access_id FROM recording_offers o JOIN upcoming_classes c ON c.id = o.class_id
+     WHERE code = $1 AND class_id::text = $2 AND expires_at > clock_timestamp() AND ${activePlaylist}
        AND EXISTS (SELECT 1 FROM class_recordings v WHERE v.class_id = c.id)`, [code, classId],
   )
   if (!offer) return res.status(400).json({ message: 'This code is invalid or expired for the selected class.' })
   // The shareable code never travels in a return URL or client-side storage.
-  res.cookie(cookieName, offer.access_id, {
+  const grants = [...new Set([offer.access_id, ...accessIds(req)])].slice(0, maxGrants)
+  res.cookie(cookieName, grants.join('.'), {
     path: '/api/class-recordings', httpOnly: true, sameSite: 'lax', secure: config.cookieSecure,
-    expires: offer.expires_at,
+    // An admin can extend a live code. The cookie must not expire at the old deadline.
+    maxAge: 30 * 24 * 60 * 60 * 1000,
   })
   res.sendStatus(204)
 })
@@ -117,18 +124,18 @@ router.get('/class-recordings/catalog', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT ${classFields}, COALESCE(o.category, '') AS category,
             CASE WHEN c.deleted_at IS NULL THEN '/uploads/' || c.file_name END AS poster,
-            ${videoFields}, COALESCE(o.expires_at > NOW(), false) AS available,
+            ${videoFields}, o.expires_at AS "expiresAt", COALESCE(o.expires_at > clock_timestamp(), false) AS available,
             COALESCE(${hasCode}, false) AS authorized, ${returningBuyer} AS "returningBuyer",
             ${paid} AS purchased, COALESCE(${free}, false) AS unlocked
      ${videoJoins} WHERE ${activePlaylist}
-     ORDER BY v.created_at DESC, v.id DESC`, [req.user.id, accessId(req)],
+     ORDER BY v.created_at DESC, v.id DESC`, [req.user.id, accessIds(req)],
   )
   const classes = new Map()
   for (const { recordingId, recordingTitle, priceInr, purchased, unlocked, ...course } of rows) {
     if (!classes.has(course.classId)) classes.set(course.classId, { ...course, sessions: [] })
     classes.get(course.classId).sessions.push({ recordingId, recordingTitle, priceInr, purchased, unlocked })
   }
-  res.json({ classes: [...classes.values()], viewer: String(req.user.id) })
+  res.json({ serverNow: Date.now(), classes: [...classes.values()], viewer: String(req.user.id) })
 })
 
 router.get('/class-recordings/purchases', async (req, res) => {
@@ -147,7 +154,7 @@ router.get('/class-recordings', async (req, res) => {
   if (!purchase && (!classId || !recordingId)) return res.status(403).json({ message: 'Choose a session.' })
   const { rows } = await pool.query(
     `SELECT ${classFields}, ${videoFields}, v.created_at AS "createdAt", o.expires_at AS "expiresAt",
-            (${paid} OR ${free}) AS playable, ${returningBuyer} AS "returningBuyer",
+            ${paid} AS purchased, ${free} AS unlocked, ${returningBuyer} AS "returningBuyer",
             (SELECT country FROM user_accounts WHERE id = $1) AS country,
             (SELECT p.order_id FROM recording_orders p WHERE p.user_id = $1 AND p.recording_id = v.id
              ORDER BY p.created_at DESC LIMIT 1) AS "orderId"
@@ -157,15 +164,15 @@ router.get('/class-recordings', async (req, res) => {
        OR EXISTS (SELECT 1 FROM recording_orders p WHERE p.order_id = $3 AND p.user_id = $1
                   AND p.paid_at IS NOT NULL AND ${coversVideo})
      ) ORDER BY v.created_at DESC, v.id DESC`,
-    [req.user.id, accessId(req), purchase ?? null, classId ?? null, recordingId ?? null],
+    [req.user.id, accessIds(req), purchase ?? null, classId ?? null, recordingId ?? null],
   )
   if (!rows.length) return res.status(403).json({ message: 'Select an available session or paid order.' })
-  const recordings = rows.filter(v => v.playable).map(v => ({ id: v.recordingId, title: v.recordingTitle, createdAt: v.createdAt }))
-  res.json({ course: rows[0], recordings, viewer: String(req.user.id) })
+  const recordings = rows.filter(v => v.purchased || v.unlocked).map(v => ({ id: v.recordingId, title: v.recordingTitle, createdAt: v.createdAt }))
+  res.json({ serverNow: Date.now(), course: { ...rows[0], playable: recordings.length > 0 }, recordings, viewer: String(req.user.id) })
 })
 
 router.post('/class-recordings/order', async (req, res) => {
-  res.json(await startRecordingPayment(req.user.id, accessId(req), req.body))
+  res.json(await startRecordingPayment(req.user.id, accessIds(req), req.body))
 })
 
 router.post('/class-recordings/confirm', async (req, res) => {
@@ -181,7 +188,7 @@ function stream(res, row) {
 router.get('/class-recordings/:recordingId/video', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT v.file_name ${videoJoins} WHERE v.id = $3 AND ${activePlaylist} AND (${paid} OR ${free})`,
-    [req.user.id, accessId(req), req.params.recordingId],
+    [req.user.id, accessIds(req), req.params.recordingId],
   )
   stream(res, rows[0])
 })
@@ -213,8 +220,15 @@ router.get(classPath, async (req, res) => {
     `SELECT id, title, price_inr AS "priceInr", created_at AS "createdAt" FROM class_recordings
      WHERE class_id = $1 ORDER BY created_at DESC, id DESC`, params,
   )
-  res.json({ deleteAt: course.deleteAt, offer: offer || null, orders: orders.map(withFee), recordings: recordings.rows })
+  res.json({ serverNow: Date.now(), deleteAt: course.deleteAt, offer: offer || null, orders: orders.map(withFee), recordings: recordings.rows })
 })
+
+// Require an unambiguous instant. The admin form converts the selected IST minute to ISO UTC.
+function validExpiry(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:[0-5]\d)$/.test(value)) return false
+  const day = value.slice(0, 10)
+  return Date.parse(value) > Date.now() && new Date(day).toISOString().startsWith(day)
+}
 
 router.put(classPath + '/access', async (req, res) => {
   const { expiresAt, regenerate = false } = req.body ?? {}
@@ -222,23 +236,23 @@ router.put(classPath + '/access', async (req, res) => {
   if (category !== undefined && (typeof category !== 'string' || category.length > 60)) {
     return res.status(400).json({ message: 'Use a category up to 60 characters.' })
   }
-  if (typeof regenerate !== 'boolean' || typeof expiresAt !== 'string' || !(Date.parse(expiresAt) > Date.now())) {
+  if (typeof regenerate !== 'boolean' || !validExpiry(expiresAt)) {
     return res.status(400).json({ message: 'Choose a future expiry date and time.' })
   }
   const { rows: [offer] } = await pool.query(
     `INSERT INTO recording_offers (class_id, code, access_id, expires_at, category)
-     SELECT id, $2, $3, $4, COALESCE($6, '') FROM upcoming_classes WHERE id = $1
+     SELECT id, $2, $3, $4, COALESCE($6, '') FROM upcoming_classes WHERE id = $1 AND $4::timestamptz > clock_timestamp()
      ON CONFLICT (class_id) DO UPDATE SET
        category = COALESCE($6, recording_offers.category),
        code = CASE WHEN $5 THEN EXCLUDED.code ELSE recording_offers.code END,
-       access_id = CASE WHEN $5 THEN EXCLUDED.access_id ELSE recording_offers.access_id END,
+       access_id = CASE WHEN $5 OR recording_offers.expires_at <= clock_timestamp() THEN EXCLUDED.access_id ELSE recording_offers.access_id END,
        expires_at = EXCLUDED.expires_at
      RETURNING code, category, expires_at AS "expiresAt"`,
     [req.params.classId, randomBytes(8).toString('hex').toUpperCase(), randomUUID(), new Date(expiresAt), regenerate,
       category?.trim().replace(/\s+/g, ' ') ?? null],
   )
-  if (!offer) return res.status(404).json({ message: 'Class not found.' })
-  res.json({ offer })
+  if (!offer) return res.status(409).json({ message: 'Refresh the class and choose a future expiry time.' })
+  res.json({ serverNow: Date.now(), offer })
 })
 
 function validSchedule(value) {
