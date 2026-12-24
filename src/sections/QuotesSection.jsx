@@ -28,7 +28,8 @@ export function QuotesSection() {
 
   useEffect(() => {
     if (quoteImages.length > 0 && window.location.hash === '#quotes') {
-      window.requestAnimationFrame(() => document.getElementById('quotes')?.scrollIntoView())
+      // Let scroll anchoring keep this position as earlier images finish loading.
+      window.requestAnimationFrame(() => document.getElementById('quotes')?.scrollIntoView({ behavior: 'instant' }))
     }
   }, [quoteImages.length])
 

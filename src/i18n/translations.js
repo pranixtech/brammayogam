@@ -74,6 +74,7 @@ export const TRANSLATIONS = {
     },
     principles: {
       title: 'Our Core Principles',
+      pause: 'Pause scrolling', resume: 'Resume scrolling',
       intro: 'The three core principles of Dharma, Tapas and Shivam guide everything we do at Brahmam Foundation.',
       belief: 'In our spiritual tradition, we believe these principles are not of human origin. We revere and embrace them as spiritual teachings bestowed by the one Supreme Being, Parabrahman, also known as Paramatma.',
       items: [
@@ -85,6 +86,7 @@ export const TRANSLATIONS = {
       motto: 'Dharma is the path. Tapas is the journey. Shivam is the goal.',
     },
     classesPromo: {
+      browse: 'View classes', dismiss: 'Dismiss class announcement',
       kicker: 'Upcoming classes', title: 'Choose your next practice.', description: 'Explore our upcoming online classes and reserve your place.', carousel: 'Upcoming class advertisements', advertisement: 'Upcoming class advertisement', previous: 'Previous class', next: 'Next class', choose: 'Choose a class advertisement', show: 'Show class', register: 'Register now',
     },
     guruContent: {
@@ -224,6 +226,7 @@ export const TRANSLATIONS = {
     },
     principles: {
       title: 'எங்கள் அடிப்படைக் கொள்கைகள்',
+      pause: 'நகர்வை நிறுத்து', resume: 'நகர்வைத் தொடரவும்',
       intro: 'பிரம்மம் அறக்கட்டளையின் செயல்பாடுகள் அனைத்தும் தர்மம், தவம், சிவம் என்ற மூன்று அடிப்படைக் கொள்கைகளை மையமாகக் கொண்டு அமைந்துள்ளன.',
       belief: 'எங்கள் ஆன்மீக நம்பிக்கையின்படி, இவை மனிதர்களால் உருவாக்கப்பட்ட கொள்கைகள் அல்ல; ஏக இறைவனான பரபிரம்மம், பரமாத்மாவால் அருளப்பட்ட ஆன்மீக நெறிகள் என நாங்கள் போற்றி ஏற்றுக்கொள்கிறோம்.',
       items: [
@@ -235,6 +238,7 @@ export const TRANSLATIONS = {
       motto: 'தர்மமே வழி. தவமே பயணம். சிவமே இலக்கு.',
     },
     classesPromo: {
+      browse: 'வகுப்புகளைக் காண்க', dismiss: 'வகுப்பு அறிவிப்பை மூடு',
       kicker: 'வரவிருக்கும் வகுப்புகள்', title: 'உங்கள் அடுத்த பயிற்சியைத் தேர்ந்தெடுக்கவும்.', description: 'வரவிருக்கும் இணையவழி வகுப்புகளைப் பார்த்து உங்கள் இடத்தைப் பதிவு செய்யுங்கள்.', carousel: 'வரவிருக்கும் வகுப்பு அறிவிப்புகள்', advertisement: 'வரவிருக்கும் வகுப்பு அறிவிப்பு', previous: 'முந்தைய வகுப்பு', next: 'அடுத்த வகுப்பு', choose: 'வகுப்பு அறிவிப்பைத் தேர்ந்தெடுக்கவும்', show: 'வகுப்பைக் காட்டவும்', register: 'இப்போதே பதிவு செய்யுங்கள்',
     },
     guruContent: {

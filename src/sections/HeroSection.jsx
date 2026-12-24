@@ -47,7 +47,10 @@ export function HeroSection() {
 
   return (
     <section className="meditation-hero" id="home">
-      <figure className={`meditation-hero__portrait${heroImages.length > 1 ? ' is-carousel' : ''}`}>
+      <figure
+        className={`meditation-hero__portrait${heroImages.length > 1 ? ' is-carousel' : ''}`}
+        data-default={heroImages === DEFAULT_HERO_IMAGES || undefined}
+      >
         {heroImages.map((heroImage, index) => (
           <img
             className={`meditation-hero__image${index === activeIndex ? ' is-active' : ''}`}

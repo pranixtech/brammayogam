@@ -106,9 +106,15 @@ export function Header({ forceSolid = false }) {
               </div>
             </details>
           ) : (
-            <a className={featured ? 'primary-navigation__featured' : undefined} href={href} key={id} onClick={closeMenu}>
+            <a
+              className={id === 'registration' ? 'class-promo primary-navigation__classes' : featured ? 'primary-navigation__featured' : undefined}
+              href={href}
+              key={id}
+              onClick={closeMenu}
+            >
               <MenuIcon name={id} />
               {t(`navigation.${id}`)}
+              {id === 'registration' && <span aria-hidden="true" className="class-promo__arrow" />}
             </a>
           )
         ))}

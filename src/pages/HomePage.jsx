@@ -1,3 +1,4 @@
+import { ClassBanner } from '../components/common/ClassBanner'
 import { ChaptersSection } from '../sections/ChaptersSection'
 import { SHOW_CONTRIBUTIONS } from '../data/siteContent'
 import { ContributionSection } from '../sections/ContributionSection'
@@ -16,12 +17,16 @@ import { UpcomingActivitiesSection } from '../sections/UpcomingActivitiesSection
 import { UpcomingClassesSliderSection } from '../sections/UpcomingClassesSliderSection'
 import { YogiEncounterSection } from '../sections/YogiEncounterSection'
 
-export function HomePage() {
+export function HomePage({ hash }) {
+  // A menu link can open the home page directly at one of its sections.
+  const bannerAt = (anchor) => (hash || '#home') === anchor && <ClassBanner />
   return (
     <>
+      {bannerAt('#home')}
       <HeroSection />
       <FoundationPrinciplesSection />
       <UpcomingClassesSliderSection />
+      {bannerAt('#journey')}
       <JourneySection />
       <UpcomingActivitiesSection />
       <HomeVideosSection />
@@ -31,9 +36,12 @@ export function HomePage() {
       <ImageSliderSection />
       <GuruInterviewsSection />
       <SpiritualImageSection />
+      {bannerAt('#quotes')}
       <QuotesSection />
       <ChaptersSection />
+      {bannerAt('#teachings')}
       <TeachingsSection />
+      {bannerAt('#purpose')}
       <PurposeSection />
     </>
   )
