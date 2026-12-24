@@ -5,80 +5,27 @@ import { checkDeekshaPayment, confirmDeekshaPayment, createDeekshaPaymentOrder, 
 import { RegistrationPrice } from '../components/payments/RegistrationPrice'
 import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
-import { clearPaymentAttempt, readPaymentAttempt, savePaymentAttempt } from '../utils/paymentAttempt'
+import { useRegistrationAccess } from '../hooks/useRegistrationAccess'
+import { GuestFields } from '../components/common/GuestFields'
+import { RegistrationAccess } from '../components/common/RegistrationAccess'
+import { guestDetails, sameGuest } from '../utils/guestCheckout'
+import { loadRazorpayCheckout, openRazorpayCheckout } from '../services/razorpayCheckout'
 import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
-import { getUserDashboard } from '../services/userDashboardApi'
 
 const EMPTY_FORM = {
   fullName: '', email: '', phone: '', city: '', country: '', message: '', consent: false,
 }
 const PAYMENT_ATTEMPT_KEY = 'brahmam-deeksha-payment-attempt'
-let razorpayScriptPromise
-
-function loadRazorpayCheckout() {
-  if (window.Razorpay) return Promise.resolve()
-  if (razorpayScriptPromise) return razorpayScriptPromise
-  razorpayScriptPromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector('script[data-razorpay-checkout]')
-    if (existing) {
-      existing.addEventListener('load', resolve, { once: true })
-      existing.addEventListener('error', () => reject(new Error('Unable to load Razorpay Checkout. Check your connection and try again.')), { once: true })
-      return
-    }
-    const script = document.createElement('script')
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-    script.async = true
-    script.dataset.razorpayCheckout = 'true'
-    script.addEventListener('load', resolve, { once: true })
-    script.addEventListener('error', () => {
-      razorpayScriptPromise = undefined
-      reject(new Error('Unable to load Razorpay Checkout. Check your connection and try again.'))
-    }, { once: true })
-    document.head.append(script)
-  })
-  return razorpayScriptPromise
-}
-
-function openRazorpayCheckout(order) {
-  return new Promise((resolve, reject) => {
-    let completed = false
-    let lastFailure = ''
-    const checkout = new window.Razorpay({
-      key: order.keyId,
-      amount: order.amount,
-      currency: order.currency,
-      name: order.organizationName,
-      description: order.description,
-      order_id: order.orderId,
-      prefill: order.prefill,
-      theme: { color: '#dd9934' },
-      handler: (payment) => {
-        completed = true
-        resolve(payment)
-      },
-      modal: {
-        ondismiss: () => {
-          if (!completed) reject(new Error(lastFailure || 'Payment was cancelled. Your Deeksha selection has not been submitted.'))
-        },
-      },
-    })
-    checkout.on('payment.failed', (event) => {
-      lastFailure = event?.error?.description || 'Razorpay could not complete the payment. You can try another card in Checkout.'
-    })
-    checkout.open()
-  })
-}
 
 export function DeekshaPage() {
-  const { language } = useLanguage()
+  const { language, t } = useLanguage()
   const [programs, setPrograms] = useState([])
   const [selectedIds, setSelectedIds] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [paymentStep, setPaymentStep] = useState('')
-  const [pendingPayment, setPendingPayment] = useState(() => readPaymentAttempt(PAYMENT_ATTEMPT_KEY))
   const [paidProgramIds, setPaidProgramIds] = useState(() => new Set())
   const [status, setStatus] = useState({ type: '', text: '' })
   const contactSectionRef = useRef(null)
@@ -93,41 +40,39 @@ export function DeekshaPage() {
   )
   const price = useRegistrationPrice(form.country, selectedFee)
 
+  const access = useRegistrationAccess(PAYMENT_ATTEMPT_KEY, ({ user, deekshaSubmissions = [] }) => {
+    const paid = new Set(deekshaSubmissions
+      .filter(submission => submission.paymentStatus === 'VERIFIED')
+      .flatMap(submission => submission.selectedPrograms || [])
+      .map(program => String(program.id)))
+    setPaidProgramIds(paid)
+    setSelectedIds(current => current.filter(id => !paid.has(id)))
+    setForm({
+      ...EMPTY_FORM, fullName: user.fullName, email: user.email || '', phone: user.whatsappNumber || user.phone || '',
+      city: user.city || '', country: user.country || '',
+    })
+  })
+  const { guest, pendingPayment } = access
+
+  function paymentComplete(order) {
+    access.clearAttempt()
+    if (!guest) setPaidProgramIds(current => new Set([...current, ...order.programIds.map(String)]))
+    setForm(current => guest ? EMPTY_FORM : { ...current, message: '', consent: false })
+    setSelectedIds([])
+    setStatus({ type: 'success', text: 'Payment verified. Your Deeksha registration is confirmed.' })
+  }
+
   const checkLastPayment = async () => {
     if (!pendingPayment) return null
-    const result = await checkDeekshaPayment({ pendingDeekshaId: pendingPayment.order.pendingDeekshaId })
+    const { pendingDeekshaId, orderId } = pendingPayment.order
+    const result = await checkDeekshaPayment({ pendingDeekshaId, guest, razorpayOrderId: orderId })
     if (result.status === 'VERIFIED') {
-      clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
-      setPendingPayment(null)
-      setPaidProgramIds((current) => new Set([...current, ...pendingPayment.order.programIds.map(String)]))
-      setSelectedIds([])
-      setStatus({ type: 'success', text: 'Payment verified. Your Deeksha registration is confirmed.' })
+      paymentComplete(pendingPayment.order)
     } else {
       setStatus({ type: 'info', text: result.gatewayStatus === 'paid' ? 'Razorpay received the payment. Check again shortly before making another payment.' : 'No completed payment was found. You can continue with the same payment order.' })
     }
     return result
   }
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getUserDashboard(controller.signal).then(({ user, deekshaSubmissions = [] }) => {
-      setPaidProgramIds(new Set(
-        deekshaSubmissions
-          .filter((submission) => submission.paymentStatus === 'VERIFIED')
-          .flatMap((submission) => submission.selectedPrograms || [])
-          .map((program) => String(program.id)),
-      ))
-      setForm((current) => ({
-        ...current,
-        fullName: user.fullName,
-        email: user.email || '',
-        phone: user.whatsappNumber || user.phone || '',
-        city: current.city || user.city || '',
-        country: current.country || user.country || '',
-      }))
-    }).catch(() => undefined)
-    return () => controller.abort()
-  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -170,6 +115,7 @@ export function DeekshaPage() {
       setStatus({ type: 'error', text: 'The fee for this Deeksha program is not available. Please contact the administrator.' })
       return
     }
+    if (guest && selectedIds.length && !selectedIds.includes(value)) setForm(EMPTY_FORM)
     setSelectedIds([value])
     setStatus({ type: '', text: '' })
     window.requestAnimationFrame(() => {
@@ -188,36 +134,34 @@ export function DeekshaPage() {
     setIsSubmitting(true)
     setStatus({ type: '', text: '' })
     try {
+      const details = guest ? guestDetails(form, t('access.invalid')) : form
       setPaymentStep('opening')
       await loadRazorpayCheckout()
       let order
       const selectionKey = [...selectedIds].sort().join(',')
-      if (pendingPayment) {
+      const sameSelection = pendingPayment && pendingPayment.selectionKey === selectionKey && (!guest || sameGuest(pendingPayment, details))
+      if (pendingPayment && (!guest || sameSelection)) {
         const result = await checkLastPayment()
         if (result.status === 'VERIFIED' || result.gatewayStatus === 'paid') return
       }
-      if (pendingPayment && pendingPayment.selectionKey === selectionKey && price.matches(pendingPayment)) {
+      if (sameSelection && price.matches(pendingPayment)) {
         order = pendingPayment.order
       } else {
-        order = await createDeekshaPaymentOrder({ ...form, programIds: selectedIds, ...price.orderFields })
-        const attempt = { order, selectionKey, country: form.country, inrPaise: price.inrPaise }
-        savePaymentAttempt(PAYMENT_ATTEMPT_KEY, attempt)
-        setPendingPayment(attempt)
+        order = await createDeekshaPaymentOrder({ ...details, programIds: selectedIds, ...price.orderFields })
+        const attempt = { order, selectionKey, city: form.city.trim(), country: form.country, inrPaise: price.inrPaise }
+        access.saveAttempt(attempt)
       }
-      const payment = await openRazorpayCheckout({ ...order, description: selectedPrograms.map((program) => localizedValue(program, 'title', language)).join(', ').slice(0, 250) })
+      const description = selectedPrograms.map(program => localizedValue(program, 'title', language)).join(', ').slice(0, 250)
+      const payment = await openRazorpayCheckout(order, description, 'Payment was cancelled. Your Deeksha selection has not been submitted.')
       setPaymentStep('verifying')
       await confirmDeekshaPayment({
         pendingDeekshaId: order.pendingDeekshaId,
+        guest,
         razorpayOrderId: payment.razorpay_order_id,
         razorpayPaymentId: payment.razorpay_payment_id,
         razorpaySignature: payment.razorpay_signature,
       })
-      clearPaymentAttempt(PAYMENT_ATTEMPT_KEY)
-      setPendingPayment(null)
-      setPaidProgramIds((current) => new Set([...current, ...selectedIds]))
-      setForm((current) => ({ ...EMPTY_FORM, fullName: current.fullName, email: current.email, phone: current.phone, city: current.city, country: current.country }))
-      setSelectedIds([])
-      setStatus({ type: 'success', text: 'Payment verified. Your Deeksha registration has been confirmed successfully.' })
+      paymentComplete(order)
     } catch (error) {
       setStatus({ type: 'error', text: error.message })
     } finally {
@@ -236,7 +180,7 @@ export function DeekshaPage() {
       </header>
 
       {isLoading ? <p className="deeksha-state" role="status">Loading Deeksha programs…</p> : (
-        <form className="deeksha-selection" onSubmit={handleSubmit}>
+        <div className="deeksha-selection">
           <section id="deeksha-programs" className="deeksha-programs" aria-labelledby="deeksha-programs-title">
             <div className="deeksha-section-heading">
               <p className="section-kicker">Choose your path</p>
@@ -287,51 +231,65 @@ export function DeekshaPage() {
             </div>
           </section>
 
-          <section ref={contactSectionRef} className="deeksha-contact" aria-labelledby="deeksha-contact-title">
-            <div className="deeksha-section-heading">
-              <p className="section-kicker">Begin your journey</p>
-              <h2 id="deeksha-contact-title">Share your details</h2>
-              <p>Our team will contact you regarding your selected Deeksha programs.</p>
-            </div>
-            <div className="deeksha-contact__fields">
-              <label><span>Full name *</span><input name="fullName" value={form.fullName} maxLength="120" required readOnly /></label>
-              <label><span>Email address</span><input type="email" name="email" value={form.email} maxLength="254" readOnly /></label>
-              <label><span>Phone / WhatsApp *</span><input type="tel" name="phone" value={form.phone} maxLength="30" required readOnly /></label>
-              <label>
-                <span>City</span>
-                <input name="city" value={form.city} list="deeksha-city-options" maxLength="100" disabled={isSubmitting} onChange={updateCity} />
-                <datalist id="deeksha-city-options">
-                  {CITY_OPTIONS.map(({ name, countryCode }) => <option value={name} label={getCountryName(countryCode, language)} key={`${countryCode}-${name}`} />)}
-                </datalist>
-              </label>
-              <label>
-                <span>Country</span>
-                <select name="country" value={form.country} disabled={isSubmitting} onChange={updateField}>
-                  <option value="">Select country</option>
-                  {countryOptions.map(({ code, label }) => <option value={code} key={code}>{label}</option>)}
-                </select>
-              </label>
-              <label className="deeksha-contact__message"><span>Message <small>(optional)</small></span><textarea name="message" value={form.message} maxLength="1000" rows="4" onChange={updateField} /></label>
-              <label className="deeksha-contact__consent">
-                <input type="checkbox" name="consent" checked={form.consent} required onChange={updateField} />
-                <span>I agree to be contacted by Brahmam Foundation about my Deeksha selection.</span>
-              </label>
-            </div>
-            {selectedPrograms.length > 0 && <RegistrationPrice price={price} disabled={isSubmitting} />}
-            {status.text && <p className={`deeksha-status deeksha-status--${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
-            {pendingPayment && <button className="payment-status-button" type="button" disabled={isSubmitting} onClick={() => { void checkLastPayment().catch((error) => setStatus({ type: 'error', text: error.message })) }}>{language === 'ta' ? 'முந்தைய கட்டண நிலையைச் சரிபார்க்கவும்' : 'Check last payment status'}</button>}
-            <button className="deeksha-submit" type="submit" disabled={isSubmitting || price.loading || !programs.length || !selectedIds.length}>
-              {paymentStep === 'opening'
-                ? 'Opening secure payment…'
-                : paymentStep === 'verifying'
-                  ? 'Verifying payment…'
-                  : selectedIds.length
-                    ? `Pay ${price.label} & Submit`
-                    : 'Select a Deeksha program'}
-            </button>
-            {selectedIds.length > 0 && <PaymentMethods currency={price.currency} />}
+          <section ref={contactSectionRef} className="deeksha-contact">
+            <RegistrationAccess access={access}>
+              <form onSubmit={handleSubmit} aria-labelledby="deeksha-contact-title">
+                <div className="deeksha-section-heading">
+                  <p className="section-kicker">Begin your journey</p>
+                  <h2 id="deeksha-contact-title">Share your details</h2>
+                  <p>Our team will contact you regarding your selected Deeksha programs.</p>
+                </div>
+                <div className="deeksha-contact__fields">
+                  {guest ? (
+                    <GuestFields form={form} setForm={setForm} disabled={isSubmitting} onSignIn={() => {
+                      setForm(EMPTY_FORM)
+                      setStatus({ type: '', text: '' })
+                      access.signInInstead()
+                    }} />
+                  ) : (
+                    <>
+                      <label><span>Full name *</span><input name="fullName" value={form.fullName} maxLength="120" required readOnly /></label>
+                      <label><span>Email address</span><input type="email" name="email" value={form.email} maxLength="254" readOnly /></label>
+                      <label><span>Phone / WhatsApp *</span><input type="tel" name="phone" value={form.phone} maxLength="30" required readOnly /></label>
+                      <label>
+                        <span>City</span>
+                        <input name="city" value={form.city} list="deeksha-city-options" maxLength="100" disabled={isSubmitting} onChange={updateCity} />
+                        <datalist id="deeksha-city-options">
+                          {CITY_OPTIONS.map(({ name, countryCode }) => <option value={name} label={getCountryName(countryCode, language)} key={`${countryCode}-${name}`} />)}
+                        </datalist>
+                      </label>
+                      <label>
+                        <span>Country</span>
+                        <select name="country" value={form.country} disabled={isSubmitting} onChange={updateField}>
+                          <option value="">Select country</option>
+                          {countryOptions.map(({ code, label }) => <option value={code} key={code}>{label}</option>)}
+                        </select>
+                      </label>
+                      <label className="deeksha-contact__message"><span>Message <small>(optional)</small></span><textarea name="message" value={form.message} maxLength="1000" rows="4" onChange={updateField} /></label>
+                    </>
+                  )}
+                  <label className="deeksha-contact__consent">
+                    <input type="checkbox" name="consent" checked={form.consent} required onChange={updateField} />
+                    <span>I agree to be contacted by Brahmam Foundation about my Deeksha selection.</span>
+                  </label>
+                </div>
+                {selectedPrograms.length > 0 && <RegistrationPrice price={price} disabled={isSubmitting} />}
+                {status.text && <p className={`deeksha-status deeksha-status--${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.text}</p>}
+                {pendingPayment && <button className="payment-status-button" type="button" disabled={isSubmitting} onClick={() => { void checkLastPayment().catch((error) => setStatus({ type: 'error', text: error.message })) }}>{language === 'ta' ? 'முந்தைய கட்டண நிலையைச் சரிபார்க்கவும்' : 'Check last payment status'}</button>}
+                <button className="deeksha-submit" type="submit" disabled={isSubmitting || price.loading || !programs.length || !selectedIds.length}>
+                  {paymentStep === 'opening'
+                    ? 'Opening secure payment…'
+                    : paymentStep === 'verifying'
+                      ? 'Verifying payment…'
+                      : selectedIds.length
+                        ? `Pay ${price.label} & Submit`
+                        : 'Select a Deeksha program'}
+                </button>
+                {selectedIds.length > 0 && <PaymentMethods currency={price.currency} />}
+              </form>
+            </RegistrationAccess>
           </section>
-        </form>
+        </div>
       )}
     </section>
   )

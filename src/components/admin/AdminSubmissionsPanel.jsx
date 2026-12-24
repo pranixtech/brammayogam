@@ -365,7 +365,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                   <td>#{item.id}</td>
                   <td><strong>{item.fullName}</strong>{item.attendeeRelation && item.attendeeRelation !== 'SELF' && <small>{item.attendeeRelation.charAt(0) + item.attendeeRelation.slice(1).toLowerCase()} · Paid by {item.payerName || 'Account holder'}</small>}{item.userId && <small>Account #{item.userId}</small>}{item.message && <small title={item.message}>{item.message}</small>}</td>
                   <td><ClassLinkAction item={item} onOpen={() => setLinkScope({ registrationId: item.id, filters: { classId: item.classId } })} /></td>
-                  <td><a href={`mailto:${item.email}`}>{item.email}</a><a href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}>{item.phone}</a>{item.attendeePhone && item.attendeePhone !== item.phone && <small>Attendee: {item.attendeePhone}</small>}</td>
+                  <td>{item.email && <a href={`mailto:${item.email}`}>{item.email}</a>}<a href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}>{item.phone}</a>{item.attendeePhone && item.attendeePhone !== item.phone && <small>Attendee: {item.attendeePhone}</small>}</td>
                   <td>{item.classTitle || 'General enquiry'}</td>
                   <td>{item.city || '—'}<small>{getCountryName(item.country)}</small></td>
                   <td>

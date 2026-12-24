@@ -482,13 +482,15 @@ export async function initializeDatabase() {
       ON deeksha_submissions (razorpay_payment_id) WHERE razorpay_payment_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS deeksha_submissions_payment_status_idx
       ON deeksha_submissions (payment_status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS deeksha_verified_phone_idx
+      ON deeksha_submissions (phone) WHERE payment_status = 'VERIFIED';
     CREATE INDEX IF NOT EXISTS deeksha_submissions_whatsapp_confirmation_idx
       ON deeksha_submissions (whatsapp_confirmation_status, created_at)
       WHERE whatsapp_confirmation_status IN ('PENDING', 'FAILED');
 
     CREATE TABLE IF NOT EXISTS deeksha_payment_orders (
       id UUID PRIMARY KEY,
-      user_id BIGINT NOT NULL REFERENCES user_accounts(id) ON DELETE RESTRICT,
+      user_id BIGINT REFERENCES user_accounts(id) ON DELETE RESTRICT,
       full_name TEXT NOT NULL,
       email TEXT NOT NULL DEFAULT '',
       phone TEXT NOT NULL,
@@ -508,6 +510,7 @@ export async function initializeDatabase() {
       verified_at TIMESTAMPTZ
     );
 
+    ALTER TABLE deeksha_payment_orders ALTER COLUMN user_id DROP NOT NULL;
     CREATE INDEX IF NOT EXISTS deeksha_payment_orders_user_created_idx
       ON deeksha_payment_orders (user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS deeksha_payment_orders_status_created_idx

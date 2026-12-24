@@ -7,11 +7,12 @@ import multer from 'multer'
 import sharp from 'sharp'
 import { config } from '../config.js'
 import { priceRegistration } from '../registrationCurrency.js'
-import { finalizeDeekshaPayment } from '../deekshaPayments.js'
+import { checkDeekshaAvailability, finalizeDeekshaPayment } from '../deekshaPayments.js'
+import { guestContact, isGuestOrder, ownsPayment } from '../guestRegistration.js'
 import { pool } from '../db.js'
 import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
-import { authenticateUser } from '../middleware/authenticateUser.js'
+import { authenticateUser, optionallyAuthenticateUser } from '../middleware/authenticateUser.js'
 import { dispatchDeekshaPaymentWhatsAppConfirmation } from '../paymentWhatsApp.js'
 import {
   createRazorpayOrder,
@@ -154,21 +155,30 @@ router.get('/deeksha-programs', async (_request, response, next) => {
   }
 })
 
-async function deekshaPaymentFields(request) {
-  const accountResult = await pool.query(
+async function deekshaContact(request) {
+  if (isGuestOrder(request)) return guestContact(request.body)
+  if (!request.user?.id) throw requestError('Sign in or choose Continue as guest.', 401)
+
+  const { rows } = await pool.query(
     'SELECT full_name, email, COALESCE(whatsapp_number, phone) AS phone FROM user_accounts WHERE id = $1',
     [request.user.id],
   )
-  const account = accountResult.rows[0]
+  const account = rows[0]
   if (!account) throw requestError('User account not found. Please log in again.', 401)
-
   const city = cleanText(request.body?.city ?? '', 100)
   const country = String(request.body?.country ?? '').trim().toUpperCase()
-  const message = cleanText(request.body?.message ?? '', 1000)
-  const selectedIds = [...new Set(Array.isArray(request.body?.programIds) ? request.body.programIds.map(positiveId).filter(Boolean) : [])]
-  if (!account.full_name || !account.phone || city === null || message === null) throw requestError('Complete your account and Deeksha details.')
+  if (!account.full_name || !account.phone || city === null) throw requestError('Complete your account and Deeksha details.')
   if (account.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.email)) throw requestError('Enter a valid email address.')
   if (country && !/^[A-Z]{2}$/.test(country)) throw requestError('Choose a valid country.')
+  return { fullName: account.full_name, email: account.email || '', phone: `+${account.phone}`, city, country }
+}
+
+async function deekshaPaymentFields(request) {
+  const contact = await deekshaContact(request)
+  const userId = request.user?.id ?? null
+  const message = cleanText(request.body?.message ?? '', 1000)
+  const selectedIds = [...new Set(Array.isArray(request.body?.programIds) ? request.body.programIds.map(positiveId).filter(Boolean) : [])]
+  if (message === null) throw requestError('Keep your message under 1,000 characters.')
   if (!selectedIds.length || selectedIds.length > 20) throw requestError('Choose at least one Deeksha program.')
   if (request.body?.consent !== true) throw requestError('Please agree to be contacted about your Deeksha selection.')
 
@@ -181,16 +191,10 @@ async function deekshaPaymentFields(request) {
   )
   if (programs.length !== selectedIds.length) throw requestError('One or more selected Deeksha programs are no longer available.')
 
-  const existing = await pool.query(
-    `SELECT program_id FROM deeksha_enrollments
-     WHERE user_id = $1 AND program_id = ANY($2::bigint[])
-     LIMIT 1`,
-    [request.user.id, selectedIds],
-  )
-  if (existing.rows[0]) throw requestError('You have already paid for one or more selected Deeksha programs.', 409)
+  await checkDeekshaAvailability(pool, userId, contact.phone, selectedIds)
 
   const { currency, amountPaise, feeAmount, itemAmounts } = await priceRegistration(
-    programs.map(program => program.fee_amount), country, request.body,
+    programs.map(program => program.fee_amount), contact.country, request.body,
   )
   const snapshot = programs.map((program, index) => ({
     id: String(program.id),
@@ -200,12 +204,8 @@ async function deekshaPaymentFields(request) {
   }))
 
   return {
-    userId: request.user.id,
-    fullName: account.full_name,
-    email: account.email || '',
-    phone: `+${account.phone}`,
-    city,
-    country,
+    userId,
+    ...contact,
     message,
     snapshot,
     amountPaise,
@@ -215,7 +215,7 @@ async function deekshaPaymentFields(request) {
   }
 }
 
-router.post('/deeksha-submissions/payment-order', authenticateUser, submissionLimiter, async (request, response, next) => {
+router.post('/deeksha-submissions/payment-order', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
   try {
     if (!razorpayIsConfigured()) throw requestError('Razorpay payment is not configured. Please contact the administrator.', 503)
     const values = await deekshaPaymentFields(request)
@@ -227,7 +227,7 @@ router.post('/deeksha-submissions/payment-order', authenticateUser, submissionLi
       notes: {
         pending_deeksha_id: pendingId,
         program_ids: values.snapshot.map((program) => program.id).join(','),
-        user_id: String(values.userId),
+        user_id: values.userId ? String(values.userId) : 'guest',
       },
     })
     if (!order?.id || order.amount !== values.amountPaise || order.currency !== values.currency) {
@@ -266,30 +266,39 @@ router.post('/deeksha-submissions/payment-order', authenticateUser, submissionLi
       organizationName: 'Brahmam Foundation',
       description: values.snapshot.map((program) => program.title).join(', ').slice(0, 250),
       programIds: values.snapshot.map((program) => program.id),
-      prefill: { name: values.fullName, email: values.email, contact: values.phone },
+      prefill: values.userId
+        ? { name: values.fullName, email: values.email, contact: values.phone }
+        : { contact: values.phone },
     })
   } catch (error) {
     return next(error)
   }
 })
 
-router.post('/deeksha-submissions/payment-status', authenticateUser, submissionLimiter, async (request, response, next) => {
+function sendPaymentConfirmation(submissionId) {
+  void dispatchDeekshaPaymentWhatsAppConfirmation(submissionId).catch((error) => {
+    console.error(`Payment WhatsApp confirmation failed for Deeksha submission ${submissionId}:`, error.message)
+  })
+}
+
+router.post('/deeksha-submissions/payment-status', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
   try {
     const pendingId = String(request.body?.pendingDeekshaId ?? '')
-    if (!/^[0-9a-f-]{36}$/i.test(pendingId)) return response.status(400).json({ message: 'Enter a valid payment reference.' })
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pendingId)) return response.status(400).json({ message: 'Enter a valid payment reference.' })
     const { rows } = await pool.query(
       `SELECT id, user_id, amount_paise, currency, status, submission_id, razorpay_order_id
        FROM deeksha_payment_orders WHERE id = $1`, [pendingId],
     )
     const pending = rows[0]
-    if (!pending || String(pending.user_id) !== String(request.user.id)) return response.status(404).json({ message: 'Payment reference not found.' })
+    if (!pending || !ownsPayment(request, pending)) return response.status(404).json({ message: 'Payment reference not found.' })
     if (pending.status === 'VERIFIED') return response.json({ status: 'VERIFIED', submissionId: String(pending.submission_id) })
     const order = await getRazorpayOrder(pending.razorpay_order_id)
     if (order.status === 'paid' && order.amount === pending.amount_paise && order.currency === pending.currency) {
       const payments = await getRazorpayOrderPayments(order.id)
       const captured = payments.items?.find((item) => item.status === 'captured' && item.order_id === order.id && item.amount === pending.amount_paise && item.currency === pending.currency)
       if (captured) {
-        const result = await finalizeDeekshaPayment({ pendingId, orderId: order.id, paymentId: captured.id, verifiedBy: 'Razorpay recovery', expectedUserId: request.user.id })
+        const result = await finalizeDeekshaPayment({ pendingId, orderId: order.id, paymentId: captured.id, verifiedBy: 'Razorpay recovery', expectedUserId: request.user?.id ?? null })
+        sendPaymentConfirmation(result.submissionId)
         return response.json({ status: 'VERIFIED', submissionId: result.submissionId })
       }
     }
@@ -297,7 +306,7 @@ router.post('/deeksha-submissions/payment-status', authenticateUser, submissionL
   } catch (error) { return next(error) }
 })
 
-router.post('/deeksha-submissions/payment-verify', authenticateUser, submissionLimiter, async (request, response, next) => {
+router.post('/deeksha-submissions/payment-verify', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
   const pendingId = String(request.body?.pendingDeekshaId ?? '')
   const orderId = String(request.body?.razorpayOrderId ?? '')
   const paymentId = String(request.body?.razorpayPaymentId ?? '')
@@ -316,15 +325,13 @@ router.post('/deeksha-submissions/payment-verify', authenticateUser, submissionL
     )
     const pending = pendingResult.rows[0]
     if (!pending) return response.status(404).json({ message: 'Deeksha payment request not found.' })
-    if (String(pending.user_id) !== String(request.user.id)) return response.status(403).json({ message: 'This payment belongs to another account.' })
-    if (pending.status === 'VERIFIED' && pending.submission_id) {
-      void dispatchDeekshaPaymentWhatsAppConfirmation(pending.submission_id).catch((error) => {
-        console.error(`Payment WhatsApp confirmation failed for Deeksha submission ${pending.submission_id}:`, error.message)
-      })
-      return response.json({ submissionId: String(pending.submission_id), status: 'VERIFIED' })
-    }
+    if (!ownsPayment(request, pending)) return response.status(403).json({ message: 'This payment belongs to another account.' })
     if (pending.razorpay_order_id !== orderId || !validCheckoutSignature({ orderId, paymentId, signature })) {
       return response.status(400).json({ message: 'Razorpay payment verification failed.' })
+    }
+    if (pending.status === 'VERIFIED' && pending.submission_id) {
+      sendPaymentConfirmation(pending.submission_id)
+      return response.json({ submissionId: String(pending.submission_id), status: 'VERIFIED' })
     }
 
     const order = await getRazorpayOrder(orderId)
@@ -336,11 +343,9 @@ router.post('/deeksha-submissions/payment-verify', authenticateUser, submissionL
       orderId,
       paymentId,
       verifiedBy: 'Razorpay',
-      expectedUserId: request.user.id,
+      expectedUserId: request.user?.id ?? null,
     })
-    void dispatchDeekshaPaymentWhatsAppConfirmation(result.submissionId).catch((error) => {
-      console.error(`Payment WhatsApp confirmation failed for Deeksha submission ${result.submissionId}:`, error.message)
-    })
+    sendPaymentConfirmation(result.submissionId)
     return response.status(result.created ? 201 : 200).json({ submissionId: result.submissionId, status: 'VERIFIED' })
   } catch (error) {
     return next(error)
@@ -464,8 +469,18 @@ router.delete('/admin/deeksha-programs/:id', authenticateAdmin, async (request, 
   const id = positiveId(request.params.id)
   if (!id) return response.status(400).json({ message: 'Choose a valid Deeksha program.' })
   try {
-    const { rows } = await pool.query('DELETE FROM deeksha_programs WHERE id = $1 AND seed_key IS NULL RETURNING id, file_name', [id])
-    if (!rows[0]) return response.status(409).json({ message: 'Built-in Deeksha programs can be unpublished or edited, but not deleted.' })
+    // Guest registrations have no account enrollment FK to protect purchased programs.
+    const { rows } = await pool.query(
+      `DELETE FROM deeksha_programs WHERE id = $1 AND seed_key IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM deeksha_submissions
+           WHERE user_id IS NULL AND payment_status = 'VERIFIED'
+             AND selected_programs @> jsonb_build_array(jsonb_build_object('id', $1::bigint::text))
+         )
+       RETURNING id, file_name`,
+      [id],
+    )
+    if (!rows[0]) return response.status(409).json({ message: 'Built-in or purchased Deeksha programs can be unpublished or edited, but not deleted.' })
     await removeUploadedFile(rows[0].file_name)
     return response.status(204).end()
   } catch (error) {

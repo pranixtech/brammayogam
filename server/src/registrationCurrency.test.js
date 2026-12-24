@@ -12,6 +12,7 @@ import { config } from './config.js'
 import { pool, initializeDatabase } from './db.js'
 import { priceRegistration, registrationQuote } from './registrationCurrency.js'
 import { registrationAmount } from './registrationAmount.js'
+import { guestContact, isGuestOrder, ownsPayment } from './guestRegistration.js'
 
 function rates() {
   const day = new Date().toISOString().slice(0, 10)
@@ -53,6 +54,24 @@ test('derive registration charges from INR and country, including nonstandard su
   await assert.rejects(priceRegistration([999], 'AR', { currency: 'ARS', expectedAmount: 1498500, inrPaise: 99900 }), { statusCode: 409 })
 })
 
+test('guest registration normalizes WhatsApp contact and keeps account payments separate', () => {
+  const body = { guest: true, city: ' Chennai ', country: 'in', phone: '98765 43210', razorpayOrderId: 'order_1' }
+  const guestOrder = { user_id: null, razorpay_order_id: 'order_1' }
+  const accountOrder = { ...guestOrder, user_id: '1' }
+  const user = { id: '1' }
+  assert.deepEqual(guestContact(body), { fullName: 'Guest', email: '', city: 'Chennai', country: 'IN', phone: '+919876543210' })
+  for (const fields of [{ city: ' ' }, { country: 'ZZ' }, { phone: 'invalid' }]) {
+    assert.throws(() => guestContact({ ...body, ...fields }), { statusCode: 400 })
+  }
+  assert.equal(isGuestOrder({ body }), true)
+  assert.throws(() => isGuestOrder({ body, user }), { statusCode: 409 })
+  assert.equal(ownsPayment({ body }, guestOrder), true)
+  assert.equal(ownsPayment({ body: { guest: true } }, guestOrder), false)
+  assert.equal(ownsPayment({ body, user }, guestOrder), false)
+  assert.equal(ownsPayment({ body }, accountOrder), false)
+  assert.equal(ownsPayment({ body: {}, user }, accountOrder), true)
+})
+
 // Isolated schema and mock gateway. Exercise both admin uploads and payment webhooks.
 const testUrl = process.env.REGISTRATION_TEST_DATABASE_URL
 test('admin INR prices convert to the registered country and persist on both receipts', { skip: !testUrl }, async t => {
@@ -80,11 +99,19 @@ test('admin INR prices convert to the registered country and persist on both rec
   await once(server, 'listening')
   const origin = 'http://127.0.0.1:' + server.address().port + '/api'
   const client = globalThis.fetch
-  let orders = 0
+  const orders = new Map()
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url.startsWith('https://api.frankfurter.dev/')) return rates()
-    assert.equal(url, 'https://api.razorpay.com/v1/orders')
-    return Response.json({ ...JSON.parse(options.body), id: 'order_' + ++orders })
+    const endpoint = 'https://api.razorpay.com/v1/orders'
+    if (url.startsWith(endpoint + '/')) {
+      const order = orders.get(url.slice(endpoint.length + 1))
+      assert.ok(order, 'Unknown mocked Razorpay order')
+      return Response.json({ ...order, status: 'paid' })
+    }
+    assert.equal(url, endpoint)
+    const order = { ...JSON.parse(options.body), id: 'order_' + (orders.size + 1) }
+    orders.set(order.id, order)
+    return Response.json(order)
   })
   const cookie = role => 'brahmam_' + role + '=' + jwt.sign({ role, id: '1' }, config.jwtSecret, {
     issuer: 'brahmam-foundation', audience: 'brahmam-' + role,
@@ -119,7 +146,7 @@ test('admin INR prices convert to the registered country and persist on both rec
   assert.equal(quote.currency, 'MYR')
   const endpoint = '/registrations/payment-order'
   assert.equal((await post(endpoint, { ...base, classId, expectedAmount: 500 })).status, 409)
-  assert.equal(orders, 0)
+  assert.equal(orders.size, 0)
   const registration = await post(endpoint, { ...base, classId, expectedAmount: 5000 })
   const deeksha = await post('/deeksha-submissions/payment-order', {
     ...base, programIds: [programId], city: 'London', country: 'GB', currency: 'GBP', expectedAmount: 900,
@@ -129,9 +156,12 @@ test('admin INR prices convert to the registered country and persist on both rec
     const order = await response.json()
     assert.equal(order.amount, amount)
     assert.equal(order.currency, currency)
+    await paidWebhook(order, 'pay_' + currency)
+  }
+  async function paidWebhook({ orderId, amount, currency }, paymentId) {
     const event = { event: 'order.paid', payload: {
-      order: { entity: { id: order.orderId, status: 'paid', amount, currency } },
-      payment: { entity: { id: 'pay_' + currency, status: 'captured', order_id: order.orderId, amount, currency } },
+      order: { entity: { id: orderId, status: 'paid', amount, currency } },
+      payment: { entity: { id: paymentId, status: 'captured', order_id: orderId, amount, currency } },
     } }
     const signature = createHmac('sha256', config.razorpayWebhookSecret).update(JSON.stringify(event)).digest('hex')
     assert.equal((await post('/razorpay/webhook', event, { 'x-razorpay-signature': signature })).status, 200)
@@ -153,5 +183,85 @@ test('admin INR prices convert to the registered country and persist on both rec
       assert.equal(total, count, instant)
       assert.equal(registrations.length, count, instant)
     }
+  })
+
+  const visitor = { cookie: '', 'X-Forwarded-For': '192.0.2.1' }
+  const guest = { ...base, guest: true, expectedAmount: 5000, phone: '+60123456780' }
+  for (const [resource, selection, reference] of [
+    ['registrations', { classId }, 'pendingRegistrationId'],
+    ['deeksha-submissions', { programIds: [programId] }, 'pendingDeekshaId'],
+  ]) {
+    await t.test(resource + ' guest checkout requires fresh contact details and consent', async () => {
+      const before = orders.size
+      const invalid = [{ city: '  ' }, { country: '' }, { phone: '' }, { phone: '123' }, { consent: false }]
+      for (const fields of invalid) {
+        const response = await post('/' + resource + '/payment-order', { ...guest, ...selection, ...fields }, {
+          cookie: '', 'X-Forwarded-For': '192.0.2.2',
+        })
+        assert.equal(response.status, 400, JSON.stringify(fields))
+      }
+      assert.equal(orders.size, before)
+    })
+
+    await t.test(resource + ' guest payments require a matching order and a signed-out caller', async () => {
+      const route = '/' + resource + '/payment-'
+      const body = { ...guest, ...selection }
+      const response = await post(route + 'order', body, visitor)
+      assert.equal(response.status, 201)
+      const order = await response.json()
+      assert.equal(order.prefill.contact, guest.phone)
+      assert.equal(order.currency, 'MYR')
+      assert.equal(order.amount, guest.expectedAmount)
+      const status = { guest: true, [reference]: order[reference], razorpayOrderId: order.orderId }
+      const paymentId = 'pay_' + order.orderId.slice(6)
+      const proof = {
+        ...status,
+        razorpayPaymentId: paymentId,
+        razorpaySignature: createHmac('sha256', config.razorpayKeySecret).update(order.orderId + '|' + paymentId).digest('hex'),
+      }
+      assert.equal((await post(route + 'status', { ...status, razorpayOrderId: 'order_wrong' }, visitor)).status, 404)
+      assert.equal((await post(route + 'status', status)).status, 404)
+      assert.equal((await post(route + 'verify', proof)).status, 403)
+      assert.equal((await post(route + 'verify', { ...proof, razorpaySignature: '0'.repeat(64) }, visitor)).status, 400)
+      assert.equal((await post(route + 'verify', proof, visitor)).status, 201)
+      await paidWebhook(order, paymentId)
+      const result = await post(route + 'status', status, visitor)
+      assert.equal(result.status, 200)
+      assert.equal((await result.json()).status, 'VERIFIED')
+      assert.equal((await post(route + 'order', body, visitor)).status, 409)
+
+      const other = await post(route + 'order', { ...body, phone: '+60123456781' }, visitor)
+      assert.equal(other.status, 201)
+      await paidWebhook(await other.json(), 'pay_guest' + orders.size)
+    })
+  }
+
+  await t.test('guest receipts stay outside registered purchases and do not create accounts', async () => {
+    const { rows } = await db.query(`SELECT full_name, email, phone, city, country FROM class_registrations WHERE user_id IS NULL
+      UNION ALL SELECT full_name, email, phone, city, country FROM deeksha_submissions WHERE user_id IS NULL ORDER BY phone`)
+    assert.deepEqual(rows, [guest.phone, guest.phone, '+60123456781', '+60123456781'].map(phone => ({
+      full_name: 'Guest', email: '', phone, city: guest.city, country: guest.country,
+    })))
+    assert.equal((await db.query('SELECT id FROM user_accounts')).rowCount, 1)
+    assert.equal((await db.query('SELECT user_id FROM deeksha_enrollments')).rowCount, 1)
+    const dashboard = await client(origin + '/account/dashboard', { headers: { cookie: cookie('user') } })
+    assert.equal(dashboard.status, 200)
+    const { classRegistrations, deekshaSubmissions } = await dashboard.json()
+    assert.equal(classRegistrations.length, 1)
+    assert.equal(deekshaSubmissions.length, 1)
+  })
+
+  await t.test('the legacy anonymous class form still accepts a name and email', async () => {
+    const response = await post(endpoint, {
+      ...base, expectedAmount: 5000, classId, fullName: 'Legacy', email: 'legacy@example.org', phone: '+60123456782',
+    }, { cookie: '' })
+    assert.equal(response.status, 201)
+    const order = await response.json()
+    assert.equal(order.prefill.email, 'legacy@example.org')
+    await paidWebhook(order, 'pay_legacy')
+    const reference = { pendingRegistrationId: order.pendingRegistrationId }
+    assert.equal((await post('/registrations/payment-status', reference, { cookie: '' })).status, 404)
+    const result = await post('/registrations/payment-status', { ...reference, email: order.prefill.email }, { cookie: '' })
+    assert.equal((await result.json()).status, 'VERIFIED')
   })
 })

@@ -51,7 +51,7 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   await initializeDatabase()
   await initializeDatabase()
   await db.query(`
-    INSERT INTO user_accounts (full_name, country) VALUES ('One', 'IN'), ('Two', 'US');
+    INSERT INTO user_accounts (full_name, country, firebase_uid) VALUES ('One', 'IN', 'one-google'), ('Two', 'US', 'two-google');
     INSERT INTO upcoming_classes (title, file_name, original_name, file_size) VALUES ('Test', 'a', 'a', 1), ('Test', 'b', 'b', 1);
     INSERT INTO class_recordings (class_id, file_name) VALUES (1,'demo.mp4'),(2,'other.mp4');
   `)
@@ -95,7 +95,7 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     assert.deepEqual(Object.keys(offer).sort(), ['category', 'code', 'expiresAt'])
     return offer.code
   }
-  const enter = (code, classId = '1') => request(library + '/access', '', { code, classId })
+  const enter = (code, classId = '1') => request(library + '/access', first, { code, classId })
   const catalog = async cookie => (await (await request(library + '/catalog', cookie)).json()).classes
   const secondOffer = await request('/admin/class-recordings/classes/2/access', admin, {
     category: 'Meditation', expiresAt: new Date(Date.now() + 600000),
@@ -116,16 +116,18 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await request(library + '/2/video', first + '; ' + access)).status, 404)
   assert.equal((await price('1', 9000)).status, 200)
   const code = await offer(true)
-  const guest = await catalog('')
-  assert.equal(guest.length, 2)
-  const other = guest.find(item => item.classId === '2')
+  assert.equal((await request(library + '/catalog', '')).status, 401)
+  assert.equal((await request(library + '/access', '', { code, classId: '1' })).status, 401)
+  const initialCatalog = await catalog(first)
+  assert.equal(initialCatalog.length, 2)
+  const other = initialCatalog.find(item => item.classId === '2')
   assert.equal(other.category, 'Meditation')
   assert.equal(other.sessions[0].recordingTitle, 'Evening Practice')
   assert.equal(other.sessions[0].priceInr, 9000)
   assert.equal(other.sessions[0].purchased, false)
-  assert.ok(guest.every(item => item.returningBuyer === false))
-  assert.doesNotMatch(JSON.stringify(guest), /mp4|orderId|paymentId|code|access_id|accessId/i)
-  assert.equal((await request(library + '/access', '', { code })).status, 400)
+  assert.ok(initialCatalog.every(item => item.returningBuyer === false))
+  assert.doesNotMatch(JSON.stringify(initialCatalog), /mp4|orderId|paymentId|code|access_id|accessId/i)
+  assert.equal((await request(library + '/access', first, { code })).status, 400)
   assert.equal((await enter(otherCode, '1')).status, 400)
   const mismatch = await enter(code, '2')
   assert.equal(mismatch.status, 400)
@@ -217,6 +219,11 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   await db.query("INSERT INTO class_recordings (class_id, file_name, price_inr) VALUES (1,'later.mp4',9000)")
   await initializeDatabase()
   const legacy = cookie('user', '3')
+  const blocked = await request(library + '?purchase=order_old', legacy)
+  assert.equal(blocked.status, 403)
+  assert.equal((await blocked.json()).code, 'GOOGLE_REQUIRED')
+  assert.equal((await request(video, legacy)).status, 403)
+  await db.query("UPDATE user_accounts SET firebase_uid = 'legacy-google' WHERE id = 3")
   assert.deepEqual((await (await request(library + '?purchase=order_old', legacy)).json()).recordings.map(v => v.id).sort(), ['1', '3'])
   const b = library + '/3/video'
   assert.equal((await request(b, buyer)).status, 404)

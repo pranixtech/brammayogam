@@ -2,6 +2,15 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
 import { classLinkPayload, recipientFor, submitClassLink, validMetaSignature } from './classLinkWhatsApp.js'
+import { cleanMeetingUrl } from './meetingUrl.js'
+
+test('meeting links preserve Zoom passcodes and reject embedded account credentials', () => {
+  const link = 'https://us02web.zoom.us/j/12345678?pwd=sample'
+  assert.equal(cleanMeetingUrl(link), link)
+  assert.equal(cleanMeetingUrl('https://meet.google.com/abc-defg-hij'), 'https://meet.google.com/abc-defg-hij')
+  assert.equal(cleanMeetingUrl('https://name:secret@zoom.us/j/12345678'), null)
+  assert.equal(cleanMeetingUrl('https://name@meet.google.com/abc-defg-hij'), null)
+})
 
 const message = {
   id: 'b13d6184-2954-464c-9ebf-779668e6f604',

@@ -9,7 +9,7 @@ import multer from 'multer'
 import { config } from '../config.js'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
-import { authenticateUser, optionallyAuthenticateUser } from '../middleware/authenticateUser.js'
+import { authenticateUser } from '../middleware/authenticateUser.js'
 import {
   activePlaylist, canCheckout, confirmRecordingPayment, coversVideo, hasCode, returningBuyer, startRecordingPayment,
 } from '../recordingPayments.js'
@@ -55,6 +55,13 @@ for (const key of ['classId', 'recordingId']) router.param(key, validateId)
 
 router.use(['/class-recordings', '/admin/class-recordings'], (_req, res, next) => {
   res.set('Cache-Control', 'private, no-store')
+  next()
+})
+
+router.use('/class-recordings', authenticateUser, (req, res, next) => {
+  if (!req.user.googleLinked) {
+    return res.status(403).json({ code: 'GOOGLE_REQUIRED', message: 'Continue with Google to access class recordings.' })
+  }
   next()
 })
 
@@ -105,26 +112,26 @@ const paid = `EXISTS (SELECT 1 FROM recording_orders p WHERE ${coversVideo}
   AND p.user_id = $1 AND p.paid_at IS NOT NULL)`
 const free = `(${hasCode} AND v.price_inr = 0)`
 
-// Public metadata only. Never include access credentials, playback URLs or payment identifiers.
-router.get('/class-recordings/catalog', optionallyAuthenticateUser, async (req, res) => {
+// Never include access credentials, playback URLs or payment identifiers.
+router.get('/class-recordings/catalog', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT ${classFields}, COALESCE(o.category, '') AS category,
             CASE WHEN c.deleted_at IS NULL THEN '/uploads/' || c.file_name END AS poster,
             ${videoFields}, COALESCE(o.expires_at > NOW(), false) AS available,
             COALESCE(${hasCode}, false) AS authorized, ${returningBuyer} AS "returningBuyer",
-            ${paid} AS purchased, COALESCE($1::bigint IS NOT NULL AND ${free}, false) AS unlocked
+            ${paid} AS purchased, COALESCE(${free}, false) AS unlocked
      ${videoJoins} WHERE ${activePlaylist}
-     ORDER BY v.created_at DESC, v.id DESC`, [req.user?.id ?? null, accessId(req)],
+     ORDER BY v.created_at DESC, v.id DESC`, [req.user.id, accessId(req)],
   )
   const classes = new Map()
   for (const { recordingId, recordingTitle, priceInr, purchased, unlocked, ...course } of rows) {
     if (!classes.has(course.classId)) classes.set(course.classId, { ...course, sessions: [] })
     classes.get(course.classId).sessions.push({ recordingId, recordingTitle, priceInr, purchased, unlocked })
   }
-  res.json({ classes: [...classes.values()], viewer: req.user?.id ? String(req.user.id) : null })
+  res.json({ classes: [...classes.values()], viewer: String(req.user.id) })
 })
 
-router.get('/class-recordings/purchases', authenticateUser, async (req, res) => {
+router.get('/class-recordings/purchases', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT ${orderFields}, ${classFields},
             EXISTS (SELECT 1 FROM class_recordings v WHERE ${coversVideo} AND ${activePlaylist}) AS available
@@ -135,7 +142,7 @@ router.get('/class-recordings/purchases', authenticateUser, async (req, res) => 
 })
 
 // Only a historical class pass can return multiple videos. A code alone opens checkout for paid sessions.
-router.get('/class-recordings', authenticateUser, async (req, res) => {
+router.get('/class-recordings', async (req, res) => {
   const { purchase, classId, recordingId } = req.query
   if (!purchase && (!classId || !recordingId)) return res.status(403).json({ message: 'Choose a session.' })
   const { rows } = await pool.query(
@@ -157,11 +164,11 @@ router.get('/class-recordings', authenticateUser, async (req, res) => {
   res.json({ course: rows[0], recordings, viewer: String(req.user.id) })
 })
 
-router.post('/class-recordings/order', authenticateUser, async (req, res) => {
+router.post('/class-recordings/order', async (req, res) => {
   res.json(await startRecordingPayment(req.user.id, accessId(req), req.body))
 })
 
-router.post('/class-recordings/confirm', authenticateUser, async (req, res) => {
+router.post('/class-recordings/confirm', async (req, res) => {
   res.json(await confirmRecordingPayment(req.user.id, req.body))
 })
 
@@ -171,7 +178,7 @@ function stream(res, row) {
   res.sendFile(row.file_name, { root: directory, cacheControl: false, lastModified: false })
 }
 
-router.get('/class-recordings/:recordingId/video', authenticateUser, async (req, res) => {
+router.get('/class-recordings/:recordingId/video', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT v.file_name ${videoJoins} WHERE v.id = $3 AND ${activePlaylist} AND (${paid} OR ${free})`,
     [req.user.id, accessId(req), req.params.recordingId],
