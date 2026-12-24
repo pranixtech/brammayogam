@@ -1,11 +1,12 @@
 .meditation-hero {
-  padding: 120px 0 var(--section-space);
+  padding: var(--site-header-height) 0 clamp(30px, 3vw, 40px);
   background: var(--color-paper);
 }
 
 .meditation-hero__portrait {
   position: relative;
-  height: clamp(320px, 42vw, 560px);
+  /* Keep both hands in the frame on narrow screens. */
+  height: min(91vw, max(440px, 48vw));
   width: 100%;
   margin: 0;
   overflow: hidden;
@@ -19,11 +20,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
   opacity: 0;
   transition: opacity 1.2s ease-in-out;
 }
 
+.meditation-hero__portrait[data-default] .meditation-hero__image { object-position: center 78%; }
 .meditation-hero__image.is-active { z-index: 1; opacity: 1; }
 .meditation-hero__portrait:not(.is-carousel) .meditation-hero__image { transition: none; }
 .meditation-hero__dots { position: absolute; z-index: 2; right: 50%; bottom: 20px; display: flex; padding: 8px 10px; border-radius: 999px; background: rgba(38, 27, 22, 0.34); gap: 9px; transform: translateX(50%); backdrop-filter: blur(8px); }
@@ -37,8 +38,8 @@
 
 .meditation-letter {
   max-width: 780px;
-  margin: 42px auto 0;
-  padding: 12px 20px;
+  margin: clamp(20px, 2vw, 28px) auto 0;
+  padding-inline: 18px;
   text-align: center;
 }
 
@@ -48,16 +49,15 @@
   font-family: var(--font-serif);
   font-size: clamp(20px, 2.4vw, 31px);
   font-weight: 400;
-  line-height: 1.75;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
-.meditation-letter footer { margin-top: 22px; color: var(--color-muted); font-family: var(--font-serif); font-size: 15px; font-style: italic; }
+.meditation-letter footer { margin-top: 12px; color: var(--color-muted); font-family: var(--font-serif); font-size: 15px; font-style: italic; }
 
 .meditation-socials {
   display: flex;
-  margin-top: 42px;
   justify-content: center;
-  gap: 16px;
 }
 
 .meditation-socials__link {
@@ -80,8 +80,34 @@
 .meditation-socials__link:hover { background: #fff; transform: translateY(-4px); box-shadow: 0 14px 28px rgba(70, 49, 33, 0.24); }
 .meditation-socials__link--image:hover { background: #76655b; }
 .meditation-socials__link:focus-visible { outline: 3px solid var(--color-wine); outline-offset: 4px; }
-.meditation-social-block { display: grid; justify-items: center; }
-.meditation-social-block .social-community-link { margin-top: 12px; }
+.meditation-social-block { display: grid; margin-top: 8px; justify-items: center; }
+/* Shrink only the visible circles, keeping a 44px touch target. */
+.meditation-social-block .meditation-socials__link {
+  width: 44px;
+  height: 44px;
+  border: 7px solid transparent;
+  background-clip: padding-box;
+  box-shadow: none;
+}
+.meditation-social-block .social-community-link {
+  position: relative;
+  margin-top: 2px;
+  min-height: 28px;
+  max-width: min(214px, calc(100vw - 128px));
+  padding: 4px 10px;
+  font-size: 9px;
+  line-height: 1.4;
+  letter-spacing: 0.035em;
+  white-space: normal;
+  text-wrap: balance;
+  box-shadow: 0 3px 9px rgba(70, 49, 33, 0.12);
+}
+.meditation-social-block .social-community-link::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0 auto;
+  min-height: 44px;
+}
 
 .home-videos-section {
   padding-top: clamp(50px, 7vw, 86px);
@@ -221,7 +247,54 @@
 .principles h2 { margin: 0; font-size: var(--title-size); line-height: 1.5; text-wrap: balance; }
 .principles > p { max-width: 800px; margin: 16px auto 0; text-wrap: pretty; }
 .principles__names, .principles strong { color: #92560f; font-weight: 700; }
-.principles__names { margin: 6px auto 24px; }
+.principles__names {
+  display: flex;
+  align-items: center;
+  max-width: 34rem;
+  margin: 12px auto 20px;
+  padding-left: 4px;
+  border: 1px solid #eac998;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #fff1d3, #fffbf2 50%, #ffedca);
+}
+.principles__window {
+  flex: 1;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 16px, black calc(100% - 16px), transparent);
+}
+.principles__track { display: flex; width: max-content; animation: ticker 27s linear infinite; }
+.principles__track > span {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-left: 16px;
+  white-space: nowrap;
+}
+.principles__track .menu-icon { color: #bf7116; }
+.principles__track[data-paused='true'] { animation-play-state: paused; }
+.principles__names button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.principles__names button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+@media (hover: hover) {
+  .principles__window:hover .principles__track { animation-play-state: paused; }
+  .principles__names button:hover { background: #dd993428; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .principles__names { min-height: 46px; padding: 0 12px; }
+  .principles__window { mask-image: none; }
+  .principles__track { width: auto; justify-content: center; animation: none; }
+  .principles__track > span { display: block; padding: 0; white-space: normal; }
+  .principles__track > span[aria-hidden='true'], .principles__track .menu-icon, .principles__names button { display: none; }
+}
 
 .classes-promo { overflow: hidden; background: radial-gradient(circle at 50% 0%, rgba(221, 153, 52, 0.13), transparent 45%), var(--color-paper); }
 .classes-promo__inner { width: min(100%, 1120px); margin-inline: auto; }
@@ -1053,14 +1126,6 @@
 .admin-category-tabs button { padding: 0 0 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-muted); cursor: pointer; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
 .admin-category-tabs button.is-active { border-bottom-color: var(--color-wine); color: var(--color-wine); }
 
-.site-entry-popup { position: fixed; z-index: 400; inset: 0; display: grid; padding: clamp(14px, 3vw, 36px); background: rgba(22, 15, 12, 0.58); place-items: center; backdrop-filter: blur(4px); }
-.site-entry-popup__dialog { position: relative; display: grid; width: fit-content; max-width: min(1180px, 94vw); max-height: 90svh; overflow: visible; border-radius: 10px; background: transparent; place-items: center; perspective: 1400px; transform-style: preserve-3d; }
-.site-entry-popup__dialog img { display: block; max-width: 100%; max-height: calc(90svh - 92px); border: 1px solid rgba(255, 255, 255, 0.32); border-radius: 10px; object-fit: contain; transform: perspective(1400px) rotateX(1.2deg) translateY(-6px); transform-origin: center bottom; box-shadow: 0 42px 85px rgba(0, 0, 0, 0.5), 0 16px 30px rgba(0, 0, 0, 0.34), 0 2px 0 rgba(255, 255, 255, 0.38) inset; }
-.site-entry-popup__close { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; width: 44px; height: 44px; padding: 0 0 3px; border: 2px solid #fff; border-radius: 50%; background: #2f2926; color: #fff; cursor: pointer; font: 34px/1 var(--font-body); place-items: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
-.site-entry-popup__close:focus-visible { outline: 3px solid var(--color-saffron); outline-offset: 3px; }
-.site-entry-popup__footer { display: flex; width: 100%; min-height: 74px; padding: 12px 18px; align-items: center; justify-content: center; background: transparent; }
-.site-entry-popup__footer a { min-width: 128px; min-height: 46px; padding: 0 20px; border-radius: 3px; background: var(--color-saffron); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; letter-spacing: 0.1em; text-decoration: none; text-transform: uppercase; }
-.site-entry-popup__footer a:focus-visible { outline: 3px solid rgba(221, 153, 52, 0.35); outline-offset: 3px; }
 .admin-entry-popup__choices { display: grid; margin-bottom: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .admin-entry-popup__choice { position: relative; display: grid; width: 100%; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--color-line); border-radius: 6px; background: #fffdf8; cursor: pointer; font: inherit; text-align: left; grid-template-columns: 118px minmax(0, 1fr); align-items: center; }
 .admin-entry-popup__choice.is-selected { border-color: var(--color-saffron); box-shadow: inset 0 0 0 1px var(--color-saffron); }

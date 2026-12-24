@@ -16,6 +16,7 @@ import './styles/auth.css'
 import './styles/adminUsers.css'
 import './styles/userDashboard.css'
 import './styles/responsive.css'
+import './styles/classBanner.css'
 import './styles/adminNavigation.css'
 import './styles/classRecordings.css'
 

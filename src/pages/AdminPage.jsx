@@ -59,7 +59,7 @@ const MANAGER_TABS = [
   { id: 'spiritual-image', label: 'Aadhi Nathar Image', group: 'Media', icon: '◆' },
   { id: 'quotes', label: 'Quotes', group: 'Content', icon: '“' },
   { id: 'ads', label: 'Ads', group: 'Content', icon: '✦' },
-  { id: 'entry-popup', label: 'Entry Popup', group: 'Content', icon: '▤' },
+  { id: 'entry-popup', label: 'Class Banner', group: 'Content', icon: '▤' },
   { id: 'activities', label: 'Upcoming Activities', group: 'Content', icon: '◷' },
   { id: 'contributions', label: 'Annathanam', group: 'Service', icon: '♡' },
   { id: 'donations', label: 'Donations', group: 'Payments', icon: '₹' },

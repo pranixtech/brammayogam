@@ -40,7 +40,7 @@ export function AdminEntryPopupManager() {
     try {
       const payload = await publishEntryPopup(selectedClassId)
       setPopup(payload.popup)
-      setMessage({ type: 'success', text: `${payload.popup.title} is now published as the entry popup.` })
+      setMessage({ type: 'success', text: `${payload.popup.title} is now featured in the class banner.` })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
     } finally {
@@ -49,13 +49,13 @@ export function AdminEntryPopupManager() {
   }
 
   const handleDelete = async () => {
-    if (!window.confirm('Remove the entry popup from the public site?')) return
+    if (!window.confirm('Stop featuring this class? The banner will link to all upcoming classes.')) return
     setMessage({ type: '', text: '' })
     try {
       await deleteEntryPopup()
       setPopup(null)
       setSelectedClassId('')
-      setMessage({ type: 'success', text: 'Entry popup removed.' })
+      setMessage({ type: 'success', text: 'The banner now links to all upcoming classes.' })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
     }
@@ -65,12 +65,12 @@ export function AdminEntryPopupManager() {
     <div className="admin-entry-popup">
       <form className="admin-upload" onSubmit={handlePublish}>
         <div className="admin-upload__heading">
-          <div><p className="section-kicker">Visitor announcement</p><h2>Entry Popup</h2></div>
-          <p>Select one published Upcoming Class. Its current image and details will be used in the visitor popup.</p>
+          <div><p className="section-kicker">Visitor announcement</p><h2>Class Banner</h2></div>
+          <p>Feature a class in the banner across the site. Visitors can tap its image or title to register, or dismiss the banner for this visit.</p>
         </div>
 
         {isLoading ? <p className="admin-empty-state">Loading upcoming classes…</p> : classes.length ? (
-          <div className="admin-entry-popup__choices" aria-label="Choose upcoming class for entry popup">
+          <div className="admin-entry-popup__choices" aria-label="Choose a class to feature">
             {classes.map((item) => {
               const isSelected = selectedClassId === item.id
               return (
@@ -90,27 +90,27 @@ export function AdminEntryPopupManager() {
               )
             })}
           </div>
-        ) : <p className="admin-empty-state">Add an Upcoming Class before publishing an entry popup.</p>}
+        ) : <p className="admin-empty-state">Add an upcoming class to feature it here.</p>}
 
         <button className="admin-button admin-button--primary" type="submit" disabled={!selectedClassId || isPublishing}>
-          {isPublishing ? 'Publishing…' : popup ? 'Update entry popup' : 'Publish entry popup'}
+          {isPublishing ? 'Publishing…' : popup ? 'Update featured class' : 'Feature this class'}
         </button>
       </form>
 
       {message.text && <p className={`admin-message admin-message--${message.type}`} role="status">{message.text}</p>}
 
       <section className="admin-photo-list" aria-live="polite">
-        <div className="admin-photo-list__heading"><h2>Current popup</h2><span>{popup ? 'Active' : 'Not published'}</span></div>
+        <div className="admin-photo-list__heading"><h2>Featured class</h2><span>{popup ? 'Active' : 'All classes'}</span></div>
         {popup ? (
           <article className="admin-entry-popup__current">
             <img src={popup.image} alt={popup.title} />
             <div>
               <div><strong>{popup.title}</strong><p>{popup.feeAmount == null ? 'Fee not configured' : formatFee(popup.feeAmount)}{popup.nonRefundable ? ' · Non-refundable' : ''}</p></div>
-              <p>This Upcoming Class is shown to visitors once per browser session.</p>
-              <button type="button" onClick={handleDelete}>Remove popup</button>
+              <p>The banner links directly to this class.</p>
+              <button type="button" onClick={handleDelete}>Remove featured class</button>
             </div>
           </article>
-        ) : !isLoading && <p className="admin-empty-state">No entry popup is currently published.</p>}
+        ) : !isLoading && <p className="admin-empty-state">The banner links to all upcoming classes.</p>}
       </section>
     </div>
   )

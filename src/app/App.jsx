@@ -4,7 +4,7 @@ import { Footer } from '../components/layout/Footer'
 import { Header } from '../components/layout/Header'
 import { WhatsAppButton } from '../components/common/WhatsAppButton'
 import { RequireUser } from '../components/common/RequireUser'
-import { SiteEntryPopup } from '../components/common/SiteEntryPopup'
+import { ClassBanner } from '../components/common/ClassBanner'
 import { ComingSoonPage } from '../pages/ComingSoonPage'
 import { AdminPage } from '../pages/AdminPage'
 import { AppointmentPage } from '../pages/AppointmentPage'
@@ -45,7 +45,8 @@ const AUTH_PAGE_TITLES = {
 export default function App() {
   const { hash, pathname } = useLocation()
   const { language, t } = useLanguage()
-  const isAdminPage = pathname === '/admin'
+  const page = pathname.replace(/\/+$/, '') || '/'
+  const isAdminPage = page === '/admin'
 
   useEffect(() => {
     if (isAdminPage) document.title = 'Admin | Brahmam Foundation'
@@ -68,8 +69,9 @@ export default function App() {
     <div className="site-shell">
       {!isAdminPage && <Header forceSolid={pathname !== '/'} />}
       <main>
+        {!isAdminPage && page !== '/' && page !== '/registration' && <ClassBanner key={page} />}
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<HomePage hash={hash} />} />
           <Route path="/bio" element={<BioPage />} />
           <Route path="/class" element={<ComingSoonPage titleKey="class" action={{ href: '/registration', labelKey: 'comingSoon.register' }} />} />
           <Route path="/registration" element={<RegistrationPage />} />
@@ -94,7 +96,6 @@ export default function App() {
       </main>
       {!isAdminPage && <Footer />}
       {!isAdminPage && <WhatsAppButton />}
-      {!isAdminPage && <SiteEntryPopup />}
     </div>
   )
 }
