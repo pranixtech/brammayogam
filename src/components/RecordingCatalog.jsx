@@ -5,14 +5,53 @@ import { useLanguage } from '../i18n/useLanguage'
 import { request } from '../services/apiClient'
 import { formatPaymentAmount } from '../utils/paymentAmount'
 
+export function ViewingDeadline({ date }) {
+  const { t, language } = useLanguage()
+  if (!date) return null
+  return (
+    <small className="recording-deadline">
+      {t('recordings.ends')} · <time dateTime={date}>{new Date(date).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN',
+        { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}</time>
+    </small>
+  )
+}
+
+function Session({ course, session, onSelect }) {
+  const { t } = useLanguage()
+  const { recordingId, recordingTitle, priceInr, priceUsd, purchased, unlocked } = session
+  const title = recordingTitle || t('recordings.video') + ' #' + recordingId
+  const free = priceInr === 0
+  const action = t(free ? 'recordings.unlock' : 'recordings.purchase')
+  return (
+    <li>
+      <h4>{title}</h4>
+      <div className="recording-card__action">
+        {purchased || unlocked ? (
+          <>
+            <strong className="recording-card__owned">✓ {t(purchased ? 'recordings.owned' : 'recordings.free')}</strong>
+            <Link className="recordings-cta" to={'/class-recordings?classId=' + course.classId + '&recordingId=' + recordingId}
+              aria-label={t('recordings.play') + ' ' + title}>▶ {t('recordings.play')}</Link>
+          </>
+        ) : course.available ? (
+          <>
+            <strong>{free ? t('recordings.free') : formatPaymentAmount(priceInr / 100, 'INR')}
+              {priceUsd && <small>{formatPaymentAmount(priceUsd / 100, 'USD')} USD</small>}
+            </strong>
+            <button className="recordings-cta" type="button" onClick={() => onSelect({ ...course, ...session })}
+              aria-haspopup="dialog" aria-label={action + ' ' + title}>{action}</button>
+          </>
+        ) : <small>{t('recordings.unavailable')}</small>}
+      </div>
+    </li>
+  )
+}
+
 function ClassCard({ course, onSelect }) {
   const { language, t } = useLanguage()
   const title = language === 'ta' && course.classTitleTa ? course.classTitleTa : course.classTitle
-  const playable = course.purchased || course.unlocked
-  const free = course.priceInr === 0
   const [broken, setBroken] = useState(false)
   const poster = !broken && course.poster
-  const count = course.titles.length
+  const count = course.sessions.length
 
   return (
     <article className="recordings-panel recording-card">
@@ -23,32 +62,12 @@ function ClassCard({ course, onSelect }) {
       </div>
       <div className="recording-card__body">
         <h3>{title}</h3>
+        <ViewingDeadline date={course.deleteAt} />
         <ol>
-          {course.titles.map((name, index) => (
-            <li key={index}><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-              {name || t('recordings.video') + ' ' + (index + 1)}
-            </li>
+          {course.sessions.map(session => (
+            <Session key={session.recordingId} course={course} session={session} onSelect={onSelect} />
           ))}
         </ol>
-        <div className="recording-card__action">
-          {playable ? (
-            <>
-              <strong className="recording-card__owned">✓ {t(course.purchased ? 'recordings.owned' : 'recordings.free')}</strong>
-              <Link className="recordings-cta" to={'/class-recordings?classId=' + course.classId}
-                aria-label={t('recordings.play') + ' ' + title}>▶ {t('recordings.play')}</Link>
-            </>
-          ) : course.available ? (
-            <>
-              <strong>{free ? t('recordings.free') : formatPaymentAmount(course.priceInr / 100, 'INR')}
-                {course.priceUsd && <small>{formatPaymentAmount(course.priceUsd / 100, 'USD')} USD</small>}
-              </strong>
-              <button className="recordings-cta" type="button" onClick={() => onSelect(course)}
-                aria-haspopup="dialog" aria-label={t(free ? 'recordings.unlock' : 'recordings.purchase') + ' ' + title}>
-                {t(free ? 'recordings.unlock' : 'recordings.purchase')}
-              </button>
-            </>
-          ) : <small>{t('recordings.unavailable')}</small>}
-        </div>
       </div>
     </article>
   )

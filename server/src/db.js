@@ -410,6 +410,10 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS class_recordings_class_idx ON class_recordings (class_id, created_at DESC);
+    ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS price_inr INTEGER CHECK (price_inr >= 0);
+    ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS price_usd INTEGER CHECK (price_usd >= 100);
+    ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS recordings_delete_at TIMESTAMPTZ;
+    CREATE TABLE IF NOT EXISTS recording_file_deletions (file_name TEXT PRIMARY KEY);
 
     CREATE TABLE IF NOT EXISTS recording_offers (
       class_id BIGINT PRIMARY KEY REFERENCES upcoming_classes(id) ON DELETE RESTRICT,
@@ -433,6 +437,13 @@ export async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS recording_orders_user_idx ON recording_orders (user_id, class_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS recording_orders_class_idx ON recording_orders (class_id, created_at DESC);
+    -- Keep receipts after video deletion. Freeze old class passes at migration so they never grant future uploads.
+    ALTER TABLE recording_orders ADD COLUMN IF NOT EXISTS recording_id BIGINT;
+    ALTER TABLE recording_orders ADD COLUMN IF NOT EXISTS recording_title TEXT;
+    ALTER TABLE recording_orders ADD COLUMN IF NOT EXISTS legacy_recording_ids BIGINT[];
+    UPDATE recording_orders p SET legacy_recording_ids = ARRAY(
+      SELECT v.id FROM class_recordings v WHERE v.class_id = p.class_id
+    ) WHERE recording_id IS NULL AND legacy_recording_ids IS NULL;
 
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);

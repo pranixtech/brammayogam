@@ -7,6 +7,12 @@ function reject(message, statusCode = 409) {
   throw Object.assign(new Error(message), { statusCode })
 }
 
+// SQL aliases: c = class, o = offer, v = video, p = order.
+export const activePlaylist = '(c.recordings_delete_at IS NULL OR c.recordings_delete_at > NOW())'
+export const coversVideo = 'p.class_id = v.class_id AND (p.recording_id = v.id OR v.id = ANY(p.legacy_recording_ids))'
+export const sessionInr = 'COALESCE(v.price_inr, o.price_inr)'
+export const sessionUsd = 'CASE WHEN v.price_inr IS NULL THEN o.price_usd ELSE v.price_usd END'
+
 // Both signed webhooks and authenticated checkout recovery use the original order amount.
 // Never depend on the current price or code to record money that was already captured.
 export async function captureRecordingPayment(db, payment) {
@@ -48,7 +54,8 @@ export async function confirmRecordingPayment(userId, body) {
 }
 
 export async function startRecordingPayment(userId, accessId, body) {
-  const { classId, currency, amount } = body ?? {}
+  const { classId, recordingId, currency, amount, deleteAt = null } = body ?? {}
+  if (typeof recordingId !== 'string' || !/^[1-9]\d{0,18}$/.test(recordingId)) reject('Select a session.', 400)
   if (!['INR', 'USD'].includes(currency) || !Number.isSafeInteger(amount)) reject('Choose a valid price.', 400)
   const db = await pool.connect()
   try {
@@ -56,32 +63,39 @@ export async function startRecordingPayment(userId, accessId, body) {
     // Serialize checkout attempts for one user so double clicks reuse the same order.
     await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['recordings:' + userId])
     const { rows: [offer] } = await db.query(
-      `SELECT o.*, u.full_name, u.email, u.phone FROM recording_offers o CROSS JOIN user_accounts u
+      `SELECT o.class_id, v.title, ${sessionInr} AS price_inr, ${sessionUsd} AS price_usd,
+              c.recordings_delete_at, u.full_name, u.email, u.phone
+       FROM recording_offers o JOIN upcoming_classes c ON c.id = o.class_id
+       JOIN class_recordings v ON v.class_id = c.id CROSS JOIN user_accounts u
        WHERE o.access_id = $1 AND u.id = $2 AND o.expires_at > NOW()
-       AND EXISTS (SELECT 1 FROM class_recordings v WHERE v.class_id = o.class_id)`, [accessId, userId],
+         AND v.id::text = $3 AND ${activePlaylist}
+       FOR SHARE OF c, o, v`, [accessId, userId, recordingId],
     )
     if (!offer || offer.class_id !== classId) reject('Class access changed. Enter the current class code.', 403)
+    if ((offer.recordings_delete_at?.toISOString() ?? null) !== deleteAt) reject('The viewing period changed. Refresh before paying.')
     const price = currency === 'USD' ? offer.price_usd : offer.price_inr
-    if (!price || price !== amount) reject('The class price changed. Enter the code again for the latest price.')
+    if (!price || price !== amount) reject('The session price changed. Enter the code again for the latest price.')
     const { rows: [previous] } = await db.query(
-      `SELECT * FROM recording_orders WHERE user_id = $1 AND class_id = $2
-       ORDER BY paid_at DESC NULLS LAST, created_at DESC LIMIT 1`, [userId, classId],
+      `SELECT p.* FROM recording_orders p JOIN class_recordings v ON ${coversVideo}
+       WHERE p.user_id = $1 AND p.class_id = $2 AND v.id = $3
+       ORDER BY p.paid_at DESC NULLS LAST, p.created_at DESC LIMIT 1`, [userId, classId, recordingId],
     )
     if (previous && await reconcile(db, previous)) {
       await db.query('COMMIT')
       return { paid: true }
     }
     let orderId = previous?.order_id
-    if (!previous || previous.currency !== currency || previous.amount !== price) {
+    if (!previous?.recording_id || previous.currency !== currency || previous.amount !== price) {
       const order = await createRazorpayOrder({
         amount: price, currency, receipt: 'rec_' + randomUUID(),
-        notes: { purpose: 'class_recordings', class_id: classId, account_id: String(userId) },
+        notes: { purpose: 'class_recordings', class_id: classId, recording_id: recordingId, account_id: String(userId) },
       })
       if (!order.id || order.amount !== price || order.currency !== currency) reject('Invalid Razorpay order.', 502)
       orderId = order.id
       await db.query(
-        'INSERT INTO recording_orders (order_id, user_id, class_id, amount, currency) VALUES ($1,$2,$3,$4,$5)',
-        [orderId, userId, classId, price, currency],
+        `INSERT INTO recording_orders (order_id, user_id, class_id, amount, currency, recording_id, recording_title)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [orderId, userId, classId, price, currency, recordingId, offer.title],
       )
     }
     await db.query('COMMIT')
