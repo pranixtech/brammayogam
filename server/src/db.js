@@ -420,21 +420,27 @@ export async function initializeDatabase() {
       code TEXT NOT NULL UNIQUE,
       access_id UUID NOT NULL UNIQUE,
       expires_at TIMESTAMPTZ NOT NULL,
-      price_inr INTEGER NOT NULL CHECK (price_inr >= 0),
+      price_inr INTEGER CHECK (price_inr >= 0),
       price_usd INTEGER CHECK (price_usd IS NULL OR (price_usd >= 100 AND price_inr > 0))
     );
     ALTER TABLE recording_offers ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
+    -- Keep inherited session prices (including free access) when codes are renewed.
+    ALTER TABLE recording_offers ALTER COLUMN price_inr DROP NOT NULL;
+    UPDATE class_recordings v SET price_inr = o.price_inr
+      FROM recording_offers o WHERE v.class_id = o.class_id AND v.price_inr IS NULL AND o.price_inr IS NOT NULL;
     CREATE TABLE IF NOT EXISTS recording_orders (
       order_id TEXT PRIMARY KEY,
       class_id BIGINT NOT NULL REFERENCES upcoming_classes(id) ON DELETE RESTRICT,
       user_id BIGINT NOT NULL REFERENCES user_accounts(id) ON DELETE RESTRICT,
       amount INTEGER NOT NULL CHECK (amount > 0),
-      currency TEXT NOT NULL CHECK (currency IN ('INR','USD')),
+      currency TEXT NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
       payment_id TEXT UNIQUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       paid_at TIMESTAMPTZ,
       CHECK ((payment_id IS NULL) = (paid_at IS NULL))
     );
+    ALTER TABLE recording_orders DROP CONSTRAINT IF EXISTS recording_orders_currency_check;
+    ALTER TABLE recording_orders ADD CONSTRAINT recording_orders_currency_check CHECK (currency ~ '^[A-Z]{3}$');
     CREATE INDEX IF NOT EXISTS recording_orders_user_idx ON recording_orders (user_id, class_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS recording_orders_class_idx ON recording_orders (class_id, created_at DESC);
     -- Keep receipts after video deletion. Freeze old class passes at migration so they never grant future uploads.

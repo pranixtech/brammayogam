@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { PaymentCurrencyChoice } from '../components/PaymentCurrencyChoice'
+import { RegistrationPrice } from '../components/payments/RegistrationPrice'
+import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
+import { useRecordingProgress } from '../utils/recordingProgress'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
 import { RecordingCatalog, ViewingDeadline } from '../components/RecordingCatalog'
 import { useLanguage } from '../i18n/useLanguage'
@@ -81,6 +83,18 @@ function CodeForm({ course, onClose }) {
       <h2 id="recording-code-title">{language === 'ta' && course.classTitleTa ? course.classTitleTa : course.classTitle}</h2>
       <strong>{sessionTitle(course, t)}</strong>
       <ViewingDeadline date={course.deleteAt} />
+      {!course.viewer && course.priceInr > 0 && (
+        <p><Link to={'/login?returnTo=' + encodeURIComponent(root + sessionLink(course))}>{t('recordings.buyerLogin')} →</Link></p>
+      )}
+      {!course.available && (
+        <p className="recording-renewal">
+          {t('recordings.needsCode')}{' '}
+          <a target="_blank" rel="noreferrer" href={'https://wa.me/919514313331?text=' +
+            encodeURIComponent(t('recordings.requestMessage') + ' ' + course.classTitle + ' · ' + sessionTitle(course, t))}>
+            {t('recordings.requestCode')} ↗
+          </a>
+        </p>
+      )}
       <form onSubmit={enter}>
         <label className="recordings-field">{t('recordings.enter')}
           <input name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={32}
@@ -101,7 +115,6 @@ function MemberView({ history, purchase, classId, recordingId }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [currency, setCurrency] = useState('INR')
   const [pending, setPending] = useState('')
   const title = (item) => language === 'ta' && item.classTitleTa ? item.classTitleTa : item.classTitle
   const query = purchase ? '?purchase=' + encodeURIComponent(purchase) : sessionLink({ classId, recordingId })
@@ -121,7 +134,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
   }, [history, navigate, query, t])
 
   const course = data?.course
-  const amount = currency === 'USD' ? course?.priceUsd : course?.priceInr
+  const price = useRegistrationPrice(data?.recordings?.length === 0 ? course?.country : '', (course?.priceInr ?? 0) / 100)
   async function pay(orderId) {
     setBusy(true)
     setError('')
@@ -129,9 +142,12 @@ function MemberView({ history, purchase, classId, recordingId }) {
       let confirmation = { orderId }
       if (!orderId) {
         await loadRazorpayCheckout()
-        const order = await post('/order', { classId: course.classId, recordingId: course.recordingId, deleteAt: course.deleteAt, amount, currency })
+        const order = await post('/order', {
+          classId: course.classId, recordingId: course.recordingId, deleteAt: course.deleteAt,
+          ...price.orderFields, amount: price.orderFields.expectedAmount,
+        })
         if (order.paid) {
-          navigate(purchases)
+          navigate(purchaseLink(order.orderId), { replace: true })
           return
         }
         setPending(order.orderId)
@@ -161,7 +177,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
           <div><strong>{sessionTitle(order, t)}</strong><small>{title(order)}</small>
             {order.available && <ViewingDeadline date={order.deleteAt} />}
             <small>{order.orderId}</small><small>{order.paymentId}</small></div>
-          <div><strong>{formatPaymentAmount(order.amount / 100, order.currency)} · {t(order.paidAt ? 'recordings.paid' : 'recordings.pending')}</strong>
+          <div><strong>{formatPaymentAmount(order.feeAmount ?? order.amount / 100, order.currency)} · {t(order.paidAt ? 'recordings.paid' : 'recordings.pending')}</strong>
             <small>{new Date(order.paidAt || order.createdAt).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN')}</small></div>
           {order.paidAt ? (order.available ? <Link to={purchaseLink(order.orderId)}>{t('recordings.watch')} →</Link>
             : <small>{t('recordings.removed')}</small>)
@@ -178,15 +194,16 @@ function MemberView({ history, purchase, classId, recordingId }) {
       <h2>{sessionTitle(course, t)}</h2>
       <ViewingDeadline date={course.deleteAt} />
       <p>{t('recordings.ownership')}</p>
-      <small>{t('recordings.expires')} · {new Date(course.expiresAt).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN')}</small>
+      {course.returningBuyer ? <small className="recording-card__owned">{t('recordings.returning')}</small> : (
+        <small>{t('recordings.expires')} · {new Date(course.expiresAt).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN')}</small>
+      )}
       <fieldset disabled={busy}>
-        <PaymentCurrencyChoice currency={currency} onChange={setCurrency} feeInr={course.priceInr / 100}
-          feeUsd={course.priceUsd / 100} language={language} />
+        <RegistrationPrice price={price} disabled={busy} />
         {error && <p role="alert">{error}</p>}
-        <button type="button" className="recordings-cta" onClick={() => pay()}>
-          {busy ? t('recordings.processing') : t('recordings.buy') + ' · ' + formatPaymentAmount(amount / 100, currency)}
+        <button type="button" className="recordings-cta" disabled={price.loading} onClick={() => pay()}>
+          {busy ? t('recordings.processing') : t('recordings.buy') + ' · ' + price.label}
         </button>
-        <PaymentMethods currency={currency} />
+        <PaymentMethods currency={price.currency} />
         {lastOrder && <button type="button" className="recordings-link" onClick={() => pay(lastOrder)}>{t('recordings.check')}</button>}
       </fieldset>
     </section>
@@ -198,12 +215,13 @@ function Player({ videos, name, viewer, deleteAt }) {
   const [selected, setSelected] = useState(0)
   const [playbackError, setPlaybackError] = useState(false)
   const current = videos[selected]
+  const videoRef = useRecordingProgress(viewer, current.id)
   const date = (video) => new Date(video.createdAt).toLocaleDateString(language === 'ta' ? 'ta-IN' : 'en-IN', { dateStyle: 'medium' })
   return (
     <div className="recordings-library">
       <article className="recordings-panel recordings-player">
         <div className="recordings-screen" onContextMenu={(event) => event.preventDefault()}>
-          <video key={current.id} src={api + '/' + current.id + '/video'} controls playsInline
+          <video key={current.id} ref={videoRef} src={api + '/' + current.id + '/video'} controls playsInline
             controlsList="nodownload noremoteplayback nofullscreen" disablePictureInPicture disableRemotePlayback preload="metadata"
             aria-label={current.title || name} onError={() => setPlaybackError(true)} />
           <span aria-hidden="true">Brahmam Foundation · #{viewer}</span>

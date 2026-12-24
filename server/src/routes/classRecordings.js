@@ -10,7 +10,10 @@ import { config } from '../config.js'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser, optionallyAuthenticateUser } from '../middleware/authenticateUser.js'
-import { activePlaylist, confirmRecordingPayment, coversVideo, sessionInr, sessionUsd, startRecordingPayment } from '../recordingPayments.js'
+import {
+  activePlaylist, canCheckout, confirmRecordingPayment, coversVideo, hasCode, returningBuyer, startRecordingPayment,
+} from '../recordingPayments.js'
+import { feeFromSubunits } from '../registrationCurrency.js'
 
 export const classRecordingsRouter = Router()
 const router = classRecordingsRouter
@@ -85,19 +88,22 @@ router.post('/class-recordings/access', codeLimit, async (req, res) => {
   res.sendStatus(204)
 })
 
+function withFee(order) {
+  return { ...order, feeAmount: feeFromSubunits(order.amount, order.currency) }
+}
+
 const orderFields = `p.order_id AS "orderId", p.payment_id AS "paymentId", p.amount, p.currency,
   p.recording_id AS "recordingId", p.recording_title AS "recordingTitle",
   p.created_at AS "createdAt", p.paid_at AS "paidAt"`
 const classFields = `c.id AS "classId", c.title AS "classTitle", c.translations->'ta'->>'title' AS "classTitleTa",
   c.recordings_delete_at AS "deleteAt"`
 const videoFields = `v.id AS "recordingId", v.title AS "recordingTitle",
-  ${sessionInr} AS "priceInr", ${sessionUsd} AS "priceUsd"`
+  v.price_inr AS "priceInr"`
 const videoJoins = `FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
   LEFT JOIN recording_offers o ON o.class_id = c.id`
 const paid = `EXISTS (SELECT 1 FROM recording_orders p WHERE ${coversVideo}
   AND p.user_id = $1 AND p.paid_at IS NOT NULL)`
-const hasCode = 'o.access_id = $2 AND o.expires_at > NOW()'
-const free = `(${hasCode} AND ${sessionInr} = 0)`
+const free = `(${hasCode} AND v.price_inr = 0)`
 
 // Public metadata only. Never include access credentials, playback URLs or payment identifiers.
 router.get('/class-recordings/catalog', optionallyAuthenticateUser, async (req, res) => {
@@ -105,16 +111,17 @@ router.get('/class-recordings/catalog', optionallyAuthenticateUser, async (req, 
     `SELECT ${classFields}, COALESCE(o.category, '') AS category,
             CASE WHEN c.deleted_at IS NULL THEN '/uploads/' || c.file_name END AS poster,
             ${videoFields}, COALESCE(o.expires_at > NOW(), false) AS available,
+            COALESCE(${hasCode}, false) AS authorized, ${returningBuyer} AS "returningBuyer",
             ${paid} AS purchased, COALESCE($1::bigint IS NOT NULL AND ${free}, false) AS unlocked
      ${videoJoins} WHERE ${activePlaylist}
      ORDER BY v.created_at DESC, v.id DESC`, [req.user?.id ?? null, accessId(req)],
   )
   const classes = new Map()
-  for (const { recordingId, recordingTitle, priceInr, priceUsd, purchased, unlocked, ...course } of rows) {
+  for (const { recordingId, recordingTitle, priceInr, purchased, unlocked, ...course } of rows) {
     if (!classes.has(course.classId)) classes.set(course.classId, { ...course, sessions: [] })
-    classes.get(course.classId).sessions.push({ recordingId, recordingTitle, priceInr, priceUsd, purchased, unlocked })
+    classes.get(course.classId).sessions.push({ recordingId, recordingTitle, priceInr, purchased, unlocked })
   }
-  res.json({ classes: [...classes.values()] })
+  res.json({ classes: [...classes.values()], viewer: req.user?.id ? String(req.user.id) : null })
 })
 
 router.get('/class-recordings/purchases', authenticateUser, async (req, res) => {
@@ -124,7 +131,7 @@ router.get('/class-recordings/purchases', authenticateUser, async (req, res) => 
      FROM recording_orders p JOIN upcoming_classes c ON c.id = p.class_id
      WHERE p.user_id = $1 ORDER BY p.created_at DESC`, [req.user.id],
   )
-  res.json({ orders: rows })
+  res.json({ orders: rows.map(withFee) })
 })
 
 // Only a historical class pass can return multiple videos. A code alone opens checkout for paid sessions.
@@ -133,12 +140,13 @@ router.get('/class-recordings', authenticateUser, async (req, res) => {
   if (!purchase && (!classId || !recordingId)) return res.status(403).json({ message: 'Choose a session.' })
   const { rows } = await pool.query(
     `SELECT ${classFields}, ${videoFields}, v.created_at AS "createdAt", o.expires_at AS "expiresAt",
-            (${paid} OR ${free}) AS playable,
+            (${paid} OR ${free}) AS playable, ${returningBuyer} AS "returningBuyer",
+            (SELECT country FROM user_accounts WHERE id = $1) AS country,
             (SELECT p.order_id FROM recording_orders p WHERE p.user_id = $1 AND p.recording_id = v.id
              ORDER BY p.created_at DESC LIMIT 1) AS "orderId"
      ${videoJoins}
      WHERE ${activePlaylist} AND (
-       ($3::text IS NULL AND c.id::text = $4 AND v.id::text = $5 AND (${hasCode} OR ${paid}))
+       ($3::text IS NULL AND c.id::text = $4 AND v.id::text = $5 AND (${canCheckout} OR ${free} OR ${paid}))
        OR EXISTS (SELECT 1 FROM recording_orders p WHERE p.order_id = $3 AND p.user_id = $1
                   AND p.paid_at IS NOT NULL AND ${coversVideo})
      ) ORDER BY v.created_at DESC, v.id DESC`,
@@ -186,7 +194,7 @@ router.get(classPath, async (req, res) => {
   const { rows: [course] } = await pool.query('SELECT recordings_delete_at AS "deleteAt" FROM upcoming_classes WHERE id = $1', params)
   if (!course) return res.status(404).json({ message: 'Class not found.' })
   const { rows: [offer] } = await pool.query(
-    `SELECT code, category, expires_at AS "expiresAt", price_inr AS "priceInr", price_usd AS "priceUsd"
+    `SELECT code, category, expires_at AS "expiresAt"
      FROM recording_offers WHERE class_id = $1`, params,
   )
   const { rows: orders } = await pool.query(
@@ -195,38 +203,31 @@ router.get(classPath, async (req, res) => {
      WHERE p.class_id = $1 ORDER BY p.created_at DESC`, params,
   )
   const recordings = await pool.query(
-    `SELECT id, title, price_inr AS "priceInr", price_usd AS "priceUsd", created_at AS "createdAt" FROM class_recordings
+    `SELECT id, title, price_inr AS "priceInr", created_at AS "createdAt" FROM class_recordings
      WHERE class_id = $1 ORDER BY created_at DESC, id DESC`, params,
   )
-  res.json({ deleteAt: course.deleteAt, offer: offer || null, orders, recordings: recordings.rows })
+  res.json({ deleteAt: course.deleteAt, offer: offer || null, orders: orders.map(withFee), recordings: recordings.rows })
 })
 
-function validPrice(value) {
-  return Number.isSafeInteger(value) && value >= 100 && value <= 100000000
-}
-
 router.put(classPath + '/access', async (req, res) => {
-  const { priceInr, priceUsd = null, expiresAt, regenerate = false } = req.body ?? {}
+  const { expiresAt, regenerate = false } = req.body ?? {}
   const category = req.body?.category
   if (category !== undefined && (typeof category !== 'string' || category.length > 60)) {
     return res.status(400).json({ message: 'Use a category up to 60 characters.' })
-  }
-  if ((priceInr !== 0 && !validPrice(priceInr)) || (priceUsd !== null && (!priceInr || !validPrice(priceUsd)))) {
-    return res.status(400).json({ message: 'Use 0 for free access, or a price from 1 to 1,000,000 per currency.' })
   }
   if (typeof regenerate !== 'boolean' || typeof expiresAt !== 'string' || !(Date.parse(expiresAt) > Date.now())) {
     return res.status(400).json({ message: 'Choose a future expiry date and time.' })
   }
   const { rows: [offer] } = await pool.query(
-    `INSERT INTO recording_offers (class_id, code, access_id, expires_at, price_inr, price_usd, category)
-     SELECT id, $2, $3, $4, $5, $6, COALESCE($8, '') FROM upcoming_classes WHERE id = $1
+    `INSERT INTO recording_offers (class_id, code, access_id, expires_at, category)
+     SELECT id, $2, $3, $4, COALESCE($6, '') FROM upcoming_classes WHERE id = $1
      ON CONFLICT (class_id) DO UPDATE SET
-       category = COALESCE($8, recording_offers.category),
-       code = CASE WHEN $7 THEN EXCLUDED.code ELSE recording_offers.code END,
-       access_id = CASE WHEN $7 THEN EXCLUDED.access_id ELSE recording_offers.access_id END,
-       expires_at = EXCLUDED.expires_at, price_inr = EXCLUDED.price_inr, price_usd = EXCLUDED.price_usd
-     RETURNING code, category, expires_at AS "expiresAt", price_inr AS "priceInr", price_usd AS "priceUsd"`,
-    [req.params.classId, randomBytes(8).toString('hex').toUpperCase(), randomUUID(), new Date(expiresAt), priceInr, priceUsd, regenerate,
+       category = COALESCE($6, recording_offers.category),
+       code = CASE WHEN $5 THEN EXCLUDED.code ELSE recording_offers.code END,
+       access_id = CASE WHEN $5 THEN EXCLUDED.access_id ELSE recording_offers.access_id END,
+       expires_at = EXCLUDED.expires_at
+     RETURNING code, category, expires_at AS "expiresAt"`,
+    [req.params.classId, randomBytes(8).toString('hex').toUpperCase(), randomUUID(), new Date(expiresAt), regenerate,
       category?.trim().replace(/\s+/g, ' ') ?? null],
   )
   if (!offer) return res.status(404).json({ message: 'Class not found.' })
@@ -249,20 +250,19 @@ router.put(classPath + '/schedule', async (req, res) => {
   res.json(course)
 })
 
-function readPrices(body) {
-  const inr = body.priceInr == null ? null : Number(body.priceInr)
-  const usd = body.priceUsd == null ? null : Number(body.priceUsd)
-  if ((inr !== null && !validPrice(inr)) || (usd !== null && (!inr || !validPrice(usd)))) return null
-  return [inr, usd]
+// Multipart fields arrive as strings. Only an explicit zero grants free access.
+function readPrice(value) {
+  const amount = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+  return Number.isSafeInteger(amount) && (amount === 0 || (amount >= 100 && amount <= 100_000_000)) ? amount : null
 }
 
 router.put(classPath + '/sessions/:recordingId/price', async (req, res) => {
-  const prices = readPrices(req.body || {})
-  if (!prices || req.body?.priceInr === undefined) return res.status(400).json({ message: 'Choose a valid session price.' })
+  const price = readPrice(req.body?.priceInr)
+  if (price === null) return res.status(400).json({ message: 'Choose a valid session price.' })
   const { rows: [recording] } = await pool.query(
-    `UPDATE class_recordings SET price_inr = $3, price_usd = $4 WHERE class_id = $1 AND id = $2
-     RETURNING id, title, price_inr AS "priceInr", price_usd AS "priceUsd", created_at AS "createdAt"`,
-    [req.params.classId, req.params.recordingId, ...prices],
+    `UPDATE class_recordings SET price_inr = $3, price_usd = NULL WHERE class_id = $1 AND id = $2
+     RETURNING id, title, price_inr AS "priceInr", created_at AS "createdAt"`,
+    [req.params.classId, req.params.recordingId, price],
   )
   if (!recording) return res.status(404).json({ message: 'Session not found.' })
   res.json({ recording })
@@ -275,22 +275,22 @@ router.post(classPath, upload, async (req, res) => {
   try {
     const title = String(req.body.title ?? '').trim()
     if (title.length > 160) return res.status(400).json({ message: 'Keep the title under 161 characters.' })
-    const prices = readPrices(req.body)
-    if (!prices) return res.status(400).json({ message: 'Choose a valid session price.' })
+    const price = readPrice(req.body.priceInr)
+    if (price === null) return res.status(400).json({ message: 'Choose a valid session price.' })
     const date = req.body.deleteAt ?? null
     if (!validSchedule(date)) return res.status(400).json({ message: 'Choose a future deletion date.' })
     if (!(await isVideo(file))) return res.status(400).json({ message: 'Choose a valid MP4 or WebM file with a video track.' })
     const { rows } = await pool.query(
       `WITH playlist AS (
-         UPDATE upcoming_classes c SET recordings_delete_at = COALESCE($6::timestamptz, recordings_delete_at)
-         WHERE c.id = $1 AND ${activePlaylist} AND ($6::timestamptz IS NULL OR $6 > NOW())
+         UPDATE upcoming_classes c SET recordings_delete_at = COALESCE($5::timestamptz, recordings_delete_at)
+         WHERE c.id = $1 AND ${activePlaylist} AND ($5::timestamptz IS NULL OR $5 > NOW())
          RETURNING id, recordings_delete_at
        )
-       INSERT INTO class_recordings (class_id, title, file_name, price_inr, price_usd)
-       SELECT id, $2, $3, $4, $5 FROM playlist
-       RETURNING id, title, price_inr AS "priceInr", price_usd AS "priceUsd", created_at AS "createdAt",
+       INSERT INTO class_recordings (class_id, title, file_name, price_inr)
+       SELECT id, $2, $3, $4 FROM playlist
+       RETURNING id, title, price_inr AS "priceInr", created_at AS "createdAt",
                  (SELECT recordings_delete_at FROM playlist) AS "deleteAt"`,
-      [req.params.classId, title, file.filename, ...prices, date && new Date(date)],
+      [req.params.classId, title, file.filename, price, date && new Date(date)],
     )
     if (!rows.length) return res.status(409).json({ message: 'Playlist unavailable or deletion date passed. Refresh the class.' })
     saved = true

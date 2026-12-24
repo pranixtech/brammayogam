@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import fallback from '../assets/meditation-sunrise.png'
 import { useLanguage } from '../i18n/useLanguage'
 import { request } from '../services/apiClient'
+import { savedPosition } from '../utils/recordingProgress'
 import { formatPaymentAmount } from '../utils/paymentAmount'
 
 export function ViewingDeadline({ date }) {
@@ -16,37 +17,42 @@ export function ViewingDeadline({ date }) {
   )
 }
 
-function Session({ course, session, onSelect }) {
+function Session({ course, session, onSelect, viewer }) {
   const { t } = useLanguage()
-  const { recordingId, recordingTitle, priceInr, priceUsd, purchased, unlocked } = session
+  const { recordingId, recordingTitle, priceInr, purchased, unlocked } = session
   const title = recordingTitle || t('recordings.video') + ' #' + recordingId
+  const destination = '/class-recordings?classId=' + course.classId + '&recordingId=' + recordingId
+  const playable = purchased || unlocked
+  const play = t(playable && savedPosition(viewer, recordingId) ? 'recordings.resume' : 'recordings.play')
   const free = priceInr === 0
   const action = t(free ? 'recordings.unlock' : 'recordings.purchase')
   return (
     <li>
       <h4>{title}</h4>
       <div className="recording-card__action">
-        {purchased || unlocked ? (
+        {playable ? (
           <>
             <strong className="recording-card__owned">✓ {t(purchased ? 'recordings.owned' : 'recordings.free')}</strong>
-            <Link className="recordings-cta" to={'/class-recordings?classId=' + course.classId + '&recordingId=' + recordingId}
-              aria-label={t('recordings.play') + ' ' + title}>▶ {t('recordings.play')}</Link>
+            <Link className="recordings-cta recording-card__play" to={destination}
+              aria-label={play + ' ' + title}>▶ {play}</Link>
           </>
-        ) : course.available ? (
+        ) : priceInr != null ? (
           <>
-            <strong>{free ? t('recordings.free') : formatPaymentAmount(priceInr / 100, 'INR')}
-              {priceUsd && <small>{formatPaymentAmount(priceUsd / 100, 'USD')}</small>}
-            </strong>
-            <button className="recordings-cta" type="button" onClick={() => onSelect({ ...course, ...session })}
-              aria-haspopup="dialog" aria-label={action + ' ' + title}>{action}</button>
+            <strong>{free ? t('recordings.free') : formatPaymentAmount(priceInr / 100, 'INR')}</strong>
+            {course.authorized || (course.returningBuyer && !free) ? (
+              <Link className="recordings-cta" to={destination} aria-label={action + ' ' + title}>{action}</Link>
+            ) : (
+              <button className="recordings-cta" type="button" onClick={() => onSelect({ ...course, ...session, viewer })}
+                aria-haspopup="dialog" aria-label={action + ' ' + title}>{action}</button>
+            )}
           </>
-        ) : <small>{t('recordings.unavailable')}</small>}
+        ) : <small>{t('recordings.unpriced')}</small>}
       </div>
     </li>
   )
 }
 
-function ClassCard({ course, onSelect }) {
+function ClassCard({ course, onSelect, viewer }) {
   const { language, t } = useLanguage()
   const title = language === 'ta' && course.classTitleTa ? course.classTitleTa : course.classTitle
   const [broken, setBroken] = useState(false)
@@ -65,7 +71,7 @@ function ClassCard({ course, onSelect }) {
         <ViewingDeadline date={course.deleteAt} />
         <ol>
           {course.sessions.map(session => (
-            <Session key={session.recordingId} course={course} session={session} onSelect={onSelect} />
+            <Session key={session.recordingId} course={course} session={session} onSelect={onSelect} viewer={viewer} />
           ))}
         </ol>
       </div>
@@ -75,14 +81,15 @@ function ClassCard({ course, onSelect }) {
 
 export function RecordingCatalog({ onSelect }) {
   const { t } = useLanguage()
-  const [courses, setCourses] = useState(null)
+  const [catalog, setCatalog] = useState(null)
+  const courses = catalog?.classes
   const [failed, setFailed] = useState(false)
   const [filter, setFilter] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
     request('/api/class-recordings/catalog', { signal: controller.signal })
-      .then((data) => setCourses(data.classes))
+      .then(setCatalog)
       .catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [])
@@ -114,7 +121,7 @@ export function RecordingCatalog({ onSelect }) {
         <section key={key} className="recording-catalog__section">
           <h2>{group.name}</h2>
           <div className="recording-catalog__grid">
-            {group.classes.map((course) => <ClassCard key={course.classId} course={course} onSelect={onSelect} />)}
+            {group.classes.map((course) => <ClassCard key={course.classId} course={course} onSelect={onSelect} viewer={catalog.viewer} />)}
           </div>
         </section>
       ))}
