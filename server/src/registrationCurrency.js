@@ -15,6 +15,7 @@ for (const [digits, codes] of [
   for (const code of codes.split(/\s+/)) supported.set(code, digits)
 }
 export const supportsCurrency = code => supported.has(code)
+export const feeFromSubunits = (amount, currency) => amount / 10 ** (supported.get(currency) ?? 2)
 
 const hour = 3600000
 const maxAge = 7 * 24 * hour
@@ -66,10 +67,10 @@ export async function registrationQuote(country) {
 
 // Always derive the charge from the database fees. A client quote can only veto
 // an order when the selected country, base fee or converted total has changed.
-export async function priceRegistration(fees, country, body) {
+export async function priceRegistration(fees, country, body, maxPaise = 50_000_000) {
   const paise = fees.map(fee => Math.round(Number(fee) * 100))
   const total = paise.reduce((sum, value) => sum + value, 0)
-  if (paise.some(value => !Number.isSafeInteger(value) || value < 100) || !total || total > 50_000_000) {
+  if (paise.some(value => !Number.isSafeInteger(value) || value < 100) || !total || total > maxPaise) {
     throw Object.assign(new Error('The registration fee is unavailable. Please contact the administrator.'), { statusCode: 409 })
   }
   const currency = body.currency ?? 'INR'

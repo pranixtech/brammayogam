@@ -46,13 +46,6 @@
 .submission-status--success { background: #e8f4e7; color: #2e6630; }
 .submission-status--error { background: #fce8e3; color: #8b2f1e; }
 .submission-status--info { background: #eaf2fa; color: #24516c; }
-.payment-currency-choice { display: grid; gap: 10px; padding: 16px; border: 1px solid rgba(221, 153, 52, 0.35); border-radius: 8px; background: #fffdf8; }
-.payment-currency-choice__heading, .payment-currency-choice__note { margin: 0; }
-.payment-currency-choice__heading { color: var(--color-ink); font-size: 14px; font-weight: 700; }
-.payment-currency-choice__options { display: flex; gap: 10px; flex-wrap: wrap; }
-.payment-currency-choice__options label { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--color-line); border-radius: 6px; cursor: pointer; }
-.payment-currency-choice__options input { width: 18px; height: 18px; accent-color: var(--color-saffron); }
-.payment-currency-choice__note { color: var(--color-muted); font-size: 13px; line-height: 1.5; }
 .payment-status-button { justify-self: start; padding: 9px 0; border: 0; background: transparent; color: var(--color-wine); cursor: pointer; font: 700 13px var(--font-body); text-align: left; text-decoration: underline; }
 .payment-status-button:disabled { cursor: wait; opacity: .6; }
 

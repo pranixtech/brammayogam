@@ -42,7 +42,6 @@ function localDate(iso) {
 }
 
 function AccessSettings({ offer, busy, update, onCopy }) {
-  const [free, setFree] = useState(offer?.priceInr === 0)
   const code = offer?.code.match(/.{4}/g).join('-')
   const [now, setNow] = useState(Date.now)
   const expired = offer && Date.parse(offer.expiresAt) <= now
@@ -58,8 +57,6 @@ function AccessSettings({ offer, busy, update, onCopy }) {
     if (regenerate && !window.confirm('Replace this code? The old code will stop working. Paid access will continue.')) return
     update({
       category: values.get('category'),
-      priceInr: free ? 0 : Math.round(Number(values.get('priceInr')) * 100),
-      priceUsd: !free && values.get('priceUsd') ? Math.round(Number(values.get('priceUsd')) * 100) : null,
       expiresAt: new Date(values.get('expiresAt')).toISOString(), regenerate,
     })
   }
@@ -72,6 +69,7 @@ function AccessSettings({ offer, busy, update, onCopy }) {
           <small>{expired ? 'Expired' : 'Current class code'}</small>
           <strong>{code}</strong>
           <button className="recordings-link" type="button" onClick={() => onCopy(code)}>Copy code</button>
+          {expired && <small>To let first-time buyers in, choose a future expiry and save settings or generate a new code.</small>}
         </div>
       )}
       <form onSubmit={submit}>
@@ -81,23 +79,9 @@ function AccessSettings({ offer, busy, update, onCopy }) {
             <small>Use the same category name to group classes. The code works only for this class.</small>
           </label>
           <label className="recordings-field">Code expires ({Intl.DateTimeFormat().resolvedOptions().timeZone})
-            <input type="datetime-local" required name="expiresAt" defaultValue={localDate(offer?.expiresAt)} />
+            <input type="datetime-local" required name="expiresAt" min={localDate(now + 60000)} defaultValue={localDate(offer?.expiresAt)} />
           </label>
-          <label className="recordings-field">Default access per session
-            <select value={free ? 'free' : 'paid'} onChange={(event) => setFree(event.target.value === 'free')}>
-              <option value="paid">Separate session purchases · Razorpay</option>
-              <option value="free">Free until code expires</option>
-            </select>
-          </label>
-          {!free && <div className="recordings-prices">
-            <label className="recordings-field">Default per session (INR)
-              <input name="priceInr" type="number" min="1" max="1000000" step="0.01" required defaultValue={offer?.priceInr ? offer.priceInr / 100 : ''} />
-            </label>
-            <label className="recordings-field">USD (optional)
-              <input name="priceUsd" type="number" min="1" max="1000000" step="0.01" defaultValue={offer?.priceUsd ? offer.priceUsd / 100 : ''} />
-            </label>
-          </div>}
-          <p>Each payment unlocks one session. Session prices override these defaults. Code expiry leaves purchases accessible until the videos are deleted.</p>
+          <p>Each payment unlocks one session. Buyers can purchase more sessions in this class without another code, even after expiry. Purchased videos remain accessible until deleted.</p>
           <button className="admin-button admin-button--primary" type="submit">{offer ? 'Save settings' : 'Generate code'}</button>
           {offer && <button type="submit" value="rotate" className="recordings-link">Generate new code</button>}
         </fieldset>
@@ -123,7 +107,7 @@ function PaymentRecords({ orders, refresh, busy }) {
         <div key={order.orderId} className="recording-order">
           <div><strong>{order.name} · #{order.userId}</strong><small>{order.email} {order.phone}</small>
             <small>{order.recordingTitle || (order.recordingId ? 'Session #' + order.recordingId : 'Legacy class purchase')}</small></div>
-          <div><strong className={order.paidAt ? 'recordings-success' : ''}>{order.paidAt ? 'Paid' : 'Pending'} · {formatPaymentAmount(order.amount / 100, order.currency)}</strong>
+          <div><strong className={order.paidAt ? 'recordings-success' : ''}>{order.paidAt ? 'Paid' : 'Pending'} · {formatPaymentAmount(order.feeAmount ?? order.amount / 100, order.currency)}</strong>
             <small>{new Date(order.paidAt || order.createdAt).toLocaleString('en-IN')}</small></div>
           <div><small>Order · {order.orderId}</small>{order.paymentId && <small>Payment · {order.paymentId}</small>}</div>
         </div>
@@ -133,39 +117,28 @@ function PaymentRecords({ orders, refresh, busy }) {
 }
 
 function SessionPrice({ video }) {
-  const [custom, setCustom] = useState(video?.priceInr != null)
   return (
-    <div className="recordings-session-price">
-      <label><input type="checkbox" checked={custom} onChange={e => setCustom(e.target.checked)} />
-        Set a different price for this session
-      </label>
-      {custom && (
-        <div className="recordings-prices">
-          <label className="recordings-field">Session price (INR)
-            <input name="priceInr" type="number" min="1" max="1000000" step="0.01" required defaultValue={video?.priceInr / 100 || ''} />
-          </label>
-          <label className="recordings-field">USD (optional)
-            <input name="priceUsd" type="number" min="1" max="1000000" step="0.01" defaultValue={video?.priceUsd / 100 || ''} />
-          </label>
-        </div>
-      )}
-    </div>
+    <label className="recordings-field">Session price (INR)
+      <input
+        name="priceInr" type="number" min="0" max="1000000" step="0.01" required
+        defaultValue={video?.priceInr == null ? '' : video.priceInr / 100}
+        onInput={({ currentTarget: input }) => {
+          const amount = input.valueAsNumber
+          input.setCustomValidity(amount > 0 && amount < 1 ? 'Enter at least ₹1 or 0 for free access.' : '')
+        }}
+      />
+      <small>Enter ₹1 or more, or 0 for free access until the class code expires.</small>
+    </label>
   )
 }
 
-function prices(data) {
-  return {
-    priceInr: data.get('priceInr') ? Math.round(Number(data.get('priceInr')) * 100) : null,
-    priceUsd: data.get('priceUsd') ? Math.round(Number(data.get('priceUsd')) * 100) : null,
-  }
+function priceInPaise(data) {
+  return Math.round(Number(data.get('priceInr')) * 100)
 }
 
-function sessionPrice(video, offer) {
-  const price = video.priceInr == null ? offer : video
-  if (!price) return 'Set class access to start selling'
-  if (!price.priceInr) return 'Free'
-  return formatPaymentAmount(price.priceInr / 100, 'INR') +
-    (price.priceUsd ? ' · ' + formatPaymentAmount(price.priceUsd / 100, 'USD') : '')
+function sessionPrice(video) {
+  if (video.priceInr == null) return 'Price required'
+  return video.priceInr === 0 ? 'Free' : formatPaymentAmount(video.priceInr / 100, 'INR')
 }
 
 function RecordingManager({ course, busy, setBusy }) {
@@ -178,7 +151,6 @@ function RecordingManager({ course, busy, setBusy }) {
   const [uploading, setUploading] = useState(false)
   const [deleteAt, setDeleteAt] = useState(null)
   const [schedule, setSchedule] = useState('')
-  const [uploadKey, setUploadKey] = useState(0)
   const [preview, setPreview] = useState(null)
 
   useEffect(() => {
@@ -237,7 +209,7 @@ function RecordingManager({ course, busy, setBusy }) {
 
   function changePrice(event, video) {
     event.preventDefault()
-    const body = JSON.stringify(prices(new FormData(event.currentTarget)))
+    const body = JSON.stringify({ priceInr: priceInPaise(new FormData(event.currentTarget)) })
     const panel = event.currentTarget.closest('details')
     save(async () => {
       const { recording } = await request(path + '/sessions/' + video.id + '/price', {
@@ -262,15 +234,11 @@ function RecordingManager({ course, busy, setBusy }) {
       if (!confirmSchedule()) return
       body.set('deleteAt', new Date(schedule).toISOString())
     }
-    for (const [key, value] of Object.entries(prices(body))) {
-      if (value == null) body.delete(key)
-      else body.set(key, String(value))
-    }
+    body.set('priceInr', String(priceInPaise(body)))
     setUploading(true)
     save(async () => {
       const { recording, deleteAt: savedDate } = await request(path, { method: 'POST', body })
       showSchedule(savedDate)
-      setUploadKey(key => key + 1)
       setVideos((items) => [recording, ...items])
       form.reset()
       setMessage('Recording uploaded.')
@@ -312,7 +280,7 @@ function RecordingManager({ course, busy, setBusy }) {
       <div className="recordings-workspace">
         <div className="recordings-panel">
           <h2>Class videos</h2>
-          <p>Upload one video per session. Each uses the default price unless you set its own.</p>
+          <p>Upload one video per session and set its price in Indian rupees.</p>
           <section className="recordings-schedule">
             <strong>Automatic playlist deletion</strong>
             <small>{deleteAt ? 'Scheduled for ' + new Date(deleteAt).toLocaleString() : 'No deletion scheduled'}</small>
@@ -333,7 +301,7 @@ function RecordingManager({ course, busy, setBusy }) {
               <input name="video" type="file" accept="video/mp4,video/webm" required disabled={busy} />
               <small>MP4 or WebM · Up to 200 MB per video</small>
             </label>
-            <fieldset disabled={busy}><SessionPrice key={uploadKey} /></fieldset>
+            <fieldset disabled={busy}><SessionPrice /></fieldset>
             <button type="submit" className="admin-button admin-button--primary" disabled={busy}>
               {uploading ? 'Uploading…' : 'Upload video'}
             </button>
@@ -342,7 +310,7 @@ function RecordingManager({ course, busy, setBusy }) {
             <div className="recordings-file" key={video.id}>
               <strong>{video.title || 'Session #' + video.id}</strong>
               <details>
-                <summary>{sessionPrice(video, offer)} · {video.priceInr == null ? 'Default' : 'Custom'} · Edit price</summary>
+                <summary>{sessionPrice(video)} · Edit price</summary>
                 <form onSubmit={event => changePrice(event, video)}>
                   <fieldset disabled={busy}>
                     <SessionPrice video={video} />

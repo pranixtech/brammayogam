@@ -65,14 +65,17 @@ test('class recording access', async t => {
     assert.equal((await fetch(video, { headers: { cookie: cookie.split(';')[0] } })).status, 401)
   })
 
-  await t.test('only valid future expiries and prices can be saved', async t => {
+  await t.test('access codes require a future expiry and each session needs an explicit INR price', async t => {
     t.mock.method(pool, 'query', () => { throw new Error('Invalid input should be rejected before querying') })
-    const update = (body) => fetch(settings, {
+    const update = (url, body) => fetch(url, {
       method: 'PUT', headers: { cookie: cookie('admin'), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expiresAt: new Date(Date.now() + 60000), ...body }),
+      body: JSON.stringify(body),
     })
-    for (const body of [{ priceInr: -1 }, { priceInr: 0, priceUsd: 200 }, { priceInr: 100, expiresAt: '2020-01-01' }]) {
-      assert.equal((await update(body)).status, 400)
+    for (const expiresAt of [undefined, '2020-01-01', 'not a date']) {
+      assert.equal((await update(settings, { expiresAt })).status, 400)
+    }
+    for (const priceInr of [undefined, null, '', ' ', -1, 99, 100.5, 100000001]) {
+      assert.equal((await update(course + '/sessions/9/price', { priceInr })).status, 400)
     }
   })
 
@@ -87,7 +90,7 @@ test('class recording access', async t => {
       assert.match(sql, /p.paid_at IS NOT NULL/)
       assert.match(sql, /p.recording_id = v.id/)
       assert.match(sql, /o.access_id = \$2 AND o.expires_at > NOW/)
-      assert.match(sql, /COALESCE\(v.price_inr, o.price_inr\) = 0/)
+      assert.match(sql, /v\.price_inr = 0/)
       assert.match(sql, /recordings_delete_at > NOW/)
       assert.deepEqual(args, ['12', null, '9'])
       return { rows: paid ? [{ file_name: 'test.mp4' }] : [] }
