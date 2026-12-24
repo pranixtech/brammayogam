@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
+import rateLimit from 'express-rate-limit'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -9,6 +10,7 @@ import { config } from '../config.js'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser } from '../middleware/authenticateUser.js'
+import { confirmRecordingPayment, startRecordingPayment } from '../recordingPayments.js'
 
 export const classRecordingsRouter = Router()
 const router = classRecordingsRouter
@@ -46,28 +48,85 @@ function validateId(_req, res, next, id) {
   if (!/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) return res.sendStatus(404)
   next()
 }
-for (const key of ['classId', 'recordingId', 'registrationId']) router.param(key, validateId)
+for (const key of ['classId', 'recordingId']) router.param(key, validateId)
 
 router.use(['/class-recordings', '/admin/class-recordings'], (_req, res, next) => {
   res.set('Cache-Control', 'private, no-store')
   next()
 })
 
-const eligible = "payment_status IN ('VERIFIED', 'APPROVED')"
-const access = `EXISTS (
-  SELECT 1 FROM class_registrations r
-  WHERE r.class_id = v.class_id AND r.user_id = $1
-    AND r.attended_at IS NOT NULL AND r.${eligible}
-)`
+const codeLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false,
+  message: { message: 'Too many attempts. Please wait 15 minutes before trying again.' },
+})
+const cookieName = 'recording_access'
+function accessId(req) {
+  const id = req.cookies[cookieName]
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null
+}
+
+router.post('/class-recordings/access', codeLimit, async (req, res) => {
+  const code = String(req.body?.code ?? '').toUpperCase().replace(/[\s-]/g, '')
+  if (!/^[0-9A-F]{16}$/.test(code)) return res.status(400).json({ message: 'Invalid or expired class code.' })
+  const { rows: [offer] } = await pool.query(
+    `SELECT access_id, expires_at FROM recording_offers WHERE code = $1 AND expires_at > NOW()`, [code],
+  )
+  if (!offer) return res.status(400).json({ message: 'Invalid or expired class code.' })
+  // The shareable code never travels in a return URL or client-side storage.
+  res.cookie(cookieName, offer.access_id, {
+    path: '/api/class-recordings', httpOnly: true, sameSite: 'lax', secure: config.cookieSecure,
+    expires: offer.expires_at,
+  })
+  res.sendStatus(204)
+})
+
+const orderFields = `p.order_id AS "orderId", p.payment_id AS "paymentId", p.amount, p.currency,
+  p.created_at AS "createdAt", p.paid_at AS "paidAt"`
+const classFields = `c.id AS "classId", c.title AS "classTitle", c.translations->'ta'->>'title' AS "classTitleTa"`
+
+router.get('/class-recordings/purchases', authenticateUser, async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT ${orderFields}, ${classFields} FROM recording_orders p JOIN upcoming_classes c ON c.id = p.class_id
+     WHERE p.user_id = $1 ORDER BY p.created_at DESC`, [req.user.id],
+  )
+  res.json({ orders: rows })
+})
+
+// A captured purchase outlives price changes, class archiving and code expiry.
+const access = `EXISTS (SELECT 1 FROM recording_orders p WHERE p.class_id = v.class_id
+  AND p.user_id = $1 AND p.paid_at IS NOT NULL)
+  OR EXISTS (SELECT 1 FROM recording_offers o WHERE o.class_id = v.class_id
+  AND o.access_id = $2 AND o.price_inr = 0 AND o.expires_at > NOW())`
 
 router.get('/class-recordings', authenticateUser, async (req, res) => {
-  const { rows } = await pool.query(
-    `SELECT v.id, v.title, v.created_at AS "createdAt", c.title AS "classTitle",
-            c.translations->'ta'->>'title' AS "classTitleTa"
-     FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
-     WHERE ${access} ORDER BY v.created_at DESC, v.id DESC`, [req.user.id],
+  const purchase = req.query.purchase
+  const params = [req.user.id, accessId(req)]
+  const { rows: [course] } = await pool.query(
+    `SELECT ${classFields}, o.price_inr AS "priceInr", o.price_usd AS "priceUsd", o.expires_at AS "expiresAt",
+      (SELECT COUNT(*)::int FROM class_recordings v WHERE v.class_id = c.id) AS "videoCount",
+      (SELECT p.order_id FROM recording_orders p WHERE p.user_id = $1 AND p.class_id = c.id
+       ORDER BY p.paid_at DESC NULLS LAST, p.created_at DESC LIMIT 1) AS "orderId"
+     FROM upcoming_classes c LEFT JOIN recording_offers o ON o.class_id = c.id
+     WHERE ($3::text IS NULL AND o.access_id = $2 AND o.expires_at > NOW())
+        OR EXISTS (SELECT 1 FROM recording_orders p WHERE p.order_id = $3
+                   AND p.user_id = $1 AND p.class_id = c.id AND p.paid_at IS NOT NULL)`,
+    [...params, purchase == null ? null : String(purchase)],
   )
-  res.json({ recordings: rows })
+  if (!course) return res.status(403).json({ message: 'Enter a valid class code or select a paid order.' })
+  const { rows } = await pool.query(
+    `SELECT v.id, v.title, v.created_at AS "createdAt" FROM class_recordings v
+     WHERE v.class_id = $3 AND (${access}) ORDER BY v.created_at DESC, v.id DESC`,
+    [...params, course.classId],
+  )
+  res.json({ course, recordings: rows, viewer: String(req.user.id) })
+})
+
+router.post('/class-recordings/order', authenticateUser, async (req, res) => {
+  res.json(await startRecordingPayment(req.user.id, accessId(req), req.body))
+})
+
+router.post('/class-recordings/confirm', authenticateUser, async (req, res) => {
+  res.json(await confirmRecordingPayment(req.user.id, req.body))
 })
 
 function stream(res, row) {
@@ -78,8 +137,8 @@ function stream(res, row) {
 
 router.get('/class-recordings/:recordingId/video', authenticateUser, async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT v.file_name FROM class_recordings v WHERE v.id = $2 AND ${access}`,
-    [req.user.id, req.params.recordingId],
+    `SELECT v.file_name FROM class_recordings v WHERE v.id = $3 AND (${access})`,
+    [req.user.id, accessId(req), req.params.recordingId],
   )
   stream(res, rows[0])
 })
@@ -96,28 +155,46 @@ router.get('/admin/class-recordings', async (_req, res) => {
 const classPath = '/admin/class-recordings/classes/:classId'
 router.get(classPath, async (req, res) => {
   const params = [req.params.classId]
-  const registrations = await pool.query(
-    `SELECT id, full_name AS name, phone, payer_name AS "payerName", attendee_relation AS relation,
-            user_id AS "accountId", attended_at IS NOT NULL AS attended
-     FROM class_registrations WHERE class_id = $1 AND ${eligible} ORDER BY full_name, id`, params,
+  const { rows: [offer] } = await pool.query(
+    `SELECT code, expires_at AS "expiresAt", price_inr AS "priceInr", price_usd AS "priceUsd"
+     FROM recording_offers WHERE class_id = $1`, params,
+  )
+  const { rows: orders } = await pool.query(
+    `SELECT ${orderFields}, u.full_name AS name, u.email, u.phone, u.id AS "userId"
+     FROM recording_orders p JOIN user_accounts u ON u.id = p.user_id
+     WHERE p.class_id = $1 ORDER BY p.created_at DESC`, params,
   )
   const recordings = await pool.query(
     `SELECT id, title, created_at AS "createdAt" FROM class_recordings
      WHERE class_id = $1 ORDER BY created_at DESC, id DESC`, params,
   )
-  res.json({ registrations: registrations.rows, recordings: recordings.rows })
+  res.json({ offer: offer || null, orders, recordings: recordings.rows })
 })
 
-router.patch(classPath + '/attendance/:registrationId', async (req, res) => {
-  const attended = req.body?.attended
-  if (typeof attended !== 'boolean') return res.status(400).json({ message: 'Choose an attendance status.' })
-  const { rowCount } = await pool.query(
-    `UPDATE class_registrations SET attended_at = CASE WHEN $3 THEN COALESCE(attended_at, NOW()) ELSE NULL END
-     WHERE id = $1 AND class_id = $2 AND user_id IS NOT NULL AND ${eligible}`,
-    [req.params.registrationId, req.params.classId, attended],
+function validPrice(value) {
+  return Number.isSafeInteger(value) && value >= 100 && value <= 100000000
+}
+
+router.put(classPath + '/access', async (req, res) => {
+  const { priceInr, priceUsd = null, expiresAt, regenerate = false } = req.body ?? {}
+  if ((priceInr !== 0 && !validPrice(priceInr)) || (priceUsd !== null && (!priceInr || !validPrice(priceUsd)))) {
+    return res.status(400).json({ message: 'Use 0 for free access, or a price from 1 to 1,000,000 per currency.' })
+  }
+  if (typeof regenerate !== 'boolean' || typeof expiresAt !== 'string' || !(Date.parse(expiresAt) > Date.now())) {
+    return res.status(400).json({ message: 'Choose a future expiry date and time.' })
+  }
+  const { rows: [offer] } = await pool.query(
+    `INSERT INTO recording_offers (class_id, code, access_id, expires_at, price_inr, price_usd)
+     SELECT id, $2, $3, $4, $5, $6 FROM upcoming_classes WHERE id = $1
+     ON CONFLICT (class_id) DO UPDATE SET
+       code = CASE WHEN $7 THEN EXCLUDED.code ELSE recording_offers.code END,
+       access_id = CASE WHEN $7 THEN EXCLUDED.access_id ELSE recording_offers.access_id END,
+       expires_at = EXCLUDED.expires_at, price_inr = EXCLUDED.price_inr, price_usd = EXCLUDED.price_usd
+     RETURNING code, expires_at AS "expiresAt", price_inr AS "priceInr", price_usd AS "priceUsd"`,
+    [req.params.classId, randomBytes(8).toString('hex').toUpperCase(), randomUUID(), new Date(expiresAt), priceInr, priceUsd, regenerate],
   )
-  if (!rowCount) return res.status(404).json({ message: 'This registration is no longer eligible. Refresh the list.' })
-  res.sendStatus(204)
+  if (!offer) return res.status(404).json({ message: 'Class not found.' })
+  res.json({ offer })
 })
 
 router.post(classPath, upload, async (req, res) => {

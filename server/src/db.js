@@ -411,6 +411,28 @@ export async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS class_recordings_class_idx ON class_recordings (class_id, created_at DESC);
 
+    CREATE TABLE IF NOT EXISTS recording_offers (
+      class_id BIGINT PRIMARY KEY REFERENCES upcoming_classes(id) ON DELETE RESTRICT,
+      code TEXT NOT NULL UNIQUE,
+      access_id UUID NOT NULL UNIQUE,
+      expires_at TIMESTAMPTZ NOT NULL,
+      price_inr INTEGER NOT NULL CHECK (price_inr >= 0),
+      price_usd INTEGER CHECK (price_usd IS NULL OR (price_usd >= 100 AND price_inr > 0))
+    );
+    CREATE TABLE IF NOT EXISTS recording_orders (
+      order_id TEXT PRIMARY KEY,
+      class_id BIGINT NOT NULL REFERENCES upcoming_classes(id) ON DELETE RESTRICT,
+      user_id BIGINT NOT NULL REFERENCES user_accounts(id) ON DELETE RESTRICT,
+      amount INTEGER NOT NULL CHECK (amount > 0),
+      currency TEXT NOT NULL CHECK (currency IN ('INR','USD')),
+      payment_id TEXT UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      paid_at TIMESTAMPTZ,
+      CHECK ((payment_id IS NULL) = (paid_at IS NULL))
+    );
+    CREATE INDEX IF NOT EXISTS recording_orders_user_idx ON recording_orders (user_id, class_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS recording_orders_class_idx ON recording_orders (class_id, created_at DESC);
+
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(10, 2);
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS non_refundable BOOLEAN NOT NULL DEFAULT FALSE;
