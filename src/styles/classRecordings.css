@@ -168,6 +168,19 @@ body:has(.recording-dialog[open]) { overflow: hidden; }
   color: var(--color-ink);
 }
 .recordings-field input[type="file"] { border: 1px dashed #ce984b; background: #fff9ef; font-size: 14px; }
+.recordings-admin .recording-cover-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.recordings-admin .recording-cover-preview img {
+  width: min(180px, 100%);
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #f1e5d1;
+}
 .recordings-file { border-top: 1px solid var(--color-line); margin-top: 22px; padding-top: 18px; }
 .recordings-file button {
   color: #88530f;

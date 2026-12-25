@@ -4,6 +4,7 @@ import { formatIndiaTime, indiaTimeInput, parseIndiaTime } from '../../utils/ind
 import { formatPaymentAmount } from '../../utils/paymentAmount'
 
 const base = '/api/admin/class-recordings'
+const coverTypes = ['image/jpeg', 'image/png', 'image/webp']
 
 export function AdminClassRecordings() {
   const [classes, setClasses] = useState(null)
@@ -200,9 +201,15 @@ function RecordingManager({ course, busy, setBusy }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [uploading, setUploading] = useState(false)
+  const coverInput = useRef(null)
+  const [cover, setCover] = useState(null)
   const [preview, setPreview] = useState(null)
   const [deleting, setDeleting] = useState(null)
   const now = useRecordingClock(clockOffset, offer?.expiresAt, videos)
+
+  useEffect(() => () => {
+    if (cover?.url) URL.revokeObjectURL(cover.url)
+  }, [cover])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -245,6 +252,24 @@ function RecordingManager({ course, busy, setBusy }) {
     })
   }
 
+  function rejectCover() {
+    const error = 'Choose a valid JPG, PNG or WebP image up to 5 MB.'
+    coverInput.current.setCustomValidity(error)
+    setCover({ error })
+  }
+
+  function selectCover(file) {
+    if (file && (!file.size || file.size > 5 * 1024 * 1024 || !coverTypes.includes(file.type))) return rejectCover()
+    coverInput.current.setCustomValidity('')
+    setCover(file ? { url: URL.createObjectURL(file) } : null)
+  }
+
+  function clearCover() {
+    coverInput.current.value = ''
+    selectCover(null)
+    coverInput.current.focus()
+  }
+
   function upload(event) {
     event.preventDefault()
     const form = event.currentTarget
@@ -254,12 +279,14 @@ function RecordingManager({ course, busy, setBusy }) {
       setError('Choose a video up to 200 MB.')
       return
     }
+    if (!body.get('cover').name) body.delete('cover')
     body.set('priceInr', String(priceInPaise(body)))
     setUploading(true)
     save(async () => {
       const { recording } = await request(path, { method: 'POST', body })
       setVideos((items) => [recording, ...items])
       form.reset()
+      setCover(null)
       setMessage('Recording uploaded.')
     })
   }
@@ -324,6 +351,18 @@ function RecordingManager({ course, busy, setBusy }) {
               <input name="video" type="file" accept="video/mp4,video/webm" required disabled={busy} />
               <small>MP4 or WebM · Up to 200 MB per video</small>
             </label>
+            <label className="recordings-field">Cover image (optional)
+              <input ref={coverInput} name="cover" type="file" accept={coverTypes.join(',')} disabled={busy}
+                onChange={event => selectCover(event.target.files[0])} />
+              <small>JPG, PNG or WebP · Up to 5 MB · 16:9 recommended. Leave blank to use the class image.</small>
+            </label>
+            {cover && (
+              <div className="recording-cover-preview">
+                {cover.error ? <small role="alert">{cover.error}</small>
+                  : <img key={cover.url} src={cover.url} alt="Recording cover preview" onError={rejectCover} />}
+                <button type="button" className="recordings-link" onClick={clearCover} disabled={busy}>Remove cover</button>
+              </div>
+            )}
             <fieldset disabled={busy}><SessionPrice /></fieldset>
             <button type="submit" className="admin-button admin-button--primary" disabled={busy}>
               {uploading ? 'Uploading…' : 'Upload video'}
@@ -359,7 +398,7 @@ function RecordingManager({ course, busy, setBusy }) {
                   Delete video
                 </button>
               </div>
-              {preview === video.id && <video controls playsInline src={base + '/' + video.id + '/video'} aria-label={video.title || course.title} />}
+              {preview === video.id && <video controls playsInline poster={video.coverUrl || undefined} src={base + '/' + video.id + '/video'} aria-label={video.title || course.title} />}
             </div>
           ))}
         </div>

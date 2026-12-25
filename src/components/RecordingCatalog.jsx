@@ -21,8 +21,8 @@ function SessionCard({ course, session, onSelect, viewer }) {
   const { recordingId, recordingTitle, purchased, configured } = session
   const classTitle = language === 'ta' && course.classTitleTa ? course.classTitleTa : course.classTitle
   const title = recordingTitle || t('recordings.video') + ' #' + recordingId
-  const [broken, setBroken] = useState(false)
-  const poster = !broken && course.poster
+  const [unavailable, setUnavailable] = useState([])
+  const poster = [session.coverUrl, course.poster].find(src => src && !unavailable.includes(src))
   const action = purchased
     ? t(savedPosition(viewer, recordingId) ? 'recordings.resume' : 'recordings.play')
     : t('recordings.getAccess')
@@ -32,7 +32,7 @@ function SessionCard({ course, session, onSelect, viewer }) {
     <article className="recordings-panel recording-card">
       <div className="recording-card__cover">
         <img loading="lazy" alt="" className={poster ? '' : 'is-fallback'} src={poster || fallback}
-          onError={() => setBroken(true)} />
+          onError={poster ? () => setUnavailable(previous => [...previous, poster]) : undefined} />
         {purchased && <span>✓ {t('recordings.owned')}</span>}
       </div>
       <div className="recording-card__body">

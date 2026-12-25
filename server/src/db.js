@@ -410,6 +410,7 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS class_recordings_class_idx ON class_recordings (class_id, created_at DESC);
+    ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS cover_file_name TEXT;
     ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS price_inr INTEGER CHECK (price_inr >= 0);
     ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS price_usd INTEGER CHECK (price_usd >= 100);
     ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS recordings_delete_at TIMESTAMPTZ;

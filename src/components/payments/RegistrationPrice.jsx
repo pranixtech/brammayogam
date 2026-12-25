@@ -2,7 +2,7 @@ import { useLanguage } from '../../i18n/useLanguage'
 import { formatPaymentAmount } from '../../utils/paymentAmount'
 import './RegistrationPrice.css'
 
-export function RegistrationPrice({ price, disabled }) {
+export function RegistrationPrice({ price, disabled, showTerms = true }) {
   const { language, t } = useLanguage()
   const ta = language === 'ta'
   const { international, loading, local, currency, inrPaise, quote, choose } = price
@@ -13,9 +13,9 @@ export function RegistrationPrice({ price, disabled }) {
     <div className="registration-price" aria-live="polite">
       <div className="registration-price__heading">
         <strong>{heading}</strong>
-        <a href="/terms-and-conditions#legal-section-5" target="_blank" rel="noopener noreferrer">
+        {showTerms && <a href="/terms-and-conditions#legal-section-5" target="_blank" rel="noopener noreferrer">
           {t('forms.paymentTerms')}
-        </a>
+        </a>}
       </div>
       {local?.payable ? (
         <div className="registration-price__options" role="radiogroup" aria-label={ta ? 'கட்டண நாணயம்' : 'Payment currency'}>

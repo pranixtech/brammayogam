@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import jwt from 'jsonwebtoken'
 import pg from 'pg'
+import sharp from 'sharp'
 import { captureRecordingPayment, confirmRecordingPayment } from './recordingPayments.js'
 import { config } from './config.js'
 import { initializeDatabase, pool } from './db.js'
@@ -49,6 +50,7 @@ test('upgrading keeps old deadlines and starts the seven-day rule only for new u
   // Recreate the previous schema in this isolated test database.
   await db.query(`
     ALTER TABLE class_recordings DROP COLUMN delete_at;
+    ALTER TABLE class_recordings DROP COLUMN cover_file_name;
     INSERT INTO upcoming_classes (title, file_name, original_name, file_size, recordings_delete_at)
       VALUES ('Scheduled', 'a', 'a', 1, NOW() + INTERVAL '2 days'), ('Unscheduled', 'b', 'b', 1, NULL);
     INSERT INTO class_recordings (class_id, file_name, created_at) VALUES
@@ -58,11 +60,12 @@ test('upgrading keeps old deadlines and starts the seven-day rule only for new u
   await db.query("INSERT INTO class_recordings (class_id, file_name) VALUES (1, 'new.mp4')")
   await initializeDatabase()
   const { rows } = await db.query(`
-    SELECT v.file_name, v.delete_at, c.recordings_delete_at,
+    SELECT v.file_name, v.cover_file_name, v.delete_at, c.recordings_delete_at,
            v.delete_at = v.created_at + INTERVAL '168 hours' AS automatic
     FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id ORDER BY v.id
   `)
   assert.equal(rows.length, 3)
+  assert.ok(rows.every(v => v.cover_file_name === null))
   assert.ok(rows[0].delete_at)
   assert.deepEqual(rows[0].delete_at, rows[0].recordings_delete_at)
   assert.equal(rows[1].delete_at, null)
@@ -83,10 +86,11 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   await db.query(`
     INSERT INTO user_accounts (full_name, country, firebase_uid) VALUES ('One', 'IN', 'one-google'), ('Two', 'US', 'two-google');
     INSERT INTO upcoming_classes (title, file_name, original_name, file_size) VALUES ('Test', 'a', 'a', 1), ('Test', 'b', 'b', 1);
-    INSERT INTO class_recordings (class_id, file_name) VALUES (1,'demo.mp4'),(2,'other.mp4');
+    INSERT INTO class_recordings (class_id, file_name, cover_file_name) VALUES (1,'demo.mp4','demo.webp'),(2,'other.mp4',NULL);
   `)
   await fs.mkdir(path.join(directory, '.class-recordings'))
   await fs.writeFile(path.join(directory, '.class-recordings', 'demo.mp4'), 'movie')
+  await fs.writeFile(path.join(directory, '.class-recordings', 'demo.webp'), 'cover')
   const server = (await createApp()).listen(0, '127.0.0.1')
   t.after(() => server.close())
   await once(server, 'listening')
@@ -115,6 +119,12 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   const course = '/admin/class-recordings/classes/1'
   const library = '/class-recordings'
   const video = library + '/1/video'
+  const cover = library + '/1/cover'
+  const mediaDir = path.join(directory, '.class-recordings', 'demo.mp4.media')
+  const hls = library + '/1/hls/'
+  const manifest = hls + 'master.m3u8'
+  const segment = hls + '360p-00000.ts'
+  const original = video + '?original=1'
   const price = (id, priceInr) => request(course + '/sessions/' + id + '/price', admin, { priceInr }, 'PUT')
   async function offer(regenerate = false) {
     const response = await request(course + '/access', admin, {
@@ -138,7 +148,7 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     for (const course of classes) {
       assert.ok(!('deleteAt' in course))
       for (const session of course.sessions) {
-        assert.deepEqual(Object.keys(session).sort(), ['configured', 'deleteAt', 'purchased', 'recordingId', 'recordingTitle'])
+        assert.deepEqual(Object.keys(session).sort(), ['configured', 'coverUrl', 'deleteAt', 'purchased', 'recordingId', 'recordingTitle'])
       }
     }
     return classes
@@ -162,6 +172,43 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await request(video, first + '; ' + access)).status, 200)
   assert.equal((await request(video, second + '; ' + access)).status, 404)
   assert.equal((await request(library + '/2/video', first + '; ' + access)).status, 404)
+  await t.test('private HLS and Fast Start become available without interrupting original MP4 ranges', async () => {
+    const member = first + '; ' + access
+    const playback = async () => (await request(library + '?classId=1&recordingId=1', member)).json()
+    const readRange = url => request(url, member, undefined, 'GET', { Range: 'bytes=1-3' })
+    assert.equal(await (await readRange(video)).text(), 'ovi')
+    const before = (await playback()).recordings[0]
+    assert.equal(before.videoUrl, '/api' + original)
+    assert.equal(before.hlsUrl, null)
+    const renditions = path.join(mediaDir, 'hls')
+    await fs.mkdir(renditions, { recursive: true })
+    await fs.writeFile(path.join(mediaDir, 'faststart.mp4'), 'optimized')
+    await fs.writeFile(path.join(renditions, '360p-00000.ts'), 'segment')
+    await fs.writeFile(path.join(renditions, '360p.m3u8'), '#EXTM3U\n#EXTINF:4,\n360p-00000.ts\n#EXT-X-ENDLIST\n')
+    await fs.writeFile(path.join(renditions, 'master.m3u8'), '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000\n360p.m3u8\n')
+    const detail = await playback()
+    assert.equal(detail.recordings[0].videoUrl, '/api' + video)
+    assert.equal(detail.recordings[0].hlsUrl, '/api' + manifest)
+    assert.doesNotMatch(JSON.stringify(detail), /file_name|fileName|demo\.mp4|\.class-recordings|faststart\.mp4/)
+    for (const [url, contents] of [[video, 'pti'], [original, 'ovi']]) {
+      const response = await readRange(url)
+      assert.equal(response.status, 206)
+      assert.equal(await response.text(), contents)
+    }
+    for (const [url, expected] of [[manifest, /360p\.m3u8/], [hls + '360p.m3u8', /360p-00000\.ts/], [segment, /^segment$/]]) {
+      assert.equal((await request(url, '')).status, 401)
+      assert.equal((await request(url, second + '; ' + access)).status, 404)
+      const response = await request(url, member)
+      assert.equal(response.status, 200)
+      assert.match(response.headers.get('content-type'), url === segment ? /video\/mp2t/i : /mpegurl/i)
+      assert.match(response.headers.get('cache-control'), /no-store/)
+      assert.match(await response.text(), expected)
+    }
+    await fs.writeFile(path.join(renditions, 'draft.txt'), 'private')
+    for (const name of ['draft.txt', '..%2Ffaststart.mp4']) {
+      assert.equal((await request(hls + name, member)).status, 404)
+    }
+  })
   await t.test('access survives a live IST extension and using another class code, but ends at expiry', async () => {
     const both = await granted(otherCode, '2', '2', first + '; ' + access)
     const headers = first + '; ' + both
@@ -181,6 +228,7 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     assert.equal((await request(video, headers)).status, 200)
     await db.query('UPDATE recording_offers SET expires_at = clock_timestamp() WHERE class_id = 1')
     assert.equal((await request(video, headers)).status, 404)
+    assert.equal((await request(segment, headers)).status, 404)
     assert.equal((await request(detail, headers)).status, 403)
     const expired = await catalog(headers)
     assert.deepEqual(expired.filter(c => c.available).map(c => c.classId), ['2'])
@@ -195,6 +243,22 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await request(library + '/access', '', { code, classId: '1' })).status, 401)
   const initialCatalog = await catalog(first)
   assert.equal(initialCatalog.length, 2)
+  await t.test('a signed-in member can view a cover before checkout without gaining video access', async () => {
+    const session = initialCatalog.find(c => c.classId === '1').sessions[0]
+    assert.equal(session.coverUrl, '/api' + cover)
+    assert.equal((await request(video, first)).status, 404)
+    const listing = await (await request(course, admin)).json()
+    assert.equal(listing.recordings[0].coverUrl, '/api/admin' + cover)
+    for (const [url, who] of [[cover, first], ['/admin' + cover, admin]]) {
+      const response = await request(url, who)
+      assert.equal(response.status, 200)
+      assert.match(response.headers.get('content-type'), /image\/webp/)
+      assert.match(response.headers.get('cache-control'), /no-store/)
+      assert.equal(await response.text(), 'cover')
+    }
+    assert.equal(initialCatalog.find(c => c.classId === '2').sessions[0].coverUrl, null)
+    assert.equal((await request(library + '/2/cover', first)).status, 404)
+  })
   const other = initialCatalog.find(item => item.classId === '2')
   assert.equal(other.category, 'Meditation')
   assert.equal(other.sessions[0].recordingTitle, 'Evening Practice')
@@ -218,15 +282,20 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal(count, 0)
   assert.equal((await request(library, pass)).status, 401)
   assert.equal((await request(video, buyer)).status, 404)
+  assert.equal((await request(original, buyer)).status, 404)
+  assert.equal((await request(manifest, buyer)).status, 404)
+  assert.equal((await request(segment, buyer)).status, 404)
   const detail = library + '?classId=1&recordingId=1'
   const { rows: [current] } = await db.query('SELECT access_id FROM recording_offers WHERE class_id = 1')
   for (const invalid of [first, second + '; ' + pass, buyer + 'x', first + '; recording_access=' + current.access_id]) {
     assert.equal((await request(detail, invalid)).status, 403)
   }
   const unlocked = await (await request(detail, buyer)).json()
+  assert.equal(unlocked.course.coverUrl, '/api' + cover)
   assert.equal(unlocked.course.priceInr, 9000)
   assert.equal(unlocked.course.playable, false)
   assert.deepEqual(unlocked.recordings, [])
+  assert.doesNotMatch(JSON.stringify(unlocked), /file_name|fileName|demo\.mp4|hlsUrl|videoUrl/)
   const deadlines = new Map(initialCatalog.flatMap(course => course.sessions.map(s => [s.recordingId, s.deleteAt])))
   assert.equal(unlocked.course.deleteAt, deadlines.get('1'))
   const checkout = (cookie, amount = 9000, recordingId = '1', deleteAt = deadlines.get(recordingId)) =>
@@ -284,6 +353,9 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await catalog(second)).find(item => item.classId === '1').sessions[0].purchased, false)
   assert.equal((await usCheckout()).status, 403)
   assert.equal((await request(video, first)).status, 200)
+  assert.equal((await request(manifest, first)).status, 200)
+  assert.equal((await request(segment, first)).status, 200)
+  assert.equal((await request(segment, usBuyer)).status, 404)
   const afterExpiry = await catalog(buyer)
   assert.deepEqual(afterExpiry.filter(item => item.sessions[0].purchased).map(item => item.classId), ['1'])
   assert.equal(afterExpiry.find(item => item.classId === '1').available, false)
@@ -325,12 +397,16 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal(blocked.status, 403)
   assert.equal((await blocked.json()).code, 'GOOGLE_REQUIRED')
   assert.equal((await request(video, legacy)).status, 403)
+  assert.equal((await request(segment, legacy)).status, 403)
   await db.query("UPDATE user_accounts SET firebase_uid = 'legacy-google' WHERE id = 3")
+  assert.equal((await request(segment, legacy)).status, 200)
   assert.deepEqual((await (await request(library + '?purchase=order_old', legacy)).json()).recordings.map(v => v.id).sort(), ['1', '3'])
   const b = library + '/3/video'
   assert.equal((await request(b, buyer)).status, 404)
   assert.equal((await request(b, legacy)).status, 200)
   const sessions = (await catalog(first)).find(c => c.classId === '1').sessions
+  assert.equal(sessions.find(v => v.recordingId === '3').coverUrl, null)
+  assert.equal(sessions.find(v => v.recordingId === '1').coverUrl, '/api' + cover)
   for (const session of sessions) deadlines.set(session.recordingId, session.deleteAt)
   assert.deepEqual(sessions.filter(v => v.purchased).map(v => v.recordingId), ['1'])
   assert.equal((await price('2', 500)).status, 404)
@@ -384,6 +460,8 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     const uploadSession = () => client(origin + course, { method: 'POST', headers: { cookie: admin }, body: form })
     assert.equal((await uploadSession()).status, 400)
     form.set('priceInr', '12500')
+    const png = await sharp({ create: { width: 160, height: 90, channels: 3, background: 'gold' } }).png().toBuffer()
+    form.set('cover', new Blob([png], { type: 'image/png' }), 'cover.png')
     const upload = await uploadSession()
     assert.equal(upload.status, 201)
     const result = await upload.json()
@@ -391,6 +469,13 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     assert.notEqual(result.recording.deleteAt, future)
     assert.equal(Date.parse(result.recording.deleteAt) - Date.parse(result.recording.createdAt), sevenDays)
     assert.equal(result.recording.priceInr, 12500)
+    const coverPath = library + '/' + result.recording.id + '/cover'
+    assert.equal(result.recording.coverUrl, '/api/admin' + coverPath)
+    const card = (await catalog(first)).find(c => c.classId === '1').sessions.find(v => v.recordingId === result.recording.id)
+    assert.equal(card.coverUrl, '/api' + coverPath)
+    const thumbnail = await request(coverPath, first)
+    assert.equal(thumbnail.status, 200)
+    assert.equal((await sharp(Buffer.from(await thumbnail.arrayBuffer())).metadata()).format, 'webp')
     assert.ok(!('priceUsd' in result.recording))
   }
   const fourthBuyer = first + '; ' + await granted(code, '1', '4')
@@ -398,12 +483,16 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   await t.test('an admin can remove a mistaken upload immediately without affecting other sessions or receipts', async () => {
     const siblings = (await (await request(course, admin)).json()).recordings
     const { rows: [wrong] } = await db.query(`
-      INSERT INTO class_recordings (class_id, title, file_name, price_inr)
-      VALUES (1, 'Mistaken upload', 'wrong.mp4', 9000) RETURNING id, delete_at
+      INSERT INTO class_recordings (class_id, title, file_name, cover_file_name, price_inr)
+      VALUES (1, 'Mistaken upload', 'wrong.mp4', 'wrong.webp', 9000) RETURNING id, delete_at
     `)
     assert.ok(wrong.delete_at > new Date())
     const file = path.join(directory, '.class-recordings', 'wrong.mp4')
+    const image = path.join(directory, '.class-recordings', 'wrong.webp')
     await fs.writeFile(file, 'wrong video')
+    await fs.writeFile(image, 'wrong cover')
+    await fs.mkdir(path.join(file + '.media', 'hls'), { recursive: true })
+    await fs.writeFile(path.join(file + '.media', 'hls', '360p-00000.ts'), 'wrong segment')
     await db.query(`
       INSERT INTO recording_orders (order_id, class_id, recording_id, recording_title, user_id, amount, currency, payment_id, paid_at)
       VALUES ('order_wrong', 1, $1, 'Mistaken upload', 2, 9000, 'INR', 'pay_wrong', NOW())
@@ -417,6 +506,10 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     assert.equal((await request(stream, second)).status, 404)
     assert.equal((await db.query('SELECT id FROM class_recordings WHERE id = $1', [wrong.id])).rowCount, 0)
     await assert.rejects(fs.stat(file), { code: 'ENOENT' })
+    await assert.rejects(fs.stat(image), { code: 'ENOENT' })
+    await assert.rejects(fs.stat(file + '.media'), { code: 'ENOENT' })
+    assert.equal((await request(segment, second)).status, 200)
+    assert.equal((await request(cover, second)).status, 200)
     const updated = await (await request(course, admin)).json()
     assert.deepEqual(updated.recordings, siblings)
     assert.equal((await request(video, second)).status, 200)
@@ -457,8 +550,11 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
 
     // Access must end at the deadline even before the cleanup worker next runs.
     await db.query('UPDATE class_recordings SET delete_at = NOW() WHERE id = 1')
+    assert.equal((await request(cover, first)).status, 404)
+    assert.equal((await request('/admin' + cover, admin)).status, 404)
     assert.equal((await request(video, first)).status, 404)
     assert.equal((await request('/admin' + video, admin)).status, 404)
+    for (const url of [original, manifest, segment]) assert.equal((await request(url, first)).status, 404)
     assert.equal((await request(detail, first)).status, 403)
     assert.equal((await enter(code)).status, 400)
     assert.equal((await checkout(sessionOne)).status, 403)
@@ -477,6 +573,8 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     assert.equal((await request('/admin' + b, admin)).status, 200)
     const files = await fs.readdir(path.join(directory, '.class-recordings'))
     assert.ok(!files.includes('demo.mp4'))
+    assert.ok(!files.includes('demo.mp4.media'))
+    assert.ok(!files.includes('demo.webp'))
     assert.ok(files.includes('second.mp4'))
     const history = (await (await request(library + '/purchases', first)).json()).orders
     assert.deepEqual(history.filter(o => o.available).map(o => o.recordingId), ['3'])
@@ -500,3 +598,57 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   await cleanupExpiredRecordings()
   assert.equal((await catalog(legacy)).find(c => c.classId === '1').sessions[0].purchased, false)
 })
+
+test('the background worker optimizes existing active uploads once and retains the original and deadline',
+  { skip: !testUrl || !process.env.RECORDINGS_TEST_VIDEO }, async t => {
+    const { mediaDirectory, preparePendingRecordings } = await import('./recordingMedia.js')
+    const db = await testDatabase(t)
+    await initializeDatabase()
+    const previous = config.uploadDirectory
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'recording-worker-'))
+    t.after(async () => {
+      config.uploadDirectory = previous
+      await fs.rm(root, { recursive: true, force: true })
+    })
+    config.uploadDirectory = root
+    const folder = path.join(root, '.class-recordings')
+    await fs.mkdir(folder)
+    const source = path.join(folder, 'active.mp4')
+    await fs.copyFile(process.env.RECORDINGS_TEST_VIDEO, source)
+    await fs.copyFile(source, path.join(folder, 'expired.mp4'))
+    await db.query("INSERT INTO upcoming_classes (title, file_name, original_name, file_size) VALUES ('Test', 'a', 'a', 1)")
+    await db.query(`INSERT INTO class_recordings (class_id, file_name, delete_at) VALUES
+      (1, 'low-space.mp4', NOW() + INTERVAL '1 day'), (1, 'expired.mp4', NOW() - INTERVAL '1 day')`)
+    await fs.copyFile(source, path.join(folder, 'low-space.mp4'))
+    const { signal } = new AbortController()
+    // Make the disk threshold deterministic on CI and developer machines.
+    let freeGiB = 2
+    t.mock.method(fs, 'statfs', async () => ({ bavail: freeGiB * 1024 * 1024, bsize: 1024 }))
+    await preparePendingRecordings(signal)
+    await assert.rejects(fs.stat(mediaDirectory('low-space.mp4')), { code: 'ENOENT' })
+    freeGiB = 10
+    await db.query("INSERT INTO class_recordings (class_id, file_name) VALUES (1, 'active.mp4')")
+    const snapshot = () => db.query('SELECT id, file_name, delete_at FROM class_recordings ORDER BY id')
+    const before = await snapshot()
+    await preparePendingRecordings(signal)
+    const dir = mediaDirectory('active.mp4')
+    const fast = await fs.readFile(path.join(dir, 'faststart.mp4'))
+    assert.ok(fast.indexOf('moov') >= 0 && fast.indexOf('moov') < fast.indexOf('mdat'))
+    const master = path.join(dir, 'hls', 'master.m3u8')
+    const content = await fs.readFile(master, 'utf8')
+    assert.match(content, /^#EXTM3U/)
+    const variants = content.split(/\r?\n/).filter(line => line && !line.startsWith('#'))
+    assert.ok(variants.length > 0)
+    for (const name of variants) {
+      assert.match(name, /^\d+p\.m3u8$/)
+      const playlist = await fs.readFile(path.join(dir, 'hls', name), 'utf8')
+      assert.match(playlist, /#EXT-X-ENDLIST/)
+      assert.match(playlist, /^\d+p-00000\.ts$/m)
+    }
+    const created = (await fs.stat(master)).mtimeMs
+    await preparePendingRecordings(signal)
+    assert.equal((await fs.stat(master)).mtimeMs, created)
+    assert.deepEqual((await snapshot()).rows, before.rows)
+    assert.deepEqual(await fs.readFile(source), await fs.readFile(process.env.RECORDINGS_TEST_VIDEO))
+    await assert.rejects(fs.stat(mediaDirectory('expired.mp4')), { code: 'ENOENT' })
+  })

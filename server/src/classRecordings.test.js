@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import jwt from 'jsonwebtoken'
+import sharp from 'sharp'
 import { config } from './config.js'
 import { pool } from './db.js'
 
@@ -43,7 +44,7 @@ test('class recording access', async t => {
       return { rows: [{ id: '12', is_blocked: false, firebase_uid: firebaseUid }] }
     })
     for (const [url, method] of [[list, 'GET'], [list + '/catalog', 'GET'], [list + '/purchases', 'GET'],
-      [video, 'GET'], [list + '/access', 'POST'], [list + '/order', 'POST'], [list + '/confirm', 'POST']]) {
+      [video, 'GET'], [list + '/9/cover', 'GET'], [list + '/access', 'POST'], [list + '/order', 'POST'], [list + '/confirm', 'POST']]) {
       const pass = 'recording_access=11223344-5566-7788-9900-aabbccddeeff'
       assert.equal((await fetch(url, { method, headers: { cookie: pass } })).status, 401)
       const response = await fetch(url, { method, headers: { cookie: user.cookie + '; ' + pass } })
@@ -62,9 +63,52 @@ test('class recording access', async t => {
     t.mock.method(pool, 'query', () => { throw new Error('Unexpected database access') })
     for (const [url, method] of [[admin, 'GET'], [course, 'POST'], [settings, 'PUT'],
       [course + '/sessions/9/price', 'PUT'],
-      [admin + '/9/video', 'GET'], [admin + '/9', 'DELETE']]) {
+      [admin + '/9/video', 'GET'], [admin + '/9/cover', 'GET'], [admin + '/9', 'DELETE']]) {
       assert.equal((await fetch(url, { method, headers: user })).status, 401)
     }
+  })
+
+  await t.test('admin video uploads accept optional per-session covers and discard rejected files', async t => {
+    // Only stub the video probe. Send real multipart requests and decode the stored covers.
+    const previousPath = process.env.PATH
+    await fs.writeFile(path.join(directory, 'ffprobe'), '#!/bin/sh\necho video\n', { mode: 0o700 })
+    process.env.PATH = directory + path.delimiter + previousPath
+    t.after(() => { process.env.PATH = previousPath })
+    const privateDir = path.join(directory, '.class-recordings')
+    const stored = []
+    t.mock.method(pool, 'query', async (sql, [, title, video, priceInr, cover]) => {
+      assert.match(sql, /INSERT INTO class_recordings/)
+      assert.match(sql, /cover_file_name/)
+      stored.push({ video, cover })
+      return { rows: [{ id: String(stored.length), title, priceInr }] }
+    })
+    const upload = (cover, format = 'png') => {
+      const body = new FormData()
+      body.set('title', 'Practice')
+      body.set('priceInr', '12500')
+      body.set('video', new Blob(['movie'], { type: 'video/mp4' }), 'sample.mp4')
+      if (cover) body.set('cover', new Blob([cover], { type: 'image/' + format }), 'cover.' + format)
+      return fetch(course, { method: 'POST', headers: { cookie: cookie('admin') }, body })
+    }
+    const image = format => sharp({ create: { width: 32, height: 18, channels: 3, background: 'white' } })
+      .toFormat(format).toBuffer()
+    const png = await image('png')
+    const oversized = Buffer.alloc(5 * 1024 * 1024 + 1)
+    png.copy(oversized)
+    for (const [bytes, format] of [['invalid', 'png'], [png, 'jpeg'], [png, 'gif'], [oversized, 'png']]) {
+      assert.equal((await upload(bytes, format)).status, 400)
+    }
+    assert.equal(stored.length, 0)
+    assert.equal((await upload()).status, 201)
+    assert.equal(stored[0].cover, null)
+    for (const format of ['jpeg', 'png', 'webp']) {
+      assert.equal((await upload(await image(format), format)).status, 201)
+      const { cover } = stored.at(-1)
+      assert.match(cover, /^[\w-]+\.webp$/)
+      assert.equal((await sharp(path.join(privateDir, cover)).metadata()).format, 'webp')
+    }
+    const files = stored.flatMap(({ video, cover }) => cover ? [video, cover] : [video])
+    assert.deepEqual((await fs.readdir(privateDir)).sort(), files.sort())
   })
 
   await t.test('admins cannot override the automatic video deadline through the former playlist schedule', async t => {
