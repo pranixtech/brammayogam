@@ -61,7 +61,7 @@
 .recording-card__body { flex: 1; padding: 20px; }
 .recording-card__body h3 { font-size: 20px; line-height: 1.35; color: var(--color-ink); margin: 0; }
 .recording-card__action { margin-top: auto; padding-top: 16px; }
-.recordings-panel small.recording-deadline, .recordings-schedule {
+.recordings-panel small.recording-deadline, .recordings-retention {
   padding: 10px 12px;
   background: #fff0dc;
   color: #85390b;
@@ -69,8 +69,6 @@
   margin: 12px 0;
 }
 .recording-card small.recording-deadline { margin-bottom: 0; }
-.recordings-schedule .recordings-field { margin: 8px 0; }
-.recordings-schedule .recordings-link { margin-right: 16px; }
 .recordings-file summary { color: #88530f; cursor: pointer; font-size: 14px; margin-top: 10px; }
 .recording-card__action .recordings-cta {
   margin: 0;

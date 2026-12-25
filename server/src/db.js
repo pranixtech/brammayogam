@@ -413,6 +413,22 @@ export async function initializeDatabase() {
     ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS price_inr INTEGER CHECK (price_inr >= 0);
     ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS price_usd INTEGER CHECK (price_usd >= 100);
     ALTER TABLE upcoming_classes ADD COLUMN IF NOT EXISTS recordings_delete_at TIMESTAMPTZ;
+    -- Copy previous playlist deadlines once, including NULL for videos kept indefinitely.
+    -- Set the default afterwards so the migration never starts a new timer for old videos.
+    DO $migration$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_attribute
+        WHERE attrelid = 'class_recordings'::regclass AND attname = 'delete_at' AND NOT attisdropped
+      ) THEN
+        ALTER TABLE class_recordings ADD COLUMN delete_at TIMESTAMPTZ;
+        UPDATE class_recordings v SET delete_at = c.recordings_delete_at
+          FROM upcoming_classes c WHERE c.id = v.class_id AND c.recordings_delete_at IS NOT NULL;
+        ALTER TABLE class_recordings ALTER COLUMN delete_at SET DEFAULT (NOW() + INTERVAL '168 hours');
+      END IF;
+    END
+    $migration$;
+    CREATE INDEX IF NOT EXISTS class_recordings_delete_idx ON class_recordings (delete_at) WHERE delete_at IS NOT NULL;
     CREATE TABLE IF NOT EXISTS recording_file_deletions (file_name TEXT PRIMARY KEY);
 
     CREATE TABLE IF NOT EXISTS recording_offers (

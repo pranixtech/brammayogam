@@ -9,7 +9,7 @@ function reject(message, statusCode = 409) {
 }
 
 // SQL aliases: c = class, o = offer, v = video, p = order.
-export const activePlaylist = '(c.recordings_delete_at IS NULL OR c.recordings_delete_at > clock_timestamp())'
+export const activeRecording = '(v.delete_at IS NULL OR v.delete_at > clock_timestamp())'
 export const coversVideo = 'p.class_id = v.class_id AND (p.recording_id = v.id OR v.id = ANY(p.legacy_recording_ids))'
 // $2 is the signed-in user's grant for this recording only. Recheck the live
 // class offer so code rotation or expiry also invalidates existing grants.
@@ -67,15 +67,15 @@ export async function startRecordingPayment(userId, accessId, body) {
     await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['recordings:' + userId])
     const { rows: [offer] } = await db.query(
       `SELECT v.class_id, v.title, v.price_inr,
-              c.recordings_delete_at, u.full_name, u.email, u.phone, u.country
+              v.delete_at, u.full_name, u.email, u.phone, u.country
        FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
        LEFT JOIN recording_offers o ON o.class_id = c.id CROSS JOIN user_accounts u
        WHERE u.id = $1 AND ${canCheckout}
-         AND v.id::text = $3 AND ${activePlaylist}
+         AND v.id::text = $3 AND ${activeRecording}
        FOR SHARE OF c, v`, [userId, accessId, recordingId],
     )
     if (!offer || offer.class_id !== classId) reject('Class access changed. Enter the current class code.', 403)
-    if ((offer.recordings_delete_at?.toISOString() ?? null) !== deleteAt) reject('The viewing period changed. Refresh before paying.')
+    if ((offer.delete_at?.toISOString() ?? null) !== deleteAt) reject('The viewing period changed. Refresh before paying.')
     const { amountPaise: price } = await priceRegistration([offer.price_inr / 100], offer.country, body, 100_000_000)
     if (price !== amount) reject('The session price changed. Refresh before paying.')
     const { rows: [previous] } = await db.query(
@@ -106,7 +106,7 @@ export async function startRecordingPayment(userId, accessId, body) {
     const { rowCount } = await db.query(
       `SELECT 1 FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
        LEFT JOIN recording_offers o ON o.class_id = c.id
-       WHERE v.id = $1 AND ${activePlaylist} AND ${canCheckout}`, [recordingId, accessId],
+       WHERE v.id = $1 AND ${activeRecording} AND ${canCheckout}`, [recordingId, accessId],
     )
     if (!rowCount) reject('Class access changed. Enter the current class code.', 403)
     await db.query('COMMIT')

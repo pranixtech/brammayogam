@@ -3,14 +3,11 @@ import path from 'node:path'
 import { config } from './config.js'
 import { pool } from './db.js'
 
-export async function cleanupExpiredPlaylists() {
+export async function cleanupExpiredRecordings() {
   // Commit removal and the file queue together. A restart or disk error must not lose the filenames.
   await pool.query(`
-    WITH expired AS (
-      UPDATE upcoming_classes SET recordings_delete_at = NULL
-      WHERE recordings_delete_at <= NOW() RETURNING id
-    ), removed AS (
-      DELETE FROM class_recordings v USING expired e WHERE v.class_id = e.id RETURNING v.file_name
+    WITH removed AS (
+      DELETE FROM class_recordings WHERE delete_at <= NOW() RETURNING file_name
     )
     INSERT INTO recording_file_deletions (file_name) SELECT file_name FROM removed
     ON CONFLICT DO NOTHING
@@ -31,8 +28,8 @@ export function startRecordingCleanup() {
   let running
   function tick() {
     if (running) return
-    running = cleanupExpiredPlaylists()
-      .catch(error => console.error('Playlist cleanup failed:', error.message))
+    running = cleanupExpiredRecordings()
+      .catch(error => console.error('Recording cleanup failed:', error.message))
       .finally(() => { running = null })
   }
   tick()
