@@ -1,5 +1,5 @@
 export const SITE_NAME = 'Brahmam Foundation'
-export const SHOW_CONTRIBUTIONS = false
+export const SHOW_CONTRIBUTIONS = true
 
 export const NAVIGATION_ITEMS = [
   { id: 'journey', href: '/#journey' },

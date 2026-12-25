@@ -1,3 +1,47 @@
+/* Opening the announcement and dismissing the inline banner are independent. */
+body:has(.site-entry-popup[open]) { overflow: hidden; }
+.site-entry-popup {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.site-entry-popup::backdrop { background: rgba(22, 15, 12, .66); backdrop-filter: blur(4px); }
+.site-entry-popup__dialog { position: relative; display: grid; justify-items: center; gap: 14px; padding-bottom: 5px; }
+.site-entry-popup__dialog img {
+  max-width: min(1180px, 100vw - 24px);
+  max-height: calc(94dvh - 88px);
+  border-radius: 10px;
+  object-fit: contain;
+}
+.site-entry-popup__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 3px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #2f2926;
+  color: white;
+  font: 32px/1 var(--font-body);
+  cursor: pointer;
+}
+.site-entry-popup__dialog a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: 6px;
+  background: var(--color-saffron);
+  color: var(--color-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.site-entry-popup :focus-visible { outline: 2px solid white; outline-offset: 3px; }
+
 /* A single highlight passes over the banner or the newly opened menu item. */
 .class-promo {
   position: relative;

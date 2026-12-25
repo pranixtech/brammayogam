@@ -40,7 +40,7 @@ export function AdminEntryPopupManager() {
     try {
       const payload = await publishEntryPopup(selectedClassId)
       setPopup(payload.popup)
-      setMessage({ type: 'success', text: `${payload.popup.title} is now featured in the class banner.` })
+      setMessage({ type: 'success', text: `${payload.popup.title} is now featured in the popup and banner.` })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
     } finally {
@@ -49,13 +49,13 @@ export function AdminEntryPopupManager() {
   }
 
   const handleDelete = async () => {
-    if (!window.confirm('Stop featuring this class? The banner will link to all upcoming classes.')) return
+    if (!window.confirm('Remove the first-visit popup and link the banner to all upcoming classes?')) return
     setMessage({ type: '', text: '' })
     try {
       await deleteEntryPopup()
       setPopup(null)
       setSelectedClassId('')
-      setMessage({ type: 'success', text: 'The banner now links to all upcoming classes.' })
+      setMessage({ type: 'success', text: 'Popup removed. The banner now links to all upcoming classes.' })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
     }
@@ -65,8 +65,8 @@ export function AdminEntryPopupManager() {
     <div className="admin-entry-popup">
       <form className="admin-upload" onSubmit={handlePublish}>
         <div className="admin-upload__heading">
-          <div><p className="section-kicker">Visitor announcement</p><h2>Class Banner</h2></div>
-          <p>Feature a class in the banner across the site. Visitors can tap its image or title to register, or dismiss the banner for this visit.</p>
+          <div><p className="section-kicker">Visitor announcement</p><h2>Class Banner &amp; Popup</h2></div>
+          <p>Choose a class for both the first-visit popup and the banner. The popup appears once per tab session. Closing it leaves the banner visible.</p>
         </div>
 
         {isLoading ? <p className="admin-empty-state">Loading upcoming classes…</p> : classes.length ? (
@@ -106,7 +106,7 @@ export function AdminEntryPopupManager() {
             <img src={popup.image} alt={popup.title} />
             <div>
               <div><strong>{popup.title}</strong><p>{popup.feeAmount == null ? 'Fee not configured' : formatFee(popup.feeAmount)}{popup.nonRefundable ? ' · Non-refundable' : ''}</p></div>
-              <p>The banner links directly to this class.</p>
+              <p>The popup and banner link directly to this class.</p>
               <button type="button" onClick={handleDelete}>Remove featured class</button>
             </div>
           </article>

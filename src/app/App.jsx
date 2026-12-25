@@ -1,10 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from '../components/layout/Footer'
 import { Header } from '../components/layout/Header'
 import { WhatsAppButton } from '../components/common/WhatsAppButton'
 import { RequireUser } from '../components/common/RequireUser'
 import { ClassBanner } from '../components/common/ClassBanner'
+import { SiteEntryPopup } from '../components/common/SiteEntryPopup'
+import { getEntryPopup } from '../services/entryPopupApi'
 import { ComingSoonPage } from '../pages/ComingSoonPage'
 import { AdminPage } from '../pages/AdminPage'
 import { AppointmentPage } from '../pages/AppointmentPage'
@@ -47,6 +49,20 @@ export default function App() {
   const { language, t } = useLanguage()
   const page = pathname.replace(/\/+$/, '') || '/'
   const isAdminPage = page === '/admin'
+  const [featured, setFeatured] = useState(null)
+
+  useEffect(() => {
+    if (isAdminPage) return
+    const controller = new AbortController()
+    getEntryPopup(controller.signal)
+      .then(({ popup }) => {
+        setFeatured(popup && { ...popup, href: `/registration?classId=${encodeURIComponent(popup.classId)}` })
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') setFeatured(null)
+      })
+    return () => controller.abort()
+  }, [isAdminPage])
 
   useEffect(() => {
     if (isAdminPage) document.title = 'Admin | Brahmam Foundation'
@@ -69,9 +85,9 @@ export default function App() {
     <div className="site-shell">
       {!isAdminPage && <Header forceSolid={pathname !== '/'} />}
       <main>
-        {!isAdminPage && page !== '/' && page !== '/registration' && <ClassBanner key={page} />}
+        {!isAdminPage && page !== '/' && page !== '/registration' && <ClassBanner key={page} featured={featured} />}
         <Routes>
-          <Route path="/" element={<HomePage hash={hash} />} />
+          <Route path="/" element={<HomePage hash={hash} featured={featured} />} />
           <Route path="/bio" element={<BioPage />} />
           <Route path="/class" element={<ComingSoonPage titleKey="class" action={{ href: '/registration', labelKey: 'comingSoon.register' }} />} />
           <Route path="/registration" element={<RegistrationPage />} />
@@ -96,6 +112,7 @@ export default function App() {
       </main>
       {!isAdminPage && <Footer />}
       {!isAdminPage && <WhatsAppButton />}
+      {!isAdminPage && featured?.image && <SiteEntryPopup key={featured.updatedAt} featured={featured} />}
     </div>
   )
 }

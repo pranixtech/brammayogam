@@ -1,3 +1,5 @@
+import { FoundationAddress } from '../components/common/FoundationAddress'
+
 const CONTACT_DETAILS = [
   ['Organization', 'Brahmam Foundation'],
   ['Email', 'brahmamfoundation@gmail.com'],
@@ -57,6 +59,7 @@ export function LegalPage({ policy }) {
                 </div>
               ))}
             </dl>
+            <FoundationAddress />
           </section>
         </div>
       </div>
