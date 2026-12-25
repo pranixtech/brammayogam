@@ -84,7 +84,7 @@
 .recordings-panel small.recording-code-time { color: #85430b; font-weight: 600; margin: 12px 0; }
 .recording-renewal { background: #fff3df; padding: 12px 16px; border-radius: 8px; }
 .recording-renewal a { color: #236446; font-weight: 700; }
-.recordings-page .recording-dialog {
+.recordings-page .recording-dialog, .recordings-admin .recording-dialog {
   margin: auto;
   width: min(480px, 100% - 32px);
   overflow: auto;
@@ -168,6 +168,19 @@ body:has(.recording-dialog[open]) { overflow: hidden; }
   color: var(--color-ink);
 }
 .recordings-field input[type="file"] { border: 1px dashed #ce984b; background: #fff9ef; font-size: 14px; }
+.recordings-admin .recording-cover-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.recordings-admin .recording-cover-preview img {
+  width: min(180px, 100%);
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #f1e5d1;
+}
 .recordings-file { border-top: 1px solid var(--color-line); margin-top: 22px; padding-top: 18px; }
 .recordings-file button {
   color: #88530f;
@@ -178,7 +191,34 @@ body:has(.recording-dialog[open]) { overflow: hidden; }
   border: 0;
   cursor: pointer;
 }
-.recordings-file button + button { color: #a33321; margin-left: 22px; }
+.recording-file-actions, .recording-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0;
+}
+.recordings-file .recording-file-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #962e20;
+  background: #fff6f3;
+  border: 1px solid #edb9ad;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 10px 14px;
+}
+.recordings-file .recording-file-delete:hover { background: #ffe9e2; }
+.recording-delete-summary { margin: 16px 0; padding: 14px; border-radius: 8px; background: #f6efe6; }
+.recording-delete-actions { justify-content: flex-end; margin: 20px 0 0; }
+.recording-delete-actions .admin-button { padding: 8px 14px; border-radius: 6px; }
+.recording-delete-actions .admin-button--quiet { color: #724211; border-color: #ceb495; }
+.recording-delete-actions .admin-button:last-child { background: #a33321; color: white; }
+@media (max-width: 440px) {
+  .recording-delete-actions .admin-button { width: 100%; }
+}
 .recordings-panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .recordings-panel button:disabled { cursor: wait; opacity: 0.65; }
 .recordings-links { display: flex; gap: 24px; flex-wrap: wrap; margin: 18px 0; }

@@ -7,10 +7,13 @@ import { promisify } from 'node:util'
 import { Router } from 'express'
 import jwt from 'jsonwebtoken'
 import multer from 'multer'
+import sharp from 'sharp'
 import { config } from '../config.js'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser } from '../middleware/authenticateUser.js'
+import { deleteRecording } from '../recordingCleanup.js'
+import { hasFastStart, hasHls, mediaDirectory } from '../recordingMedia.js'
 import {
   activeRecording, canCheckout, confirmRecordingPayment, coversVideo, hasCode, startRecordingPayment,
 } from '../recordingPayments.js'
@@ -21,18 +24,37 @@ const router = classRecordingsRouter
 const directory = path.join(config.uploadDirectory, '.class-recordings')
 const probe = promisify(execFile)
 const formats = new Map([['video/mp4', 'mp4'], ['video/webm', 'webm']])
+const coverFormats = new Map([['image/jpeg', 'jpeg'], ['image/png', 'png'], ['image/webp', 'webp']])
+const maxCoverBytes = 5 * 1024 * 1024
 const upload = multer({
   storage: multer.diskStorage({
     destination(_req, _file, done) {
       fs.mkdir(directory, { recursive: true, mode: 0o700 }).then(() => done(null, directory), done)
     },
     filename(_req, file, done) {
-      done(null, randomUUID() + '.' + formats.get(file.mimetype))
+      done(null, randomUUID() + '.' + (file.fieldname === 'cover' ? 'webp' : formats.get(file.mimetype)))
     },
   }),
-  limits: { files: 1, fileSize: 200 * 1024 * 1024, fields: 4, fieldSize: 1024 },
-  fileFilter: (_req, file, done) => done(null, formats.has(file.mimetype)),
-}).single('video')
+  limits: { files: 2, fileSize: 200 * 1024 * 1024, fields: 4, fieldSize: 1024 },
+  fileFilter(_req, file, done) {
+    const allowed = file.fieldname === 'cover' ? coverFormats : formats
+    if (!allowed.has(file.mimetype)) return done(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname))
+    done(null, true)
+  },
+}).fields([{ name: 'video', maxCount: 1 }, { name: 'cover', maxCount: 1 }])
+
+async function encodeCover(file) {
+  if (file.size > maxCoverBytes) return null
+  try {
+    const image = sharp(file.path, { failOn: 'error', limitInputPixels: 50_000_000 })
+    const { format } = await image.metadata()
+    if (format !== coverFormats.get(file.mimetype)) return null
+    return await image.rotate().resize({ width: 1600, height: 900, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 85 }).toBuffer()
+  } catch {
+    return null
+  }
+}
 
 async function isVideo(file) {
   // Restrict the demuxer and protocols so a disguised playlist cannot request other resources.
@@ -126,7 +148,8 @@ const orderFields = `p.order_id AS "orderId", p.payment_id AS "paymentId", p.amo
   p.recording_id AS "recordingId", p.recording_title AS "recordingTitle",
   p.created_at AS "createdAt", p.paid_at AS "paidAt"`
 const classFields = `c.id AS "classId", c.title AS "classTitle", c.translations->'ta'->>'title' AS "classTitleTa"`
-const videoFields = `v.id AS "recordingId", v.title AS "recordingTitle", v.delete_at AS "deleteAt"`
+const videoFields = `v.id AS "recordingId", v.title AS "recordingTitle", v.delete_at AS "deleteAt",
+  CASE WHEN v.cover_file_name IS NOT NULL THEN '/api/class-recordings/' || v.id || '/cover' END AS "coverUrl"`
 const videoJoins = `FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
   LEFT JOIN recording_offers o ON o.class_id = c.id`
 const paid = `EXISTS (SELECT 1 FROM recording_orders p WHERE ${coversVideo}
@@ -144,9 +167,9 @@ router.get('/class-recordings/catalog', async (req, res) => {
      ORDER BY v.created_at DESC, v.id DESC`, [req.user.id],
   )
   const classes = new Map()
-  for (const { recordingId, recordingTitle, deleteAt, purchased, configured, ...course } of rows) {
+  for (const { recordingId, recordingTitle, coverUrl, deleteAt, purchased, configured, ...course } of rows) {
     if (!classes.has(course.classId)) classes.set(course.classId, { ...course, sessions: [] })
-    classes.get(course.classId).sessions.push({ recordingId, recordingTitle, deleteAt, purchased, configured })
+    classes.get(course.classId).sessions.push({ recordingId, recordingTitle, coverUrl, deleteAt, purchased, configured })
   }
   res.json({ serverNow: Date.now(), classes: [...classes.values()], viewer: String(req.user.id) })
 })
@@ -170,7 +193,7 @@ router.get('/class-recordings', async (req, res) => {
   const { purchase, classId, recordingId } = req.query
   if (!purchase && (!classId || !recordingId)) return res.status(403).json({ message: 'Choose a session.' })
   const { rows } = await pool.query(
-    `SELECT ${classFields}, ${videoFields}, v.created_at AS "createdAt", o.expires_at AS "expiresAt",
+    `SELECT ${classFields}, ${videoFields}, v.file_name, v.created_at AS "createdAt", o.expires_at AS "expiresAt",
             ${paid} AS purchased, COALESCE(${free}, false) AS unlocked, v.price_inr AS "priceInr",
             (SELECT country FROM user_accounts WHERE id = $1) AS country,
             (SELECT p.order_id FROM recording_orders p WHERE p.user_id = $1 AND p.recording_id = v.id
@@ -184,10 +207,19 @@ router.get('/class-recordings', async (req, res) => {
     [req.user.id, accessId(req, recordingId), purchase ?? null, classId ?? null, recordingId ?? null],
   )
   if (!rows.length) return res.status(403).json({ message: 'Select an available session or paid order.' })
-  const recordings = rows.filter(v => v.purchased || v.unlocked).map(v => ({
-    id: v.recordingId, title: v.recordingTitle, createdAt: v.createdAt, deleteAt: v.deleteAt,
+  const recordings = await Promise.all(rows.filter(v => v.purchased || v.unlocked).map(async v => {
+    const base = '/api/class-recordings/' + v.recordingId
+    const [fast, adaptive] = await Promise.all([hasFastStart(v.file_name), hasHls(v.file_name)])
+    return {
+      id: v.recordingId, title: v.recordingTitle, coverUrl: v.coverUrl, createdAt: v.createdAt, deleteAt: v.deleteAt,
+      // Keep byte ranges on the same version when a conversion finishes during playback.
+      videoUrl: base + (fast ? '/video' : '/video?original=1'),
+      hlsUrl: adaptive ? base + '/hls/master.m3u8' : null,
+    }
   }))
-  res.json({ serverNow: Date.now(), course: { ...rows[0], playable: recordings.length > 0 }, recordings, viewer: String(req.user.id) })
+  const course = { ...rows[0], playable: recordings.length > 0 }
+  delete course.file_name
+  res.json({ serverNow: Date.now(), course, recordings, viewer: String(req.user.id) })
 })
 
 router.post('/class-recordings/order', async (req, res) => {
@@ -198,21 +230,41 @@ router.post('/class-recordings/confirm', async (req, res) => {
   res.json(await confirmRecordingPayment(req.user.id, req.body))
 })
 
-function stream(res, row) {
+async function stream(req, res, row) {
   if (!row) return res.sendStatus(404)
-  // Only serve a server-generated filename after checking access, including range requests.
+  const asset = req.params.asset
+  if (asset !== undefined) {
+    // Never resolve a client-supplied path or serve intermediate encoder files.
+    if (!/^(?:master\.m3u8|\d{1,4}p(?:\.m3u8|-\d{5}\.ts))$/.test(asset)) return res.sendStatus(404)
+    res.set('Content-Type', asset.endsWith('.ts') ? 'video/mp2t' : 'application/vnd.apple.mpegurl')
+    return res.sendFile(asset, { root: path.join(mediaDirectory(row.file_name), 'hls'), cacheControl: false, lastModified: false })
+  }
+  if (req.query.original !== '1' && await hasFastStart(row.file_name)) {
+    return res.sendFile('faststart.mp4', { root: mediaDirectory(row.file_name), cacheControl: false, lastModified: false })
+  }
   res.sendFile(row.file_name, { root: directory, cacheControl: false, lastModified: false })
 }
 
-router.get('/class-recordings/:recordingId/video', async (req, res) => {
+// Revalidate each playlist, segment and range, including after code expiry or deletion.
+router.get(['/class-recordings/:recordingId/video', '/class-recordings/:recordingId/hls/:asset'], async (req, res) => {
   const { rows } = await pool.query(
     `SELECT v.file_name ${videoJoins} WHERE v.id = $3 AND ${activeRecording} AND (${paid} OR ${free})`,
     [req.user.id, accessId(req, req.params.recordingId), req.params.recordingId],
   )
-  stream(res, rows[0])
+  return stream(req, res, rows[0])
 })
 
 router.use('/admin/class-recordings', authenticateAdmin)
+
+// A signed-in viewer may see the cover before checkout. Never serve a video on this route.
+router.get(['/class-recordings/:recordingId/cover', '/admin/class-recordings/:recordingId/cover'], async (req, res) => {
+  const { rows: [row] } = await pool.query(
+    `SELECT v.cover_file_name FROM class_recordings v WHERE v.id = $1 AND ${activeRecording}`, [req.params.recordingId],
+  )
+  if (!/^[\w-]+\.webp$/.test(row?.cover_file_name)) return res.sendStatus(404)
+  res.sendFile(row.cover_file_name, { root: directory, cacheControl: false, lastModified: false })
+})
+
 router.get('/admin/class-recordings', async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT id, title, deleted_at IS NOT NULL AS archived
@@ -222,7 +274,8 @@ router.get('/admin/class-recordings', async (_req, res) => {
 })
 
 const classPath = '/admin/class-recordings/classes/:classId'
-const adminVideoFields = `id, title, price_inr AS "priceInr", created_at AS "createdAt", delete_at AS "deleteAt"`
+const adminVideoFields = `id, title, price_inr AS "priceInr", created_at AS "createdAt", delete_at AS "deleteAt",
+  CASE WHEN cover_file_name IS NOT NULL THEN '/api/admin/class-recordings/' || id || '/cover' END AS "coverUrl"`
 router.get(classPath, async (req, res) => {
   const params = [req.params.classId]
   const { rows: [course] } = await pool.query('SELECT id FROM upcoming_classes WHERE id = $1', params)
@@ -294,42 +347,49 @@ router.put(classPath + '/sessions/:recordingId/price', async (req, res) => {
 })
 
 router.post(classPath, upload, async (req, res) => {
-  const file = req.file
-  if (!file) return res.status(400).json({ message: 'Choose an MP4 or WebM video.' })
+  const file = req.files?.video?.[0]
+  const cover = req.files?.cover?.[0]
   let saved = false
   try {
+    if (!file) return res.status(400).json({ message: 'Choose an MP4 or WebM video.' })
     const title = String(req.body.title ?? '').trim()
     if (title.length > 160) return res.status(400).json({ message: 'Keep the title under 161 characters.' })
     const price = readPrice(req.body.priceInr)
     if (price === null) return res.status(400).json({ message: 'Choose a valid session price.' })
     if (!(await isVideo(file))) return res.status(400).json({ message: 'Choose a valid MP4 or WebM file with a video track.' })
+    if (cover) {
+      const image = await encodeCover(cover)
+      if (!image) return res.status(400).json({ message: 'Choose a valid JPG, PNG or WebP cover image up to 5 MB.' })
+      // The private file is only reachable after the validated WebP is saved and the row is inserted.
+      await fs.writeFile(cover.path, image)
+    }
     const { rows } = await pool.query(
-      `INSERT INTO class_recordings (class_id, title, file_name, price_inr)
-       SELECT id, $2, $3, $4 FROM upcoming_classes WHERE id = $1
+      `INSERT INTO class_recordings (class_id, title, file_name, price_inr, cover_file_name)
+       SELECT id, $2, $3, $4, $5 FROM upcoming_classes WHERE id = $1
        RETURNING ${adminVideoFields}`,
-      [req.params.classId, title, file.filename, price],
+      [req.params.classId, title, file.filename, price, cover?.filename ?? null],
     )
     if (!rows.length) return res.status(404).json({ message: 'Class not found.' })
     saved = true
     res.status(201).json({ recording: rows[0] })
   } finally {
-    if (!saved) await fs.rm(file.path, { force: true })
+    if (!saved) await Promise.all([file, cover].filter(Boolean).map(item => fs.rm(item.path, { force: true })))
   }
 })
 
 router.get('/admin/class-recordings/:recordingId/video', async (req, res) => {
   const { rows } = await pool.query(`SELECT v.file_name FROM class_recordings v WHERE v.id = $1 AND ${activeRecording}`, [req.params.recordingId])
-  stream(res, rows[0])
+  return stream(req, res, rows[0])
 })
 
 router.delete('/admin/class-recordings/:recordingId', async (req, res) => {
-  const { rows } = await pool.query('DELETE FROM class_recordings WHERE id = $1 RETURNING file_name', [req.params.recordingId])
-  if (!rows.length) return res.status(404).json({ message: 'Recording not found.' })
-  await fs.rm(path.join(directory, rows[0].file_name), { force: true })
+  const removed = await deleteRecording(req.params.recordingId)
+  if (!removed) return res.status(404).json({ message: 'Recording not found.' })
   res.sendStatus(204)
 })
 
 router.use((error, _req, res, next) => {
   if (!(error instanceof multer.MulterError)) return next(error)
+  if (error.field === 'cover') return res.status(400).json({ message: 'Upload one JPG, PNG or WebP cover image up to 5 MB.' })
   res.status(400).json({ message: 'Upload one MP4 or WebM video up to 200 MB.' })
 })

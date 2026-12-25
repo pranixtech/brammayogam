@@ -1,5 +1,6 @@
 import { startClassLinkWorker } from './classLinkWhatsApp.js'
 import { startRecordingCleanup } from './recordingCleanup.js'
+import { startMediaWorker } from './recordingMedia.js'
 import http from 'node:http'
 import { assertProductionConfiguration, config } from './config.js'
 import { createApp } from './app.js'
@@ -17,6 +18,7 @@ async function start() {
   initializeRealtime(server)
   const stopClassLinks = startClassLinkWorker()
   const stopRecordingCleanup = startRecordingCleanup()
+  const stopMediaWorker = startMediaWorker()
   server.listen(config.port, () => {
     console.log(`Brahmam Foundation API listening on port ${config.port}`)
     void retryPendingPaymentWhatsAppConfirmations().catch((error) => {
@@ -32,7 +34,9 @@ async function start() {
 
   const shutdown = (signal) => {
     console.log(`${signal} received. Shutting down.`)
+    const mediaStopped = stopMediaWorker()
     server.close(async () => {
+      await mediaStopped
       await stopClassLinks()
       await stopRecordingCleanup()
       await pool.end()

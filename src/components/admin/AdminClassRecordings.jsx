@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { request } from '../../services/apiClient'
 import { formatIndiaTime, indiaTimeInput, parseIndiaTime } from '../../utils/indiaTime'
 import { formatPaymentAmount } from '../../utils/paymentAmount'
 
 const base = '/api/admin/class-recordings'
+const coverTypes = ['image/jpeg', 'image/png', 'image/webp']
 
 export function AdminClassRecordings() {
   const [classes, setClasses] = useState(null)
@@ -158,6 +159,39 @@ function sessionPrice(video) {
   return video.priceInr === 0 ? 'Free' : formatPaymentAmount(video.priceInr / 100, 'INR')
 }
 
+function DeleteRecordingDialog({ course, video, busy, error, onCancel, onDelete }) {
+  const dialog = useRef(null)
+  useEffect(() => {
+    const node = dialog.current
+    node.showModal()
+    return () => node.close()
+  }, [])
+
+  return (
+    <dialog ref={dialog} className="recordings-panel recording-dialog" aria-labelledby="delete-recording-title"
+      aria-describedby="delete-recording-summary delete-recording-warning"
+      onCancel={event => { event.preventDefault(); if (!busy) onCancel() }}>
+      <h2 id="delete-recording-title">Delete this video?</h2>
+      <div className="recording-delete-summary" id="delete-recording-summary">
+        <strong>{video.title || 'Untitled video'}</strong>
+        <small>{course.title} · Video #{video.id}</small>
+        <small>Uploaded · <time dateTime={video.createdAt}>{formatIndiaTime(video.createdAt)}</time></small>
+      </div>
+      <p id="delete-recording-warning">
+        Everyone, including buyers, will lose access to this video. Other videos and payment records will stay in place.
+        This action cannot be undone.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <div className="recording-delete-actions">
+        <button type="button" className="admin-button admin-button--quiet" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button type="button" className="admin-button" disabled={busy} onClick={() => onDelete(video)}>
+          {busy ? 'Deleting…' : 'Delete permanently'}
+        </button>
+      </div>
+    </dialog>
+  )
+}
+
 function RecordingManager({ course, busy, setBusy }) {
   const path = base + '/classes/' + course.id
   const [offer, setOffer] = useState(null)
@@ -167,8 +201,15 @@ function RecordingManager({ course, busy, setBusy }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [uploading, setUploading] = useState(false)
+  const coverInput = useRef(null)
+  const [cover, setCover] = useState(null)
   const [preview, setPreview] = useState(null)
+  const [deleting, setDeleting] = useState(null)
   const now = useRecordingClock(clockOffset, offer?.expiresAt, videos)
+
+  useEffect(() => () => {
+    if (cover?.url) URL.revokeObjectURL(cover.url)
+  }, [cover])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -211,6 +252,24 @@ function RecordingManager({ course, busy, setBusy }) {
     })
   }
 
+  function rejectCover() {
+    const error = 'Choose a valid JPG, PNG or WebP image up to 5 MB.'
+    coverInput.current.setCustomValidity(error)
+    setCover({ error })
+  }
+
+  function selectCover(file) {
+    if (file && (!file.size || file.size > 5 * 1024 * 1024 || !coverTypes.includes(file.type))) return rejectCover()
+    coverInput.current.setCustomValidity('')
+    setCover(file ? { url: URL.createObjectURL(file) } : null)
+  }
+
+  function clearCover() {
+    coverInput.current.value = ''
+    selectCover(null)
+    coverInput.current.focus()
+  }
+
   function upload(event) {
     event.preventDefault()
     const form = event.currentTarget
@@ -220,22 +279,31 @@ function RecordingManager({ course, busy, setBusy }) {
       setError('Choose a video up to 200 MB.')
       return
     }
+    if (!body.get('cover').name) body.delete('cover')
     body.set('priceInr', String(priceInPaise(body)))
     setUploading(true)
     save(async () => {
       const { recording } = await request(path, { method: 'POST', body })
       setVideos((items) => [recording, ...items])
       form.reset()
+      setCover(null)
       setMessage('Recording uploaded.')
     })
   }
 
   function remove(video) {
-    if (!window.confirm('Permanently delete this recording from ' + course.title + '?')) return
     save(async () => {
-      await request(base + '/' + video.id, { method: 'DELETE' })
+      try {
+        await request(base + '/' + video.id, { method: 'DELETE' })
+        setMessage('Deleted video #' + video.id + (video.title ? ' · ' + video.title : ''))
+      } catch (err) {
+        // The seven-day deadline may have passed while the confirmation was open.
+        if (err.status !== 404) throw err
+        setMessage('Video #' + video.id + ' was already removed.')
+      }
+      setDeleting(null)
+      setPreview(current => current === video.id ? null : current)
       setVideos((items) => items.filter((item) => item.id !== video.id))
-      setMessage('Recording deleted.')
     })
   }
 
@@ -261,8 +329,12 @@ function RecordingManager({ course, busy, setBusy }) {
 
   return (
     <>
-      {error && <p role="alert">{error}</p>}
+      {error && !deleting && <p role="alert">{error}</p>}
       {message && <p className="recordings-success" role="status">{message}</p>}
+      {deleting && (
+        <DeleteRecordingDialog course={course} video={deleting} busy={busy} error={error}
+          onCancel={() => { setDeleting(null); setError('') }} onDelete={remove} />
+      )}
       <div className="recordings-workspace">
         <div className="recordings-panel">
           <h2>Class videos</h2>
@@ -279,6 +351,18 @@ function RecordingManager({ course, busy, setBusy }) {
               <input name="video" type="file" accept="video/mp4,video/webm" required disabled={busy} />
               <small>MP4 or WebM · Up to 200 MB per video</small>
             </label>
+            <label className="recordings-field">Cover image (optional)
+              <input ref={coverInput} name="cover" type="file" accept={coverTypes.join(',')} disabled={busy}
+                onChange={event => selectCover(event.target.files[0])} />
+              <small>JPG, PNG or WebP · Up to 5 MB · 16:9 recommended. Leave blank to use the class image.</small>
+            </label>
+            {cover && (
+              <div className="recording-cover-preview">
+                {cover.error ? <small role="alert">{cover.error}</small>
+                  : <img key={cover.url} src={cover.url} alt="Recording cover preview" onError={rejectCover} />}
+                <button type="button" className="recordings-link" onClick={clearCover} disabled={busy}>Remove cover</button>
+              </div>
+            )}
             <fieldset disabled={busy}><SessionPrice /></fieldset>
             <button type="submit" className="admin-button admin-button--primary" disabled={busy}>
               {uploading ? 'Uploading…' : 'Upload video'}
@@ -300,13 +384,21 @@ function RecordingManager({ course, busy, setBusy }) {
               {video.deleteAt && (
                 <small className="recording-deadline">Auto-deletes · <time dateTime={video.deleteAt}>{formatIndiaTime(video.deleteAt)}</time></small>
               )}
-              <div>
+              <div className="recording-file-actions">
                 <button type="button" onClick={() => setPreview(preview === video.id ? null : video.id)}>
                   {preview === video.id ? 'Close preview' : 'Preview'}
                 </button>
-                <button type="button" disabled={busy} onClick={() => remove(video)}>Delete</button>
+                <button type="button" className="recording-file-delete" disabled={busy} aria-haspopup="dialog"
+                  aria-label={'Delete video #' + video.id + (video.title ? ' · ' + video.title : '')}
+                  onClick={() => { setError(''); setMessage(''); setDeleting(video) }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+                    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                  </svg>
+                  Delete video
+                </button>
               </div>
-              {preview === video.id && <video controls playsInline src={base + '/' + video.id + '/video'} aria-label={video.title || course.title} />}
+              {preview === video.id && <video controls playsInline poster={video.coverUrl || undefined} src={base + '/' + video.id + '/video'} aria-label={video.title || course.title} />}
             </div>
           ))}
         </div>

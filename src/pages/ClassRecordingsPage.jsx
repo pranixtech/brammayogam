@@ -5,6 +5,7 @@ import { RegistrationPrice } from '../components/payments/RegistrationPrice'
 import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
 import { useRecordingData } from '../utils/useRecordingData'
 import { useRecordingProgress } from '../utils/recordingProgress'
+import { attachRecordingStream } from '../utils/recordingStream'
 import { formatIndiaDate, formatIndiaTime } from '../utils/indiaTime'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
 import { RecordingCatalog, ViewingDeadline } from '../components/RecordingCatalog'
@@ -226,7 +227,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
       <ViewingDeadline date={course.deleteAt} />
       <small>{t('recordings.expires')} · {formatIndiaTime(course.expiresAt, language)}</small>
       <fieldset disabled={busy}>
-        <RegistrationPrice price={price} disabled={busy} />
+        <RegistrationPrice price={price} disabled={busy} showTerms={false} />
         {error && <p role="alert">{error}</p>}
         <button type="button" className="recordings-cta" disabled={price.loading} onClick={() => pay()}>
           {busy ? t('recordings.processing') : t('recordings.buy') + ' · ' + price.label}
@@ -239,34 +240,43 @@ function MemberView({ history, purchase, classId, recordingId }) {
   )
 }
 
+function RecordingScreen({ current, viewer, name }) {
+  const { t } = useLanguage()
+  const [playbackError, setPlaybackError] = useState(false)
+  // A status refresh may report an optimized file while this session is playing.
+  // Keep its original byte layout until the viewer opens the recording again.
+  const [source] = useState(() => ({
+    videoUrl: current.videoUrl || api + '/' + current.id + '/video',
+    hlsUrl: current.hlsUrl,
+  }))
+  const videoRef = useRecordingProgress(viewer, current.id)
+  useEffect(() => attachRecordingStream(videoRef.current, source, () => setPlaybackError(true)), [source, videoRef])
+  return (
+    <>
+      <div className="recordings-screen" onContextMenu={(event) => event.preventDefault()}>
+        <video ref={videoRef} poster={current.coverUrl || undefined} controls playsInline
+          controlsList="nodownload noremoteplayback nofullscreen" disablePictureInPicture disableRemotePlayback preload="metadata"
+          aria-label={current.title || name} />
+        <span aria-hidden="true">Brahmam Foundation · #{viewer}</span>
+        {document.fullscreenEnabled && <button type="button" aria-label={t('recordings.fullscreen')} onClick={(event) => {
+          if (document.fullscreenElement) document.exitFullscreen()
+          else event.currentTarget.parentElement.requestFullscreen()
+        }}>⛶</button>}
+      </div>
+      {playbackError && <p role="alert">{t('recordings.playbackError')}</p>}
+    </>
+  )
+}
+
 function Player({ videos, name, viewer, expiresAt }) {
   const { t, language } = useLanguage()
   const [selected, setSelected] = useState(videos[0].id)
-  const [playbackError, setPlaybackError] = useState(false)
   const current = videos.find(video => video.id === selected) ?? videos[0]
-  const videoRef = useRecordingProgress(viewer, current.id)
-  useEffect(() => {
-    const video = videoRef.current
-    return () => {
-      // Removing the player alone can leave buffered media playing in a detached element.
-      video.pause()
-    }
-  }, [videoRef, current.id])
   const date = (video) => formatIndiaDate(video.createdAt, language)
   return (
     <div className="recordings-library">
       <article className="recordings-panel recordings-player">
-        <div className="recordings-screen" onContextMenu={(event) => event.preventDefault()}>
-          <video key={current.id} ref={videoRef} src={api + '/' + current.id + '/video'} controls playsInline
-            controlsList="nodownload noremoteplayback nofullscreen" disablePictureInPicture disableRemotePlayback preload="metadata"
-            aria-label={current.title || name} onError={() => setPlaybackError(true)} />
-          <span aria-hidden="true">Brahmam Foundation · #{viewer}</span>
-          {document.fullscreenEnabled && <button type="button" aria-label={t('recordings.fullscreen')} onClick={(event) => {
-            if (document.fullscreenElement) document.exitFullscreen()
-            else event.currentTarget.parentElement.requestFullscreen()
-          }}>⛶</button>}
-        </div>
-        {playbackError && <p role="alert">{t('recordings.playbackError')}</p>}
+        <RecordingScreen key={viewer + ':' + current.id} current={current} viewer={viewer} name={name} />
         <div>
           <p className="recordings-caption">{name}</p>
           <h2>{current.title || t('recordings.video') + ' #' + current.id}</h2>
@@ -279,7 +289,7 @@ function Player({ videos, name, viewer, expiresAt }) {
         <div className="recordings-panel recordings-playlist">
           {videos.map((video, index) => (
             <button key={video.id} type="button" aria-pressed={video.id === current.id}
-              onClick={() => { if (video.id !== current.id) { setSelected(video.id); setPlaybackError(false) } }}>
+              onClick={() => setSelected(video.id)}>
               <span aria-hidden="true">{video.id === current.id ? '▶' : index + 1}</span>
               <span><strong>{video.title || name}</strong><small>{date(video)}</small></span>
             </button>
