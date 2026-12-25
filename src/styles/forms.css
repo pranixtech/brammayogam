@@ -130,20 +130,104 @@
 .class-selector__preview-label span { font-size: 15px; line-height: 1; }
 .class-selector__card { flex: 0 0 min(100%, 286px); min-width: 0; align-self: start; grid-template-columns: minmax(0, 1fr); }
 .class-selector__details { display: grid; min-height: 126px; padding: 18px; align-content: space-between; gap: 16px; overflow-wrap: anywhere; }
-.class-benefits { font-size: 14px; line-height: 1.55; color: var(--color-ink); overflow-wrap: anywhere; }
-.class-benefits:lang(ta) { line-height: 1.85; }
-.class-benefits > strong { color: #824810; font-size: 13px; }
-.class-selector__details .class-benefits { max-height: min(38svh, 20rem); overflow-y: auto; scrollbar-width: thin; }
-.class-benefits > ul, .class-benefits > details > ul { display: grid; margin: 7px 0 0; padding: 0; gap: 6px; list-style: none; }
-.class-benefits > ul > li, .class-benefits > details > ul > li { position: relative; padding-left: 21px; white-space: pre-wrap; }
-.class-benefits > ul > li::before, .class-benefits > details > ul > li::before { content: '✓'; position: absolute; left: 0; color: #397649; font-weight: 700; }
-.class-benefits li > :is(ol, ul) { margin: 4px 0; padding-inline-start: 1.5em; }
+.class-benefits-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #f2dab6;
+  border-radius: 7px;
+  background: #fff7e9;
+  color: #80440e;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: left;
+}
+.class-benefits-button svg { flex: none; }
+.class-benefits-button svg:first-child { color: #ad600f; }
+.class-benefits-button svg:last-child { margin-left: auto; }
+.class-benefits-button:hover { background: #ffedcf; border-color: var(--color-saffron); }
+.class-benefits-button:focus-visible,
+.class-benefits-dialog :focus-visible { outline: 2px solid #924d13; outline-offset: 2px; }
+
+body:has(.class-benefits-dialog[open]) { overflow: hidden; }
+.class-benefits-dialog {
+  --inset: clamp(18px, 4vw, 30px);
+  width: min(580px, 100% - 28px);
+  max-height: min(760px, 100dvh - 36px);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--color-ink);
+  box-shadow: 0 28px 90px #1e150f40;
+  overflow-wrap: anywhere;
+}
+.class-benefits-dialog[open] { display: flex; flex-direction: column; }
+.class-benefits-dialog::backdrop { background: rgba(33, 23, 18, .62); backdrop-filter: blur(5px); }
+.class-benefits-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px var(--inset);
+  background: #fff8ec;
+}
+.class-benefits-dialog header span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: #8d4b0e;
+}
+.class-benefits-dialog header button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 3px;
+  border: 1px solid #ead9c1;
+  border-radius: 50%;
+  background: white;
+  color: var(--color-ink);
+  cursor: pointer;
+  font-size: 26px;
+  line-height: 1;
+}
+.class-benefits-dialog header button:hover { background: #ffedcf; }
+.class-benefits {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.class-benefits h2 {
+  --title-size: clamp(18px, 5vw, 22px);
+  margin: 0;
+  padding: 0 var(--inset) var(--inset);
+  background: #fff8ec;
+  border-bottom: 1px solid #f2e2cb;
+}
+.class-benefits:focus-visible { outline-offset: -3px; }
+.class-benefits:lang(ta) { line-height: 1.9; }
+.class-benefits > ul { display: grid; margin: 0; padding: var(--inset); gap: 14px; list-style: none; }
+.class-benefits > ul > li { position: relative; white-space: pre-wrap; }
+.class-benefits > ul > li:not(:has(> ol, > ul)) { padding-left: 26px; }
+.class-benefits > ul > li:not(:has(> ol, > ul))::before { content: '✓'; position: absolute; left: 0; color: #397649; font-weight: 700; }
+.class-benefits li > :is(ol, ul) { margin: 0; padding-inline-start: 1.8em; }
+.class-benefits li > div + :is(ol, ul) { margin-top: 10px; }
 .class-benefits li > ul { list-style: disc; }
 .class-benefits li > ol { list-style: decimal; }
-.class-benefits summary { padding: 8px 0 4px; cursor: pointer; font-size: 13px; font-weight: 700; color: #824810; }
+.class-benefits li li + li { margin-top: 9px; }
+.class-benefits li li::marker { color: #914d0e; font-weight: 700; }
 .class-preview-modal__footer > div { min-width: 0; overflow-wrap: anywhere; align-self: flex-start; }
 .class-preview-modal__footer > button { flex-shrink: 0; }
-.class-preview-modal__footer .class-benefits { margin-top: 12px; }
+.class-preview-modal__footer .class-benefits-button { margin-top: 12px; }
 .class-selector__details h3 { margin: 0; color: var(--color-ink); font-size: 18px; font-weight: 700; line-height: 1.35; }
 .class-selector__fee { display: grid; gap: 5px; color: var(--color-muted); font-size: 12px; }
 .class-selector__fee strong { margin-left: 5px; color: var(--color-wine); font-size: 18px; }

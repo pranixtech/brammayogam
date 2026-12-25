@@ -6,7 +6,7 @@ import { checkRegistrationPayment, confirmRegistrationPayment, createRegistratio
 import { RegistrationPrice } from '../components/payments/RegistrationPrice'
 import { useRegistrationPrice } from '../components/payments/useRegistrationPrice'
 import { PaymentMethods } from '../components/payments/PaymentMethods'
-import { ClassBenefit } from '../components/ClassBenefit'
+import { ClassBenefitsButton } from '../components/ClassBenefit'
 import { useRegistrationAccess } from '../hooks/useRegistrationAccess'
 import { GuestFields } from '../components/common/GuestFields'
 import { RegistrationAccess } from '../components/common/RegistrationAccess'
@@ -18,25 +18,6 @@ import { loadRazorpayCheckout, openRazorpayCheckout } from '../services/razorpay
 
 const EMPTY_FORM = { fullName: '', email: '', phone: '', attendeeRelation: 'SELF', attendeeName: '', attendeePhone: '', city: '', country: '', message: '', classId: '', consent: false }
 const PAYMENT_ATTEMPT_KEY = 'brahmam-class-payment-attempt'
-
-function ClassBenefits({ item, preview = false }) {
-  const { t, language } = useLanguage()
-  const benefits = localizedValue(item, 'benefits', language)
-  if (!Array.isArray(benefits) || !benefits.length) return null
-  const visible = preview ? benefits : benefits.slice(0, 3)
-  return (
-    <div className="class-benefits" lang={language}>
-      <strong>{t('forms.classBenefits')}</strong>
-      <ul>{visible.map((value, index) => <li key={index}><ClassBenefit value={value} /></li>)}</ul>
-      {benefits.length > visible.length && (
-        <details>
-          <summary>{t('forms.moreBenefits')} (+{benefits.length - visible.length})</summary>
-          <ul>{benefits.slice(visible.length).map((value, index) => <li key={index}><ClassBenefit value={value} /></li>)}</ul>
-        </details>
-      )}
-    </div>
-  )
-}
 
 export function RegistrationPage() {
   const { language, t } = useLanguage()
@@ -315,7 +296,7 @@ export function RegistrationPage() {
                     </button>
                     <div className="class-selector__details">
                       <h3>{localizedValue(item, 'title', language)}</h3>
-                      <ClassBenefits item={item} />
+                      <ClassBenefitsButton item={item} />
                       {item.feeAmount != null && (
                         <div className="class-selector__fee">
                           <span>{t('forms.classFee')} <strong>{price.cardFee(item.feeAmount)}</strong></span>
@@ -463,7 +444,7 @@ export function RegistrationPage() {
               <div>
                 <p>{t('forms.classPreview')}</p>
                 <h2 id="class-preview-title">{localizedValue(previewClass, 'title', language)}</h2>
-                <ClassBenefits item={previewClass} preview />
+                <ClassBenefitsButton item={previewClass} />
                 {previewClass.feeAmount != null && (
                   <p className="class-preview-modal__fee">
                     {t('forms.classFee')}: {price.cardFee(previewClass.feeAmount)}
