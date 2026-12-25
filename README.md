@@ -57,6 +57,8 @@ Upcoming Classes and Deeksha also offer **Continue as guest**. Guests enter thei
 
 Class Recordings requires a Google-linked account, including for the catalog and free sessions. Existing members can link Google by signing in with the Google email on their account. Each video has its own card under its category. Choose **Get Access** and enter the active class code for each new session to see its price. Free videos open after verification. Paid videos open after Razorpay payment confirmation and remain available in **My purchases** until removed, even if the code expires.
 
+New recordings automatically expire 168 hours after upload. The upload time determines the deadline for each video, including paid sessions. Videos uploaded before this change keep their previous deadlines, including no deadline where none was set. Access ends at the displayed IST deadline. A cleanup worker runs at startup and once a minute, retries failed file deletions and leaves payment records intact.
+
 Add the following server-side values to `.env` before starting Docker:
 
 ```env

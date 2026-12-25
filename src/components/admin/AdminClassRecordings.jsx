@@ -36,19 +36,21 @@ export function AdminClassRecordings() {
   )
 }
 
-function AccessSettings({ offer, clockOffset, busy, update, onCopy }) {
-  const code = offer?.code.match(/.{4}/g).join('-')
+function useRecordingClock(clockOffset, expiresAt, videos) {
   const [now, setNow] = useState(() => Date.now() + clockOffset)
-  const expiresAt = Date.parse(offer?.expiresAt)
-  const expired = offer && expiresAt <= now
   useEffect(() => {
+    const deadlines = [expiresAt, ...videos.map(video => video.deleteAt)].map(Date.parse)
     let timer
     function tick() {
       clearTimeout(timer)
       const time = Date.now() + clockOffset
       setNow(time)
-      const nextMinute = 60000 - time % 60000
-      timer = setTimeout(tick, expiresAt > time ? Math.min(expiresAt - time, nextMinute) : nextMinute)
+      // Keep the code input's minimum current and retire each video at its own deadline.
+      let delay = 60000 - time % 60000
+      for (const deadline of deadlines) {
+        if (deadline > time) delay = Math.min(delay, deadline - time)
+      }
+      timer = setTimeout(tick, delay)
     }
     timer = setTimeout(tick, 0)
     document.addEventListener('visibilitychange', tick)
@@ -56,7 +58,13 @@ function AccessSettings({ offer, clockOffset, busy, update, onCopy }) {
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [clockOffset, expiresAt])
+  }, [clockOffset, expiresAt, videos])
+  return now
+}
+
+function AccessSettings({ offer, now, busy, update, onCopy }) {
+  const code = offer?.code.match(/.{4}/g).join('-')
+  const expired = offer && Date.parse(offer.expiresAt) <= now
 
   function submit(event) {
     event.preventDefault()
@@ -136,7 +144,7 @@ function SessionPrice({ video }) {
           input.setCustomValidity(amount > 0 && amount < 1 ? 'Enter at least ₹1 or 0 for free access.' : '')
         }}
       />
-      <small>Enter ₹1 or more, or 0 for free access until the class code expires.</small>
+      <small>Enter ₹1 or more, or 0 for free access while the class code and video are available.</small>
     </label>
   )
 }
@@ -159,16 +167,14 @@ function RecordingManager({ course, busy, setBusy }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [uploading, setUploading] = useState(false)
-  const [deleteAt, setDeleteAt] = useState(null)
-  const [schedule, setSchedule] = useState('')
   const [preview, setPreview] = useState(null)
+  const now = useRecordingClock(clockOffset, offer?.expiresAt, videos)
 
   useEffect(() => {
     const controller = new AbortController()
     request(path, { signal: controller.signal })
       .then((data) => {
         setVideos(data.recordings)
-        showSchedule(data.deleteAt)
         setClockOffset(data.serverNow ? data.serverNow - Date.now() : 0)
         setOffer(data.offer)
         setOrders(data.orders)
@@ -189,33 +195,6 @@ function RecordingManager({ course, busy, setBusy }) {
       setBusy(false)
       setUploading(false)
     }
-  }
-
-  function showSchedule(date) {
-    setDeleteAt(date)
-    setSchedule(indiaTimeInput(date))
-  }
-
-  function confirmSchedule() {
-    const date = parseIndiaTime(schedule)
-    if (!schedule || !(date.getTime() > Date.now())) {
-      setError('Choose a future date and time. Use Cancel deletion to remove a saved schedule.')
-      return false
-    }
-    return window.confirm('Permanently delete every video in “' + course.title + '” on ' + formatIndiaTime(date) +
-      '? All viewers, including buyers, will lose access. Payment records will remain.')
-  }
-
-  function saveSchedule(cancel = false) {
-    if (!cancel && !confirmSchedule()) return
-    save(async () => {
-      const data = await request(path + '/schedule', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deleteAt: cancel ? null : parseIndiaTime(schedule).toISOString() }),
-      })
-      showSchedule(data.deleteAt)
-      setMessage(cancel ? 'Playlist deletion cancelled.' : 'Playlist deletion scheduled.')
-    })
   }
 
   function changePrice(event, video) {
@@ -241,15 +220,10 @@ function RecordingManager({ course, busy, setBusy }) {
       setError('Choose a video up to 200 MB.')
       return
     }
-    if (schedule !== indiaTimeInput(deleteAt)) {
-      if (!confirmSchedule()) return
-      body.set('deleteAt', parseIndiaTime(schedule).toISOString())
-    }
     body.set('priceInr', String(priceInPaise(body)))
     setUploading(true)
     save(async () => {
-      const { recording, deleteAt: savedDate } = await request(path, { method: 'POST', body })
-      showSchedule(savedDate)
+      const { recording } = await request(path, { method: 'POST', body })
       setVideos((items) => [recording, ...items])
       form.reset()
       setMessage('Recording uploaded.')
@@ -293,18 +267,10 @@ function RecordingManager({ course, busy, setBusy }) {
         <div className="recordings-panel">
           <h2>Class videos</h2>
           <p>Upload one video per session and set its price in Indian rupees.</p>
-          <section className="recordings-schedule">
-            <strong>Automatic playlist deletion</strong>
-            <small>{deleteAt ? 'Scheduled for ' + formatIndiaTime(deleteAt) : 'No deletion scheduled'}</small>
-            <label className="recordings-field">Delete entire playlist (IST)
-              <input type="datetime-local" value={schedule} disabled={busy} onChange={e => setSchedule(e.target.value)} />
-            </label>
-            <small>Optional. Uploading saves the selected date for all sessions in this class. Deletion permanently ends paid access too. Payment records are kept.</small>
-            <button type="button" className="recordings-link" disabled={busy || !schedule} onClick={() => saveSchedule()}>
-              {deleteAt ? 'Change date' : 'Save schedule'}
-            </button>
-            {deleteAt && <button type="button" className="recordings-link" disabled={busy} onClick={() => saveSchedule(true)}>Cancel deletion</button>}
-          </section>
+          <div className="recordings-retention">
+            <strong>Automatic deletion after 7 days</strong>
+            <small>Each new video is deleted 7 days after upload. Viewing ends for everyone, including buyers. Payment records are kept.</small>
+          </div>
           <form onSubmit={upload}>
             <label className="recordings-field">Recording title (optional)
               <input name="title" placeholder="e.g. Day 1 · Morning session" maxLength={160} disabled={busy} />
@@ -318,7 +284,7 @@ function RecordingManager({ course, busy, setBusy }) {
               {uploading ? 'Uploading…' : 'Upload video'}
             </button>
           </form>
-          {videos.map((video) => (
+          {videos.filter(video => !video.deleteAt || Date.parse(video.deleteAt) > now).map((video) => (
             <div className="recordings-file" key={video.id}>
               <strong>{video.title || 'Session #' + video.id}</strong>
               <details>
@@ -330,7 +296,10 @@ function RecordingManager({ course, busy, setBusy }) {
                   </fieldset>
                 </form>
               </details>
-              <small>{formatIndiaTime(video.createdAt)}</small>
+              <small>Uploaded · <time dateTime={video.createdAt}>{formatIndiaTime(video.createdAt)}</time></small>
+              {video.deleteAt && (
+                <small className="recording-deadline">Auto-deletes · <time dateTime={video.deleteAt}>{formatIndiaTime(video.deleteAt)}</time></small>
+              )}
               <div>
                 <button type="button" onClick={() => setPreview(preview === video.id ? null : video.id)}>
                   {preview === video.id ? 'Close preview' : 'Preview'}
@@ -341,7 +310,7 @@ function RecordingManager({ course, busy, setBusy }) {
             </div>
           ))}
         </div>
-        <AccessSettings key={offer?.code || 'new'} offer={offer} clockOffset={clockOffset} busy={busy} update={update} onCopy={copy} />
+        <AccessSettings key={offer?.code || 'new'} offer={offer} now={now} busy={busy} update={update} onCopy={copy} />
       </div>
       <PaymentRecords orders={orders} busy={busy} refresh={() => save(async () => {
         const data = await request(path)

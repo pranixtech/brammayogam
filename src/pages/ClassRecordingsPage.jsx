@@ -217,7 +217,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
       ))}
     </section>
   )
-  if (data.recordings.length) return <Player videos={data.recordings} viewer={data.viewer} name={title(course)} deleteAt={course.deleteAt} expiresAt={course.purchased ? null : course.expiresAt} />
+  if (data.recordings.length) return <Player videos={data.recordings} viewer={data.viewer} name={title(course)} expiresAt={course.purchased ? null : course.expiresAt} />
   const lastOrder = pending || course.orderId
   return (
     <section className="recordings-panel recordings-gate">
@@ -239,11 +239,11 @@ function MemberView({ history, purchase, classId, recordingId }) {
   )
 }
 
-function Player({ videos, name, viewer, deleteAt, expiresAt }) {
+function Player({ videos, name, viewer, expiresAt }) {
   const { t, language } = useLanguage()
-  const [selected, setSelected] = useState(0)
+  const [selected, setSelected] = useState(videos[0].id)
   const [playbackError, setPlaybackError] = useState(false)
-  const current = videos[selected] ?? videos[0]
+  const current = videos.find(video => video.id === selected) ?? videos[0]
   const videoRef = useRecordingProgress(viewer, current.id)
   useEffect(() => {
     const video = videoRef.current
@@ -270,7 +270,7 @@ function Player({ videos, name, viewer, deleteAt, expiresAt }) {
         <div>
           <p className="recordings-caption">{name}</p>
           <h2>{current.title || t('recordings.video') + ' #' + current.id}</h2>
-          <ViewingDeadline date={deleteAt} />
+          <ViewingDeadline date={current.deleteAt} />
           {expiresAt && <small className="recording-code-time">{t('recordings.expires')} · {formatIndiaTime(expiresAt, language)}</small>}
           <small>{t('recordings.added')} · {date(current)}</small>
         </div>
@@ -279,7 +279,7 @@ function Player({ videos, name, viewer, deleteAt, expiresAt }) {
         <div className="recordings-panel recordings-playlist">
           {videos.map((video, index) => (
             <button key={video.id} type="button" aria-pressed={video.id === current.id}
-              onClick={() => { if (index !== selected) { setSelected(index); setPlaybackError(false) } }}>
+              onClick={() => { if (video.id !== current.id) { setSelected(video.id); setPlaybackError(false) } }}>
               <span aria-hidden="true">{video.id === current.id ? '▶' : index + 1}</span>
               <span><strong>{video.title || name}</strong><small>{date(video)}</small></span>
             </button>

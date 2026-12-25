@@ -38,7 +38,7 @@ function SessionCard({ course, session, onSelect, viewer }) {
       <div className="recording-card__body">
         <p className="recordings-caption">{classTitle}</p>
         <h3>{title}</h3>
-        <ViewingDeadline date={course.deleteAt} />
+        <ViewingDeadline date={session.deleteAt} />
         <div className="recording-card__action">
           {purchased ? (
             <Link className="recordings-cta recording-card__play" aria-label={label}

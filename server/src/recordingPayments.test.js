@@ -9,7 +9,7 @@ import jwt from 'jsonwebtoken'
 import pg from 'pg'
 import { captureRecordingPayment, confirmRecordingPayment } from './recordingPayments.js'
 import { config } from './config.js'
-import { pool } from './db.js'
+import { initializeDatabase, pool } from './db.js'
 
 test('unconfirmed, mismatched and unauthenticated recording payments do not grant access', async t => {
   const payment = { id: 'pay_1', order_id: 'order_1', status: 'captured', amount: 500, currency: 'INR' }
@@ -30,23 +30,53 @@ test('unconfirmed, mismatched and unauthenticated recording payments do not gran
 
 // Run with a disposable PostgreSQL test URL. No requests are sent to Razorpay.
 const testUrl = process.env.RECORDINGS_TEST_DATABASE_URL
-test('code, order, purchase, recovery and expiry work together', { skip: !testUrl }, async t => {
+async function testDatabase(t) {
   const schema = 'test_recordings_' + randomUUID().replaceAll('-', '')
   const db = new pg.Pool({ connectionString: testUrl, options: '-c search_path=' + schema })
   await db.query('CREATE SCHEMA ' + schema)
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'recording-payment-'))
   t.after(async () => {
     await db.query('DROP SCHEMA ' + schema + ' CASCADE')
     await db.end()
-    await fs.rm(directory, { recursive: true, force: true })
   })
   t.mock.method(pool, 'query', db.query.bind(db))
   t.mock.method(pool, 'connect', db.connect.bind(db))
+  return db
+}
+
+test('upgrading keeps old deadlines and starts the seven-day rule only for new uploads', { skip: !testUrl }, async t => {
+  const db = await testDatabase(t)
+  await initializeDatabase()
+  // Recreate the previous schema in this isolated test database.
+  await db.query(`
+    ALTER TABLE class_recordings DROP COLUMN delete_at;
+    INSERT INTO upcoming_classes (title, file_name, original_name, file_size, recordings_delete_at)
+      VALUES ('Scheduled', 'a', 'a', 1, NOW() + INTERVAL '2 days'), ('Unscheduled', 'b', 'b', 1, NULL);
+    INSERT INTO class_recordings (class_id, file_name, created_at) VALUES
+      (1, 'old.mp4', NOW() - INTERVAL '30 days'), (2, 'kept.mp4', NOW() - INTERVAL '30 days');
+  `)
+  await initializeDatabase()
+  await db.query("INSERT INTO class_recordings (class_id, file_name) VALUES (1, 'new.mp4')")
+  await initializeDatabase()
+  const { rows } = await db.query(`
+    SELECT v.file_name, v.delete_at, c.recordings_delete_at,
+           v.delete_at = v.created_at + INTERVAL '168 hours' AS automatic
+    FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id ORDER BY v.id
+  `)
+  assert.equal(rows.length, 3)
+  assert.ok(rows[0].delete_at)
+  assert.deepEqual(rows[0].delete_at, rows[0].recordings_delete_at)
+  assert.equal(rows[1].delete_at, null)
+  assert.equal(rows[2].automatic, true)
+})
+
+test('code, order, purchase, recovery and expiry work together', { skip: !testUrl }, async t => {
+  const db = await testDatabase(t)
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'recording-payment-'))
+  t.after(() => fs.rm(directory, { recursive: true, force: true }))
   Object.assign(config, {
     uploadDirectory: directory, registrationPaymentDirectory: path.join(directory, 'proofs'),
     razorpayKeyId: 'test', razorpayKeySecret: 'test-checkout', razorpayWebhookSecret: 'test-webhook',
   })
-  const { initializeDatabase } = await import('./db.js')
   const { createApp } = await import('./app.js')
   await initializeDatabase()
   await initializeDatabase()
@@ -106,8 +136,9 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     const { classes } = await (await request(library + '/catalog', cookie)).json()
     assert.doesNotMatch(JSON.stringify(classes), /mp4|orderId|paymentId|code|access_id|accessId|price|amount|fee|currency|unlocked|authorized|returningBuyer|free/i)
     for (const course of classes) {
+      assert.ok(!('deleteAt' in course))
       for (const session of course.sessions) {
-        assert.deepEqual(Object.keys(session).sort(), ['configured', 'purchased', 'recordingId', 'recordingTitle'])
+        assert.deepEqual(Object.keys(session).sort(), ['configured', 'deleteAt', 'purchased', 'recordingId', 'recordingTitle'])
       }
     }
     return classes
@@ -182,7 +213,8 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   const buyer = first + '; ' + pass
   assert.deepEqual(await catalog(buyer), initialCatalog)
   assert.equal((await request(library + '?classId=2', buyer)).status, 403)
-  assert.equal((await request(library + '/order', buyer, { currency: 'INR', classId: '2', recordingId: '2', amount: 9000 })).status, 403)
+  const otherOrder = { currency: 'INR', classId: '2', recordingId: '2', amount: 9000, deleteAt: other.sessions[0].deleteAt }
+  assert.equal((await request(library + '/order', buyer, otherOrder)).status, 403)
   assert.equal(count, 0)
   assert.equal((await request(library, pass)).status, 401)
   assert.equal((await request(video, buyer)).status, 404)
@@ -195,7 +227,9 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal(unlocked.course.priceInr, 9000)
   assert.equal(unlocked.course.playable, false)
   assert.deepEqual(unlocked.recordings, [])
-  const checkout = (cookie, amount = 9000, recordingId = '1', deleteAt = null) =>
+  const deadlines = new Map(initialCatalog.flatMap(course => course.sessions.map(s => [s.recordingId, s.deleteAt])))
+  assert.equal(unlocked.course.deleteAt, deadlines.get('1'))
+  const checkout = (cookie, amount = 9000, recordingId = '1', deleteAt = deadlines.get(recordingId)) =>
     request(library + '/order', cookie, { currency: 'INR', classId: '1', recordingId, amount, deleteAt })
   assert.equal((await checkout(buyer, 9000, '2')).status, 403)
   assert.equal((await checkout(buyer, 9000, '')).status, 400)
@@ -234,7 +268,8 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.deepEqual(await (await checkout(buyer)).json(), { paid: true, orderId })
   assert.equal((await request(library + '/2/video', buyer)).status, 404)
   assert.equal((await request(video, second + '; ' + pass)).status, 404)
-  const usdOrder = { currency: 'USD', amount: 500, expectedAmount: 500, inrPaise: 9000, classId: '1', recordingId: '1' }
+  const usdOrder = { currency: 'USD', amount: 500, expectedAmount: 500, inrPaise: 9000, classId: '1', recordingId: '1',
+    deleteAt: unlocked.course.deleteAt }
   const usBuyer = second + '; ' + await granted(code, '1', '1', second)
   const usCheckout = changes => request(library + '/order', usBuyer, { ...usdOrder, ...changes })
   assert.equal((await usCheckout({ currency: 'GBP', country: 'GB' })).status, 409)
@@ -254,11 +289,12 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal(afterExpiry.find(item => item.classId === '1').available, false)
   assert.equal((await request(detail, first)).status, 200)
   assert.equal((await request(library + '?classId=2&recordingId=2', first)).status, 403)
-  assert.equal((await request(library + '/order', first, { currency: 'INR', classId: '2', recordingId: '2', amount: 9000 })).status, 403)
+  assert.equal((await request(library + '/order', first, otherOrder)).status, 403)
   assert.equal((await request(detail, second)).status, 403)
   const purchases = await (await request(library + '/purchases', first)).json()
   assert.equal(purchases.orders.length, 1)
   assert.equal(purchases.orders[0].paymentId, 'pay_1')
+  assert.equal(purchases.orders[0].deleteAt, deadlines.get('1'))
   assert.equal((await request(library + '?purchase=order_1', second)).status, 403)
   assert.equal((await (await request(library + '?purchase=order_1', first)).json()).recordings.length, 1)
   const event = { event: 'order.paid', payload: {
@@ -295,6 +331,7 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await request(b, buyer)).status, 404)
   assert.equal((await request(b, legacy)).status, 200)
   const sessions = (await catalog(first)).find(c => c.classId === '1').sessions
+  for (const session of sessions) deadlines.set(session.recordingId, session.deleteAt)
   assert.deepEqual(sessions.filter(v => v.purchased).map(v => v.recordingId), ['1'])
   assert.equal((await price('2', 500)).status, 404)
   assert.equal((await price('3', -1)).status, 400)
@@ -303,7 +340,9 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await request(detailB, first)).status, 403)
   assert.equal((await request(b, first)).status, 404)
   // Buying session 1 never grants access to session 3, including after a code renewal.
-  assert.equal((await price('3', 4000)).status, 200)
+  const repriced = await price('3', 4000)
+  assert.equal(repriced.status, 200)
+  assert.equal((await repriced.json()).recording.deleteAt, deadlines.get('3'))
   assert.equal((await request(detailB, buyer)).status, 403)
   assert.equal((await checkout(buyer, 4000, '3')).status, 403)
   assert.equal(await offer(), code)
@@ -316,6 +355,7 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   const thirdBuyer = first + '; ' + await granted(code, '1', '3')
   const details = await (await request(detailB, thirdBuyer)).json()
   assert.equal(details.course.priceInr, 4000)
+  assert.equal(details.course.deleteAt, deadlines.get('3'))
   assert.ok(!('priceUsd' in details.course))
   assert.deepEqual(details.recordings, [])
   assert.equal((await checkout(thirdBuyer, 9000, '3')).status, 409)
@@ -334,9 +374,8 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   const renewed = (await catalog(buyer)).find(item => item.classId === '1')
   assert.equal(renewed.available, true)
   assert.deepEqual(renewed.sessions.filter(v => v.purchased).map(v => v.recordingId).sort(), ['1', '3'])
-  const schedule = deleteAt => request(course + '/schedule', admin, { deleteAt }, 'PUT')
+  const sevenDays = 7 * 24 * 60 * 60 * 1000
   const future = new Date(Date.now() + 3600000).toISOString()
-  assert.equal((await schedule('2020-01-01T00:00:00Z')).status, 400)
   if (process.env.RECORDINGS_TEST_VIDEO) {
     const form = new FormData()
     form.set('title', 'Uploaded')
@@ -348,38 +387,68 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     const upload = await uploadSession()
     assert.equal(upload.status, 201)
     const result = await upload.json()
-    assert.equal(result.deleteAt, future)
+    assert.ok(!('deleteAt' in result))
+    assert.notEqual(result.recording.deleteAt, future)
+    assert.equal(Date.parse(result.recording.deleteAt) - Date.parse(result.recording.createdAt), sevenDays)
     assert.equal(result.recording.priceInr, 12500)
     assert.ok(!('priceUsd' in result.recording))
   }
-  assert.equal((await (await schedule(future)).json()).deleteAt, future)
-  const later = new Date(Date.now() + 7200000).toISOString()
-  assert.equal((await (await schedule(later)).json()).deleteAt, later)
-  assert.equal((await (await request(course, admin)).json()).deleteAt, later)
   const fourthBuyer = first + '; ' + await granted(code, '1', '4')
   assert.equal((await checkout(fourthBuyer, 9000, '4', future)).status, 409)
-  assert.equal((await (await schedule(null)).json()).deleteAt, null)
-  const { cleanupExpiredPlaylists } = await import('./recordingCleanup.js')
-  await cleanupExpiredPlaylists()
-  assert.equal((await request(video, first)).status, 200)
-  await db.query("UPDATE upcoming_classes SET recordings_delete_at = NOW() - INTERVAL '1 second' WHERE id = 1")
-  assert.equal((await request(video, first)).status, 404)
+  const { cleanupExpiredRecordings } = await import('./recordingCleanup.js')
+  await t.test('each recording expires 168 hours after upload while later sessions and receipts survive', async () => {
+    const listing = await (await request(course, admin)).json()
+    assert.ok(!('deleteAt' in listing))
+    for (const recording of listing.recordings) {
+      assert.equal(Date.parse(recording.deleteAt) - Date.parse(recording.createdAt), sevenDays)
+      if (deadlines.has(recording.id)) assert.equal(recording.deleteAt, deadlines.get(recording.id))
+    }
+    await cleanupExpiredRecordings()
+    assert.equal((await request(video, first)).status, 200)
+    assert.equal((await request('/admin' + video, admin)).status, 200)
+
+    // Access must end at the deadline even before the cleanup worker next runs.
+    await db.query('UPDATE class_recordings SET delete_at = NOW() WHERE id = 1')
+    assert.equal((await request(video, first)).status, 404)
+    assert.equal((await request('/admin' + video, admin)).status, 404)
+    assert.equal((await request(detail, first)).status, 403)
+    assert.equal((await enter(code)).status, 400)
+    assert.equal((await checkout(sessionOne)).status, 403)
+    assert.equal((await price('1', 100)).status, 404)
+    const visible = (await catalog(first)).find(c => c.classId === '1').sessions
+    assert.deepEqual(visible.filter(s => s.purchased).map(s => s.recordingId), ['3'])
+    assert.equal((await (await request(course, admin)).json()).recordings.some(v => v.id === '1'), false)
+    const remaining = (await (await request(library + '?purchase=order_old', legacy)).json()).recordings
+    assert.deepEqual(remaining.map(v => [v.id, v.deleteAt]), [['3', deadlines.get('3')]])
+    assert.equal((await (await request(library + '/purchases', legacy)).json()).orders[0].available, true)
+
+    await cleanupExpiredRecordings()
+    assert.equal((await db.query('SELECT id FROM class_recordings WHERE id = 1')).rowCount, 0)
+    assert.equal((await db.query('SELECT * FROM recording_file_deletions')).rowCount, 0)
+    assert.equal((await request(b, first)).status, 200)
+    assert.equal((await request('/admin' + b, admin)).status, 200)
+    const files = await fs.readdir(path.join(directory, '.class-recordings'))
+    assert.ok(!files.includes('demo.mp4'))
+    assert.ok(files.includes('second.mp4'))
+    const history = (await (await request(library + '/purchases', first)).json()).orders
+    assert.deepEqual(history.filter(o => o.available).map(o => o.recordingId), ['3'])
+    assert.equal(history.find(o => o.recordingId === '1').paymentId, 'pay_1')
+  })
+  await db.query('UPDATE class_recordings SET delete_at = NOW() WHERE class_id = 1')
   assert.equal((await request(b, legacy)).status, 404)
   assert.equal((await checkout(fourthBuyer, 9000, '4')).status, 403)
   assert.equal((await enter(code)).status, 400)
-  assert.equal((await schedule(later)).status, 409)
   assert.deepEqual((await catalog(first)).map(c => c.classId), ['2'])
-  await cleanupExpiredPlaylists()
-  await cleanupExpiredPlaylists()
+  await cleanupExpiredRecordings()
+  await cleanupExpiredRecordings()
   assert.deepEqual(await fs.readdir(path.join(directory, '.class-recordings')), [])
   const cleared = await (await request(course, admin)).json()
-  assert.equal(cleared.deleteAt, null)
   assert.equal(cleared.recordings.length, 0)
   assert.equal(cleared.orders.find(order => order.orderId === third.orderId).recordingTitle, 'Session B')
   const receipts = (await (await request(library + '/purchases', first)).json()).orders
   assert.equal(receipts.length, 2)
   assert.ok(receipts.every(order => order.paidAt && !order.available))
   await db.query("INSERT INTO class_recordings (class_id, file_name) VALUES (1,'new.mp4')")
-  await cleanupExpiredPlaylists()
+  await cleanupExpiredRecordings()
   assert.equal((await catalog(legacy)).find(c => c.classId === '1').sessions[0].purchased, false)
 })

@@ -61,10 +61,19 @@ test('class recording access', async t => {
   await t.test('members cannot administer recordings', async t => {
     t.mock.method(pool, 'query', () => { throw new Error('Unexpected database access') })
     for (const [url, method] of [[admin, 'GET'], [course, 'POST'], [settings, 'PUT'],
-      [course + '/schedule', 'PUT'], [course + '/sessions/9/price', 'PUT'],
+      [course + '/sessions/9/price', 'PUT'],
       [admin + '/9/video', 'GET'], [admin + '/9', 'DELETE']]) {
       assert.equal((await fetch(url, { method, headers: user })).status, 401)
     }
+  })
+
+  await t.test('admins cannot override the automatic video deadline through the former playlist schedule', async t => {
+    t.mock.method(pool, 'query', () => { throw new Error('The retired schedule must not write to the database') })
+    const response = await fetch(course + '/schedule', {
+      method: 'PUT', headers: { cookie: cookie('admin'), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deleteAt: null }),
+    })
+    assert.equal(response.status, 404)
   })
 
   await t.test('a class code grants only the requested session after Google signup, never a login', async t => {
@@ -82,6 +91,7 @@ test('class recording access', async t => {
       assert.equal(recordingId, '9')
       assert.match(sql, /class_id::text = \$2/)
       assert.match(sql, /v.id::text = \$3/)
+      assert.match(sql, /v\.delete_at > clock_timestamp\(\)/)
       assert.match(sql, /expires_at > clock_timestamp\(\)/)
       return { rows: code === 'ABCDEF1234567890' ? [{ access_id: accessId, expires_at: new Date(Date.now() + 60000) }] : [] }
     })
@@ -130,7 +140,7 @@ test('class recording access', async t => {
       assert.match(sql, /p.recording_id = v.id/)
       assert.match(sql, /o.access_id = \$2::uuid AND o.expires_at > clock_timestamp/)
       assert.match(sql, /v\.price_inr = 0/)
-      assert.match(sql, /recordings_delete_at > clock_timestamp/)
+      assert.match(sql, /v\.delete_at > clock_timestamp\(\)/)
       assert.deepEqual(args, ['12', null, '9'])
       return { rows: paid ? [{ file_name: 'test.mp4' }] : [] }
     })
