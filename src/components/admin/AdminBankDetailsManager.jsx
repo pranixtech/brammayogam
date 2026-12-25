@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   getAdminDonationSettings,
+  hasDonationBankDetails,
   notifyDonationSettingsUpdated,
   updateDonationSettings,
   uploadDonationQr,
@@ -66,7 +67,7 @@ export function AdminBankDetailsManager() {
       setQrFile(null)
       formElement.reset()
       notifyDonationSettingsUpdated()
-      setMessage({ type: 'success', text: 'Payment QR image updated. Donation and class registration now use this QR.' })
+      setMessage({ type: 'success', text: 'Donation QR image updated.' })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
     } finally {
@@ -78,14 +79,14 @@ export function AdminBankDetailsManager() {
     <div className="admin-bank-details">
       <form className="admin-upload admin-payment-qr" onSubmit={uploadQr}>
         <div className="admin-upload__heading">
-          <div><p className="section-kicker">Shared payment image</p><h2>Payment QR Code</h2></div>
-          <p>This QR is shown in both Annathanam donations and upcoming-class registration.</p>
+          <div><p className="section-kicker">Annathanam donations</p><h2>Payment QR Code</h2></div>
+          <p>Upload the donation QR code for the UPI ID below.</p>
         </div>
         <div className="admin-payment-qr__layout">
           <div className="admin-payment-qr__preview">
             {qrPreview || settings.qrImage
               ? <img src={qrPreview || settings.qrImage} alt="Current payment QR" />
-              : <span>No custom QR uploaded. The built-in QR remains active.</span>}
+              : <span>No QR uploaded. Donors can copy the UPI ID.</span>}
           </div>
           <div className="admin-payment-qr__controls">
             <label className="admin-file-picker">
@@ -101,8 +102,11 @@ export function AdminBankDetailsManager() {
       <form className="admin-upload admin-donation-settings" onSubmit={saveSettings}>
         <div className="admin-upload__heading">
           <div><p className="section-kicker">Direct payment configuration</p><h2>Bank Details</h2></div>
-          <p>These details are shared by the donation and class-registration payment screens.</p>
+          <p>Save the UPI ID and bank details for Annathanam donations.</p>
         </div>
+        {settings.upiId && !hasDonationBankDetails(settings) && (
+          <p className="admin-message">Bank transfers are hidden until you replace the example bank details and save.</p>
+        )}
         <div className="admin-donation-settings__grid">
           <label><span>Organization name</span><input name="organizationName" value={settings.organizationName} maxLength={160} required onChange={updateSetting} /></label>
           <label><span>UPI ID</span><input name="upiId" value={settings.upiId} maxLength={160} required onChange={updateSetting} /></label>

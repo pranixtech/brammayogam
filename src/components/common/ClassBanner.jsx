@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getEntryPopup } from '../../services/entryPopupApi'
 import { useLanguage } from '../../i18n/useLanguage'
 import { localizedValue } from '../../i18n/localizedContent'
 import { MenuIcon } from './MenuIcon'
@@ -15,21 +14,9 @@ function wasDismissed() {
   }
 }
 
-export function ClassBanner() {
+export function ClassBanner({ featured }) {
   const { language, t } = useLanguage()
   const [dismissed, setDismissed] = useState(wasDismissed)
-  const [featured, setFeatured] = useState(null)
-
-  useEffect(() => {
-    if (dismissed) return
-    const controller = new AbortController()
-    getEntryPopup(controller.signal)
-      .then(({ popup }) => setFeatured(popup))
-      .catch(() => {
-        // The general class directory still works without a featured class.
-      })
-    return () => controller.abort()
-  }, [dismissed])
 
   function dismiss() {
     setDismissed(true)
@@ -43,10 +30,9 @@ export function ClassBanner() {
   if (dismissed) return null
   const label = t('navigation.registration')
   const title = localizedValue(featured, 'title', language)
-  const href = featured ? `/registration?classId=${encodeURIComponent(featured.classId)}` : '/registration'
   return (
     <aside className="class-promo class-banner" aria-label={label}>
-      <Link className="class-banner__link" to={href}>
+      <Link className="class-banner__link" to={featured?.href ?? '/registration'}>
         <span className="class-banner__art">
           <MenuIcon name="registration" />
           {featured?.image && <img src={featured.image} alt="" onError={(event) => { event.currentTarget.hidden = true }} />}

@@ -1,5 +1,6 @@
 import { MenuIcon } from '../common/MenuIcon'
 import { Brand } from '../common/Brand'
+import { FoundationAddress } from '../common/FoundationAddress'
 import { Link } from 'react-router-dom'
 
 export function Footer() {
@@ -24,6 +25,11 @@ export function Footer() {
               <strong>+91 9514313331</strong>
             </a>
           </div>
+        </section>
+
+        <section className="site-footer__address" aria-labelledby="footer-address-title">
+          <h2 id="footer-address-title">Address</h2>
+          <FoundationAddress />
         </section>
 
         <nav className="site-footer__policies" aria-labelledby="footer-policies-title">

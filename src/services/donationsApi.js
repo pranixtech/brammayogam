@@ -1,6 +1,15 @@
-import { request } from './apiClient'
+import { request } from './apiClient.js'
 
 const SETTINGS_UPDATED_EVENT = 'brahmam:donation-settings-updated'
+
+// The initial database row contains examples until an admin saves bank details.
+export function hasDonationBankDetails(settings) {
+  if (!settings) return false
+  const { accountName, bankName, branch, accountNumber, ifsc } = settings
+  return [accountName, bankName, branch, accountNumber, ifsc].every(value => value?.trim())
+    && !/^your bank$/i.test(bankName.trim()) && !/^your branch$/i.test(branch.trim())
+    && !/^0+$/.test(accountNumber.trim()) && !/^ABCD0123456$/i.test(ifsc.trim())
+}
 
 export function getDonationSettings(signal) {
   return request('/api/donation-settings', { signal, cache: 'no-store' })

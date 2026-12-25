@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../../i18n/useLanguage'
-import registrationPaymentQr from '../../assets/class-registration-upi-qr.png'
 import {
   getDonationSettings,
+  hasDonationBankDetails,
   submitDonation,
   subscribeToDonationSettings,
 } from '../../services/donationsApi'
@@ -18,7 +18,9 @@ export function DonationPayment() {
   const { t } = useLanguage()
   const [isOpen, setIsOpen] = useState(false)
   const [settings, setSettings] = useState(null)
-  const [method, setMethod] = useState('UPI')
+  const [selectedMethod, setMethod] = useState('UPI')
+  const bankAvailable = hasDonationBankDetails(settings)
+  const method = bankAvailable ? selectedMethod : 'UPI'
   const [amount, setAmount] = useState('500')
   const [customAmount, setCustomAmount] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
@@ -30,6 +32,7 @@ export function DonationPayment() {
   const numericAmount = Number(amount)
   const validAmount = Number.isFinite(numericAmount) && numericAmount >= 1 && numericAmount <= 500000
   useEffect(() => {
+    if (!isOpen) return
     let controller
     const loadSettings = () => {
       controller?.abort()
@@ -37,13 +40,24 @@ export function DonationPayment() {
       getDonationSettings(controller.signal)
         .then(({ settings: nextSettings }) => setSettings(nextSettings))
         .catch((error) => {
-          if (error.name !== 'AbortError') setStatus({ type: 'error', text: t('donation.settingsError') })
+          if (error.name === 'AbortError') return
+          setSettings(null)
+          setStatus({ type: 'error', text: t('donation.settingsError') })
         })
     }
     loadSettings()
     const unsubscribe = subscribeToDonationSettings(loadSettings)
     return () => { controller?.abort(); unsubscribe() }
-  }, [t])
+  }, [isOpen, t])
+
+  const closeDialog = useCallback(() => {
+    if (isSubmitting) return
+    setIsOpen(false)
+    setSettings(null)
+    setShowConfirmation(false)
+    setCopyMessage('')
+    setStatus({ type: '', text: '' })
+  }, [isSubmitting])
 
   useEffect(() => {
     if (!isOpen) {
@@ -51,7 +65,7 @@ export function DonationPayment() {
       return undefined
     }
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape' && !isSubmitting) setIsOpen(false)
+      if (event.key === 'Escape') closeDialog()
     }
     document.body.classList.add('payment-modal-open')
     window.addEventListener('keydown', handleKeyDown)
@@ -59,7 +73,7 @@ export function DonationPayment() {
       document.body.classList.remove('payment-modal-open')
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isOpen, isSubmitting])
+  }, [isOpen, closeDialog])
 
   const selectAmount = (value) => {
     setCustomAmount(value === 'custom')
@@ -107,13 +121,6 @@ export function DonationPayment() {
     }
   }
 
-  const closeDialog = () => {
-    if (isSubmitting) return
-    setIsOpen(false)
-    setShowConfirmation(false)
-    setStatus({ type: '', text: '' })
-  }
-
   return (
     <section className="donation-payment" aria-label={t('donation.title')}>
       <button className="annathanam-payment__trigger" type="button" onClick={() => setIsOpen(true)}>{t('donation.donateNow')}</button>
@@ -139,23 +146,23 @@ export function DonationPayment() {
                   {customAmount && <label className="donation-amount__custom"><span>{t('donation.amount')}</span><div><b>₹</b><input type="number" min="1" max="500000" step="0.01" inputMode="decimal" value={amount} autoFocus onChange={(event) => setAmount(event.target.value)} /></div></label>}
                 </section>
 
-                <div className="donation-method-tabs" role="tablist" aria-label={t('donation.chooseMethod')}>
-                  <button className={method === 'UPI' ? 'is-active' : ''} type="button" role="tab" aria-selected={method === 'UPI'} onClick={() => setMethod('UPI')}>{t('donation.upi')}</button>
-                  <button className={method === 'BANK_TRANSFER' ? 'is-active' : ''} type="button" role="tab" aria-selected={method === 'BANK_TRANSFER'} onClick={() => setMethod('BANK_TRANSFER')}>{t('donation.bankTransfer')}</button>
-                </div>
+                {bankAvailable && (
+                  <div className="donation-method-tabs" role="tablist" aria-label={t('donation.chooseMethod')}>
+                    <button className={method === 'UPI' ? 'is-active' : ''} type="button" role="tab" aria-selected={method === 'UPI'} onClick={() => setMethod('UPI')}>{t('donation.upi')}</button>
+                    <button className={method === 'BANK_TRANSFER' ? 'is-active' : ''} type="button" role="tab" aria-selected={method === 'BANK_TRANSFER'} onClick={() => setMethod('BANK_TRANSFER')}>{t('donation.bankTransfer')}</button>
+                  </div>
+                )}
 
-                {!settings ? <p className="donation-payment__notice">{t('donation.loading')}</p> : method === 'UPI' ? (
-                  <section className="donation-upi" role="tabpanel">
-                    <div className="donation-upi__qr-block">
+                {!settings ? (!status.text && <p className="donation-payment__notice">{t('donation.loading')}</p>) : method === 'UPI' ? (
+                  <section className="donation-upi" role={bankAvailable ? 'tabpanel' : undefined} aria-label={t('donation.upi')}>
+                    {settings.qrImage && (
                       <div className="donation-upi__qr">
-                        <img src={settings.qrImage || registrationPaymentQr} alt={t('donation.qrAlt')} />
-                        <p className="donation-upi__number">7904705601</p>
+                        <img src={settings.qrImage} alt={t('donation.qrAlt')} />
                       </div>
-                      <p className="donation-upi__bank-note">{t('donation.authorizedBankAccount')}</p>
-                    </div>
+                    )}
                     <div className="donation-upi__details">
                       <h4>{settings.organizationName}</h4>
-                      <p>{t('donation.scanQr')}</p>
+                      <p>{t(settings.qrImage ? 'donation.scanQr' : 'donation.useUpiId')}</p>
                       <div className="donation-copy-row"><code>{settings.upiId}</code><button type="button" onClick={() => copyValue(settings.upiId, 'UPI ID')}>{t('donation.copyUpi')}</button></div>
                       <small>{t('donation.noAutoVerification')}</small>
                       <small>{t('donation.failedUpiHelp')}</small>

@@ -17,9 +17,9 @@ import { UpcomingActivitiesSection } from '../sections/UpcomingActivitiesSection
 import { UpcomingClassesSliderSection } from '../sections/UpcomingClassesSliderSection'
 import { YogiEncounterSection } from '../sections/YogiEncounterSection'
 
-export function HomePage({ hash }) {
+export function HomePage({ hash, featured }) {
   // A menu link can open the home page directly at one of its sections.
-  const bannerAt = (anchor) => (hash || '#home') === anchor && <ClassBanner />
+  const bannerAt = (anchor) => (hash || '#home') === anchor && <ClassBanner featured={featured} />
   return (
     <>
       {bannerAt('#home')}
@@ -30,7 +30,12 @@ export function HomePage({ hash }) {
       <JourneySection />
       <UpcomingActivitiesSection />
       <HomeVideosSection />
-      {SHOW_CONTRIBUTIONS && <ContributionSection />}
+      {SHOW_CONTRIBUTIONS && (
+        <>
+          {bannerAt('#contribution')}
+          <ContributionSection />
+        </>
+      )}
       <YogiEncounterSection />
       <PlacesTicker />
       <ImageSliderSection />

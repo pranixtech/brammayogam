@@ -1,4 +1,5 @@
 .contribution-section {
+  scroll-margin-top: var(--site-header-height);
   background: var(--color-paper);
 }
 
@@ -25,10 +26,8 @@
 .donation-upi { display: grid; grid-template-columns: minmax(210px, 300px) 1fr; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--color-line); border-radius: 10px; background: #fffdf8; gap: clamp(22px, 4vw, 44px); align-items: center; }
 .donation-upi__qr { position: relative; display: grid; overflow: hidden; border: 8px solid #fff; border-radius: 8px; background: #fff; place-items: center; box-shadow: 0 12px 38px rgba(73, 42, 24, 0.12); }
 .donation-upi__qr img { display: block; width: 100%; height: auto; object-fit: contain; }
-.donation-upi__qr-placeholder { color: var(--color-muted); font-weight: 800; }
-.donation-upi__qr-block { display: grid; align-content: start; }
-.donation-upi__number { position: absolute; top: 85%; left: 50%; margin: 8px 0 0; color: #1f1f1f; font-size: clamp(13px, 2vw, 18px); font-weight: 800; letter-spacing: 0.08em; text-align: center; transform: translate(-50%, -50%); white-space: nowrap; }
-.donation-upi__bank-note { margin: 12px 0 0; color: var(--color-wine); font-size: 12px; font-weight: 700; line-height: 1.5; text-align: center; }
+.donation-upi__details { min-width: 0; }
+.donation-upi__details:only-child { grid-column: 1 / -1; }
 .donation-upi__details h4 { margin: 0; color: var(--color-wine); font-size: 22px; }
 .donation-upi__details > p { margin: 8px 0 18px; color: var(--color-muted); line-height: 1.6; }
 .donation-copy-row { display: flex; min-width: 0; align-items: stretch; }
@@ -246,7 +245,7 @@
   display: none;
 }
 
-.annathanam-payment {
+.contribution-card__actions .donation-payment {
   display: flex;
   min-width: 0;
   flex: 1 1 0;
@@ -315,6 +314,13 @@
 .contribution-card__gallery-link:focus-visible { outline: 3px solid rgba(221, 153, 52, 0.35); outline-offset: 4px; }
 
 @media (max-width: 620px) {
+  .contribution-card__actions { flex-direction: column; }
+  .contribution-card__actions .donation-payment,
+  .contribution-card__gallery-link { flex-basis: auto; }
+  .donation-bank dd { flex-wrap: wrap; }
+  .donation-copy-row { flex-direction: column; }
+  .donation-copy-row code { border-right: 1px solid var(--color-line); border-radius: 5px 5px 0 0; }
+  .donation-copy-row button { min-height: 44px; border-radius: 0 0 5px 5px; }
   .contribution-slider__arrow { width: 42px; height: 42px; }
   .contribution-slider__arrow span { font-size: 32px; }
 }

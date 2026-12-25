@@ -26,7 +26,7 @@ function Session({ course, session, onSelect, viewer }) {
   const playable = purchased || unlocked
   const play = t(playable && savedPosition(viewer, recordingId) ? 'recordings.resume' : 'recordings.play')
   const free = priceInr === 0
-  const action = t(free ? 'recordings.unlock' : 'recordings.purchase')
+  const action = t(free ? 'recordings.unlock' : 'recordings.getAccess')
   return (
     <li>
       <h4>{title}</h4>
