@@ -67,25 +67,41 @@ test('class recording access', async t => {
     }
   })
 
-  await t.test('a class code can be validated after Google signup but never grants a user session', async t => {
+  await t.test('a class code grants only the requested session after Google signup, never a login', async t => {
     const accessId = '11223344-5566-7788-9900-aabbccddeeff'
-    t.mock.method(pool, 'query', async (sql, [code, classId]) => {
+    const grants = []
+    t.mock.method(pool, 'query', async (sql, args) => {
       if (sql.includes('FROM user_accounts')) return { rows: [{ firebase_uid: 'linked-google-user' }] }
+      if (sql.includes('SELECT v.file_name')) {
+        const [, grant, id] = args
+        grants.push([id, grant])
+        return { rows: [] }
+      }
+      const [code, classId, recordingId] = args
       assert.equal(classId, '7')
+      assert.equal(recordingId, '9')
       assert.match(sql, /class_id::text = \$2/)
+      assert.match(sql, /v.id::text = \$3/)
       assert.match(sql, /expires_at > clock_timestamp\(\)/)
       return { rows: code === 'ABCDEF1234567890' ? [{ access_id: accessId, expires_at: new Date(Date.now() + 60000) }] : [] }
     })
-    const enter = (code) => fetch(list + '/access', {
-      method: 'POST', headers: { ...user, 'Content-Type': 'application/json' }, body: JSON.stringify({ code, classId: '7' }),
+    const enter = (code, recordingId) => fetch(list + '/access', {
+      method: 'POST', headers: { ...user, 'Content-Type': 'application/json' }, body: JSON.stringify({ code, classId: '7', recordingId }),
     })
-    assert.equal((await enter('ffffffffffffffff')).status, 400)
-    const accepted = await enter('abcd-ef12-3456-7890')
+    assert.equal((await enter('abcd-ef12-3456-7890')).status, 400)
+    assert.equal((await enter('ffffffffffffffff', '9')).status, 400)
+    const accepted = await enter('abcd-ef12-3456-7890', '9')
     assert.equal(accepted.status, 204)
     const cookie = accepted.headers.get('set-cookie')
     assert.match(cookie, /HttpOnly/)
     assert.ok(!cookie.includes('ABCDEF1234567890'))
-    assert.equal((await fetch(video, { headers: { cookie: cookie.split(';')[0] } })).status, 401)
+    const pass = cookie.split(';')[0]
+    assert.equal((await fetch(video, { headers: { cookie: pass } })).status, 401)
+    const headers = { cookie: user.cookie + '; ' + pass }
+    await fetch(video, { headers })
+    await fetch(list + '/10/video', { headers })
+    await fetch(video, { headers: { cookie: user.cookie + '; recording_access=' + accessId } })
+    assert.deepEqual(grants, [['9', accessId], ['10', null], ['9', null]])
   })
 
   await t.test('access codes require a future expiry and each session needs an explicit INR price', async t => {
@@ -112,10 +128,10 @@ test('class recording access', async t => {
       assert.match(sql, /p.class_id = v.class_id/)
       assert.match(sql, /p.paid_at IS NOT NULL/)
       assert.match(sql, /p.recording_id = v.id/)
-      assert.match(sql, /o.access_id = ANY\(\$2::uuid\[\]\) AND o.expires_at > clock_timestamp/)
+      assert.match(sql, /o.access_id = \$2::uuid AND o.expires_at > clock_timestamp/)
       assert.match(sql, /v\.price_inr = 0/)
       assert.match(sql, /recordings_delete_at > clock_timestamp/)
-      assert.deepEqual(args, ['12', [], '9'])
+      assert.deepEqual(args, ['12', null, '9'])
       return { rows: paid ? [{ file_name: 'test.mp4' }] : [] }
     })
     const seek = () => fetch(video, { headers: { ...user, Range: 'bytes=3-5' } })

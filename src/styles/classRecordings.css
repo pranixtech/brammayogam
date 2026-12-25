@@ -2,10 +2,10 @@
   width: min(1120px, 100% - 36px);
   min-height: 75vh;
   margin: auto;
-  padding: clamp(125px, 12vw, 165px) 0 80px;
+  padding: calc(var(--site-header-height) + clamp(22px, 3vw, 36px)) 0 80px;
 }
 .recordings-page h1 { font-size: clamp(28px, 4vw, 44px); margin: 0 0 10px; }
-.recording-catalog__intro, .recording-catalog__filters, .recording-card__action {
+.recording-catalog__intro, .recording-catalog__filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -43,10 +43,10 @@
 .recording-card, .recording-card__body { display: flex; flex-direction: column; }
 .recording-card__cover {
   position: relative;
-  height: clamp(210px, 23vw, 270px);
+  aspect-ratio: 16 / 9;
   background: radial-gradient(ellipse, #ffe5b4, #f1e5d1);
 }
-.recording-card__cover img { width: 100%; height: 100%; object-fit: contain; }
+.recording-card__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .recording-card__cover img.is-fallback { object-fit: cover; }
 .recording-card__cover span {
   position: absolute;
@@ -56,14 +56,11 @@
   padding: 6px 10px;
   border-radius: 6px;
   color: white;
-  background: #28180ce6;
+  background: #185238f5;
 }
 .recording-card__body { flex: 1; padding: 20px; }
 .recording-card__body h3 { font-size: 20px; line-height: 1.35; color: var(--color-ink); margin: 0; }
-.recording-card__body ol { margin: 0; padding: 0; list-style: none; }
-.recording-card__body li { margin-top: 16px; border-top: 1px solid var(--color-line); padding-top: 16px; }
-.recording-card__body h4 { font-size: 16px; line-height: 1.5; margin: 0 0 10px; color: var(--color-ink); }
-.recording-card__action { gap: 10px; }
+.recording-card__action { margin-top: auto; padding-top: 16px; }
 .recordings-panel small.recording-deadline, .recordings-schedule {
   padding: 10px 12px;
   background: #fff0dc;
@@ -71,20 +68,20 @@
   border-radius: 8px;
   margin: 12px 0;
 }
+.recording-card small.recording-deadline { margin-bottom: 0; }
 .recordings-schedule .recordings-field { margin: 8px 0; }
 .recordings-schedule .recordings-link { margin-right: 16px; }
 .recordings-file summary { color: #88530f; cursor: pointer; font-size: 14px; margin-top: 10px; }
-.recording-card__action strong { font-size: 17px; }
-.recording-card__action strong.recording-card__owned { font-size: 14px; color: #236446; }
 .recording-card__action .recordings-cta {
   margin: 0;
-  width: auto;
+  display: block;
+  text-align: center;
   text-decoration: none;
   color: white;
   padding: 11px 23px;
   font-size: 15px;
 }
-.recording-card__action .recording-card__play { background: #236446; text-align: center; }
+.recording-card__action .recording-card__play { background: #236446; }
 .recording-card__action .recording-card__play:hover { background: #194931; }
 .recordings-panel small.recording-code-time { color: #85430b; font-weight: 600; margin: 12px 0; }
 .recording-renewal { background: #fff3df; padding: 12px 16px; border-radius: 8px; }
@@ -97,8 +94,9 @@
   color: var(--color-ink);
 }
 .recording-dialog::backdrop { background: #23170ec2; }
-.recording-dialog h2 { margin-bottom: 20px; }
-.recording-dialog form { margin-bottom: 4px; }
+body:has(.recording-dialog[open]) { overflow: hidden; }
+.recordings-panel.recording-dialog h2 { margin-bottom: 6px; }
+.recordings-panel.recording-dialog form { margin: 20px 0 4px; }
 .recordings-page > p, .recordings-admin p, .recordings-empty p {
   margin: 8px 0;
   line-height: 1.65;
@@ -201,7 +199,7 @@
 .recordings-gate .recordings-field { margin: 0; font-size: 18px; gap: 14px; }
 .recordings-gate input[name="code"] { letter-spacing: .07em; padding: 16px 12px; text-transform: uppercase; font-family: monospace; }
 .recordings-gate input:focus { outline: 2px solid var(--color-saffron); outline-offset: 2px; }
-.recordings-gate p:not([role="alert"]) { font-size: 15px; color: var(--color-muted); line-height: 1.6; margin: 12px 0; }
+.recordings-gate p:not([role="alert"], .recordings-caption) { font-size: 15px; color: var(--color-muted); line-height: 1.6; margin: 12px 0; }
 .recordings-gate form { margin-bottom: 24px; }
 .recordings-cta {
   width: 100%;
@@ -274,4 +272,15 @@
   .recordings-library, .recordings-workspace, .recording-order { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .recordings-playlist { max-height: 340px; }
   .recording-order { gap: 8px; }
+}
+@media (max-width: 600px) {
+  .recording-catalog__intro { gap: 6px; }
+  .recording-catalog__intro p { font-size: 14px; }
+  .recording-catalog__filters { margin-top: 16px; gap: 6px; }
+  .recording-catalog__filters button { padding: 10px 12px; font-size: 13px; }
+  .recording-catalog__section h2 { margin: 16px 0 10px; }
+  .recording-card__body { padding: 16px; }
+  .recording-card small.recording-deadline { padding: 6px 8px; margin-top: 8px; }
+  .recording-card__action { padding-top: 10px; }
+  .recordings-links { gap: 10px 16px; }
 }

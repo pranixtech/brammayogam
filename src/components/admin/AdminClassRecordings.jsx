@@ -78,7 +78,7 @@ function AccessSettings({ offer, clockOffset, busy, update, onCopy }) {
           <strong>{code}</strong>
           <small role="status">{expired ? 'Expired' : 'Expires'} · {formatIndiaTime(offer.expiresAt)}</small>
           {!expired && <button className="recordings-link" type="button" onClick={() => onCopy(code)}>Copy code</button>}
-          {expired && <small>To let first-time buyers in, choose a future expiry and save settings or generate a new code.</small>}
+          {expired && <small>To reopen purchases, set a future expiry and save settings or generate a new code.</small>}
         </div>
       )}
       <form onSubmit={submit}>
@@ -90,7 +90,7 @@ function AccessSettings({ offer, clockOffset, busy, update, onCopy }) {
           <label className="recordings-field">Code expires (IST)
             <input type="datetime-local" required name="expiresAt" min={indiaTimeInput(now + 60000)} defaultValue={indiaTimeInput(offer?.expiresAt)} />
           </label>
-          <p>Each payment unlocks one session. Buyers can purchase more sessions in this class without another code, even after expiry. Purchased videos remain accessible until deleted.</p>
+          <p>Viewers enter this class code for each new session to see its price. Each payment unlocks one session. Purchased videos remain accessible until deleted, even after the code expires.</p>
           <button className="admin-button admin-button--primary" type="submit">{offer ? 'Save settings' : 'Generate code'}</button>
           {offer && <button type="submit" value="rotate" className="recordings-link">Generate new code</button>}
         </fieldset>

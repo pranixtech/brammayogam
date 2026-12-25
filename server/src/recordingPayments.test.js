@@ -95,8 +95,23 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     assert.deepEqual(Object.keys(offer).sort(), ['category', 'code', 'expiresAt'])
     return offer.code
   }
-  const enter = (code, classId = '1') => request(library + '/access', first, { code, classId })
-  const catalog = async cookie => (await (await request(library + '/catalog', cookie)).json()).classes
+  const enter = (code, classId = '1', recordingId = classId, who = first) =>
+    request(library + '/access', who, { code, classId, recordingId })
+  const granted = async (code, classId = '1', recordingId = classId, who = first) => {
+    const response = await enter(code, classId, recordingId, who)
+    assert.equal(response.status, 204)
+    return response.headers.get('set-cookie').split(';')[0]
+  }
+  const catalog = async cookie => {
+    const { classes } = await (await request(library + '/catalog', cookie)).json()
+    assert.doesNotMatch(JSON.stringify(classes), /mp4|orderId|paymentId|code|access_id|accessId|price|amount|fee|currency|unlocked|authorized|returningBuyer|free/i)
+    for (const course of classes) {
+      for (const session of course.sessions) {
+        assert.deepEqual(Object.keys(session).sort(), ['configured', 'purchased', 'recordingId', 'recordingTitle'])
+      }
+    }
+    return classes
+  }
   const secondOffer = await request('/admin/class-recordings/classes/2/access', admin, {
     category: 'Meditation', expiresAt: new Date(Date.now() + 600000),
   }, 'PUT')
@@ -108,16 +123,20 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await db.query('SELECT price_inr FROM class_recordings WHERE class_id = 2')).rows[0].price_inr, 9000)
   const free = await offer()
   assert.equal((await enter(free, '2')).status, 400)
-  const access = (await enter(free)).headers.get('set-cookie').split(';')[0]
-  assert.equal((await request(video, first + '; ' + access)).status, 404)
+  assert.equal((await catalog(first)).find(c => c.classId === '1').sessions[0].configured, false)
+  assert.equal((await enter(free)).status, 400)
   assert.equal((await price('1', 0)).status, 200)
+  const access = await granted(free)
   assert.equal((await request(video, first)).status, 404)
   assert.equal((await request(video, first + '; ' + access)).status, 200)
+  assert.equal((await request(video, second + '; ' + access)).status, 404)
   assert.equal((await request(library + '/2/video', first + '; ' + access)).status, 404)
   await t.test('access survives a live IST extension and using another class code, but ends at expiry', async () => {
-    const both = await request(library + '/access', first + '; ' + access, { classId: '2', code: otherCode })
-    const headers = first + '; ' + both.headers.get('set-cookie').split(';')[0]
-    assert.equal((await catalog(headers)).filter(c => c.authorized).length, 2)
+    const both = await granted(otherCode, '2', '2', first + '; ' + access)
+    const headers = first + '; ' + both
+    const otherDetail = library + '?classId=2&recordingId=2'
+    assert.equal((await request(otherDetail, headers)).status, 200)
+    assert.equal((await catalog(headers)).filter(c => c.available).length, 2)
     const changed = await request(course + '/access', admin, { expiresAt: '2099-01-01T00:00:00+05:30' }, 'PUT')
     const { offer: saved, serverNow } = await changed.json()
     assert.ok(Number.isFinite(serverNow))
@@ -125,14 +144,16 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     const detail = library + '?classId=1&recordingId=1'
     const session = (await (await request(detail, headers)).json()).course
     assert.equal(session.purchased, false)
+    assert.equal(session.playable, true)
+    assert.equal(session.priceInr, 0)
     assert.equal(session.expiresAt, saved.expiresAt)
     assert.equal((await request(video, headers)).status, 200)
     await db.query('UPDATE recording_offers SET expires_at = clock_timestamp() WHERE class_id = 1')
     assert.equal((await request(video, headers)).status, 404)
     assert.equal((await request(detail, headers)).status, 403)
     const expired = await catalog(headers)
-    assert.deepEqual(expired.filter(c => c.authorized).map(c => c.classId), ['2'])
-    assert.equal(expired.find(c => c.classId === '1').sessions[0].unlocked, false)
+    assert.deepEqual(expired.filter(c => c.available).map(c => c.classId), ['2'])
+    assert.equal((await request(otherDetail, headers)).status, 200)
     assert.equal(await offer(), free)
     assert.equal((await request(video, headers)).status, 404)
     assert.equal((await enter(free)).status, 204)
@@ -146,32 +167,40 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   const other = initialCatalog.find(item => item.classId === '2')
   assert.equal(other.category, 'Meditation')
   assert.equal(other.sessions[0].recordingTitle, 'Evening Practice')
-  assert.equal(other.sessions[0].priceInr, 9000)
+  assert.equal(other.sessions[0].configured, true)
   assert.equal(other.sessions[0].purchased, false)
-  assert.ok(initialCatalog.every(item => item.returningBuyer === false))
-  assert.doesNotMatch(JSON.stringify(initialCatalog), /mp4|orderId|paymentId|code|access_id|accessId/i)
   assert.equal((await request(library + '/access', first, { code })).status, 400)
+  assert.equal((await request(library + '/access', first, { code, classId: '1' })).status, 400)
+  assert.equal((await enter(code, '1', '2')).status, 400)
   assert.equal((await enter(otherCode, '1')).status, 400)
   const mismatch = await enter(code, '2')
   assert.equal(mismatch.status, 400)
   assert.equal(mismatch.headers.get('set-cookie'), null)
   assert.equal((await enter(free)).status, 400)
   assert.equal((await request(library, first + '; ' + access)).status, 403)
-  const pass = (await enter(code)).headers.get('set-cookie').split(';')[0]
+  const pass = await granted(code)
   const buyer = first + '; ' + pass
-  assert.deepEqual((await catalog(buyer)).filter(item => item.authorized).map(item => item.classId), ['1'])
+  assert.deepEqual(await catalog(buyer), initialCatalog)
   assert.equal((await request(library + '?classId=2', buyer)).status, 403)
   assert.equal((await request(library + '/order', buyer, { currency: 'INR', classId: '2', recordingId: '2', amount: 9000 })).status, 403)
   assert.equal(count, 0)
   assert.equal((await request(library, pass)).status, 401)
   assert.equal((await request(video, buyer)).status, 404)
   const detail = library + '?classId=1&recordingId=1'
-  assert.deepEqual((await (await request(detail, buyer)).json()).recordings, [])
+  const { rows: [current] } = await db.query('SELECT access_id FROM recording_offers WHERE class_id = 1')
+  for (const invalid of [first, second + '; ' + pass, buyer + 'x', first + '; recording_access=' + current.access_id]) {
+    assert.equal((await request(detail, invalid)).status, 403)
+  }
+  const unlocked = await (await request(detail, buyer)).json()
+  assert.equal(unlocked.course.priceInr, 9000)
+  assert.equal(unlocked.course.playable, false)
+  assert.deepEqual(unlocked.recordings, [])
   const checkout = (cookie, amount = 9000, recordingId = '1', deleteAt = null) =>
     request(library + '/order', cookie, { currency: 'INR', classId: '1', recordingId, amount, deleteAt })
   assert.equal((await checkout(buyer, 9000, '2')).status, 403)
   assert.equal((await checkout(buyer, 9000, '')).status, 400)
   assert.equal((await checkout(first)).status, 403)
+  assert.equal((await checkout(second + '; ' + pass)).status, 403)
   assert.equal((await checkout(buyer, 1)).status, 409)
   await t.test('checkout cannot return a gateway order if its code expired during creation', async () => {
     const original = globalThis.fetch
@@ -206,7 +235,8 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await request(library + '/2/video', buyer)).status, 404)
   assert.equal((await request(video, second + '; ' + pass)).status, 404)
   const usdOrder = { currency: 'USD', amount: 500, expectedAmount: 500, inrPaise: 9000, classId: '1', recordingId: '1' }
-  const usCheckout = changes => request(library + '/order', second + '; ' + pass, { ...usdOrder, ...changes })
+  const usBuyer = second + '; ' + await granted(code, '1', '1', second)
+  const usCheckout = changes => request(library + '/order', usBuyer, { ...usdOrder, ...changes })
   assert.equal((await usCheckout({ currency: 'GBP', country: 'GB' })).status, 409)
   assert.equal((await usCheckout({ amount: 400, expectedAmount: 400 })).status, 409)
   assert.equal((await usCheckout({ inrPaise: 8000 })).status, 409)
@@ -216,15 +246,12 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   await db.query("UPDATE recording_offers SET expires_at = NOW() - INTERVAL '1 second' WHERE class_id = 1")
   assert.equal((await enter(code)).status, 400)
   // The second buyer has only a pending order, which cannot replace the class code.
-  assert.equal((await catalog(second)).find(item => item.classId === '1').returningBuyer, false)
-  assert.equal((await checkout(second + '; ' + pass)).status, 403)
+  assert.equal((await catalog(second)).find(item => item.classId === '1').sessions[0].purchased, false)
+  assert.equal((await usCheckout()).status, 403)
   assert.equal((await request(video, first)).status, 200)
   const afterExpiry = await catalog(buyer)
   assert.deepEqual(afterExpiry.filter(item => item.sessions[0].purchased).map(item => item.classId), ['1'])
-  assert.deepEqual(afterExpiry.filter(item => item.returningBuyer).map(item => item.classId), ['1'])
   assert.equal(afterExpiry.find(item => item.classId === '1').available, false)
-  assert.ok(afterExpiry.every(item => !item.authorized))
-  assert.equal(afterExpiry.find(item => item.classId === '2').sessions[0].priceInr, 9000)
   assert.equal((await request(detail, first)).status, 200)
   assert.equal((await request(library + '?classId=2&recordingId=2', first)).status, 403)
   assert.equal((await request(library + '/order', first, { currency: 'INR', classId: '2', recordingId: '2', amount: 9000 })).status, 403)
@@ -275,20 +302,28 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await price('3', 0)).status, 200)
   assert.equal((await request(detailB, first)).status, 403)
   assert.equal((await request(b, first)).status, 404)
-  // A past purchase permits checkout for another paid session, never direct playback.
+  // Buying session 1 never grants access to session 3, including after a code renewal.
   assert.equal((await price('3', 4000)).status, 200)
-  const details = await (await request(detailB, first)).json()
+  assert.equal((await request(detailB, buyer)).status, 403)
+  assert.equal((await checkout(buyer, 4000, '3')).status, 403)
+  assert.equal(await offer(), code)
+  const sessionOne = first + '; ' + await granted(code)
+  const otherBuyer = first + '; ' + await granted(otherCode, '2')
+  for (const who of [first, sessionOne, otherBuyer]) {
+    assert.equal((await request(detailB, who)).status, 403)
+    assert.equal((await checkout(who, 4000, '3')).status, 403)
+  }
+  const thirdBuyer = first + '; ' + await granted(code, '1', '3')
+  const details = await (await request(detailB, thirdBuyer)).json()
   assert.equal(details.course.priceInr, 4000)
   assert.ok(!('priceUsd' in details.course))
   assert.deepEqual(details.recordings, [])
-  assert.equal((await checkout(first, 9000, '3')).status, 409)
-  const third = await (await checkout(first, 4000, '3')).json()
+  assert.equal((await checkout(thirdBuyer, 9000, '3')).status, 409)
+  const third = await (await checkout(thirdBuyer, 4000, '3')).json()
   assert.equal(third.orderId, 'order_3')
-  const otherPass = (await enter(otherCode, '2')).headers.get('set-cookie').split(';')[0]
-  const otherBuyer = first + '; ' + otherPass
-  assert.equal((await request(detailB, otherBuyer)).status, 200)
-  assert.equal((await (await checkout(otherBuyer, 4000, '3')).json()).orderId, third.orderId)
-  assert.equal((await request(b, first)).status, 404)
+  assert.equal((await checkout(otherBuyer, 4000, '3')).status, 403)
+  assert.equal((await (await checkout(thirdBuyer, 4000, '3')).json()).orderId, third.orderId)
+  assert.equal((await request(b, thirdBuyer)).status, 404)
   assert.ok(await captureRecordingPayment(db, { ...payment, amount: 4000, order_id: third.orderId, id: 'pay_3' }))
   assert.equal((await request(b, first)).status, 200)
   assert.equal((await request(b, second)).status, 404)
@@ -298,8 +333,7 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal(await offer(), code)
   const renewed = (await catalog(buyer)).find(item => item.classId === '1')
   assert.equal(renewed.available, true)
-  assert.equal(renewed.sessions.find(item => item.recordingId === '1').priceInr, 9000)
-  assert.equal(renewed.sessions.find(item => item.recordingId === '3').priceInr, 4000)
+  assert.deepEqual(renewed.sessions.filter(v => v.purchased).map(v => v.recordingId).sort(), ['1', '3'])
   const schedule = deleteAt => request(course + '/schedule', admin, { deleteAt }, 'PUT')
   const future = new Date(Date.now() + 3600000).toISOString()
   assert.equal((await schedule('2020-01-01T00:00:00Z')).status, 400)
@@ -322,7 +356,8 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   const later = new Date(Date.now() + 7200000).toISOString()
   assert.equal((await (await schedule(later)).json()).deleteAt, later)
   assert.equal((await (await request(course, admin)).json()).deleteAt, later)
-  assert.equal((await checkout(buyer, 9000, '4', future)).status, 409)
+  const fourthBuyer = first + '; ' + await granted(code, '1', '4')
+  assert.equal((await checkout(fourthBuyer, 9000, '4', future)).status, 409)
   assert.equal((await (await schedule(null)).json()).deleteAt, null)
   const { cleanupExpiredPlaylists } = await import('./recordingCleanup.js')
   await cleanupExpiredPlaylists()
@@ -330,7 +365,7 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   await db.query("UPDATE upcoming_classes SET recordings_delete_at = NOW() - INTERVAL '1 second' WHERE id = 1")
   assert.equal((await request(video, first)).status, 404)
   assert.equal((await request(b, legacy)).status, 404)
-  assert.equal((await checkout(buyer, 9000, '4')).status, 403)
+  assert.equal((await checkout(fourthBuyer, 9000, '4')).status, 403)
   assert.equal((await enter(code)).status, 400)
   assert.equal((await schedule(later)).status, 409)
   assert.deepEqual((await catalog(first)).map(c => c.classId), ['2'])
