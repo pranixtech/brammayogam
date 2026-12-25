@@ -41,7 +41,7 @@ export function QuotesSection() {
   const showNext = () => setActiveSlide((displayedSlide + 1) % quoteImages.length)
 
   return (
-    <section className="quotes-section section-padding" id="quotes" aria-labelledby="quotes-title">
+    <section className="quotes-section" id="quotes" aria-labelledby="quotes-title">
       <header className="quotes-section__header">
         <p className="section-kicker">{t('guruContent.quotesKicker')}</p>
         <h2 id="quotes-title">{t('guruContent.quotesTitle')}</h2>
@@ -49,28 +49,34 @@ export function QuotesSection() {
       <div className="quotes-carousel" role="region" aria-roledescription="carousel" aria-label={t('guruContent.quotesCarousel')}>
         <figure className="quotes-section__image" key={quoteImage.id} aria-live="polite">
           <img src={quoteImage.image} alt={`${t('guruContent.quotesAlt')} ${displayedSlide + 1}`} />
-          {hasMultipleSlides && (
-            <>
-              <button className="quotes-carousel__arrow quotes-carousel__arrow--previous" type="button" aria-label={t('guruContent.quotesPrevious')} onClick={showPrevious}><span aria-hidden="true">‹</span></button>
-              <button className="quotes-carousel__arrow quotes-carousel__arrow--next" type="button" aria-label={t('guruContent.quotesNext')} onClick={showNext}><span aria-hidden="true">›</span></button>
-            </>
-          )}
         </figure>
         {hasMultipleSlides && (
           <div className="quotes-carousel__navigation">
-            <div className="quotes-carousel__dots" role="group" aria-label={t('guruContent.quotesCarousel')}>
-              {quoteImages.map((item, index) => (
-                <button
-                  className={`quotes-carousel__dot${index === displayedSlide ? ' is-active' : ''}`}
-                  type="button"
-                  aria-label={`${t('guruContent.quotesShow')} ${index + 1}`}
-                  aria-current={index === displayedSlide ? 'true' : undefined}
-                  key={item.id}
-                  onClick={() => setActiveSlide(index)}
-                />
-              ))}
+            <button className="quotes-carousel__arrow" type="button" aria-label={t('guruContent.quotesPrevious')} onClick={showPrevious}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="m12.5 4-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <div className="quotes-carousel__progress">
+              <div className="quotes-carousel__dots" role="group" aria-label={t('guruContent.quotesCarousel')}>
+                {quoteImages.map((item, index) => (
+                  <button
+                    className={`quotes-carousel__dot${index === displayedSlide ? ' is-active' : ''}`}
+                    type="button"
+                    aria-label={`${t('guruContent.quotesShow')} ${index + 1}`}
+                    aria-current={index === displayedSlide ? 'true' : undefined}
+                    key={item.id}
+                    onClick={() => setActiveSlide(index)}
+                  />
+                ))}
+              </div>
+              <span className="quotes-carousel__count" aria-live="polite">{displayedSlide + 1} {t('guruContent.quotesOf')} {quoteImages.length}</span>
             </div>
-            <span className="quotes-carousel__count">{displayedSlide + 1} {t('guruContent.quotesOf')} {quoteImages.length}</span>
+            <button className="quotes-carousel__arrow" type="button" aria-label={t('guruContent.quotesNext')} onClick={showNext}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="m7.5 4 6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
           </div>
         )}
       </div>
