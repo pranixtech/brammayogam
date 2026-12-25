@@ -11,6 +11,7 @@ import { config } from '../config.js'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser } from '../middleware/authenticateUser.js'
+import { deleteRecording } from '../recordingCleanup.js'
 import {
   activeRecording, canCheckout, confirmRecordingPayment, coversVideo, hasCode, startRecordingPayment,
 } from '../recordingPayments.js'
@@ -323,9 +324,8 @@ router.get('/admin/class-recordings/:recordingId/video', async (req, res) => {
 })
 
 router.delete('/admin/class-recordings/:recordingId', async (req, res) => {
-  const { rows } = await pool.query('DELETE FROM class_recordings WHERE id = $1 RETURNING file_name', [req.params.recordingId])
-  if (!rows.length) return res.status(404).json({ message: 'Recording not found.' })
-  await fs.rm(path.join(directory, rows[0].file_name), { force: true })
+  const removed = await deleteRecording(req.params.recordingId)
+  if (!removed) return res.status(404).json({ message: 'Recording not found.' })
   res.sendStatus(204)
 })
 

@@ -395,7 +395,55 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   }
   const fourthBuyer = first + '; ' + await granted(code, '1', '4')
   assert.equal((await checkout(fourthBuyer, 9000, '4', future)).status, 409)
+  await t.test('an admin can remove a mistaken upload immediately without affecting other sessions or receipts', async () => {
+    const siblings = (await (await request(course, admin)).json()).recordings
+    const { rows: [wrong] } = await db.query(`
+      INSERT INTO class_recordings (class_id, title, file_name, price_inr)
+      VALUES (1, 'Mistaken upload', 'wrong.mp4', 9000) RETURNING id, delete_at
+    `)
+    assert.ok(wrong.delete_at > new Date())
+    const file = path.join(directory, '.class-recordings', 'wrong.mp4')
+    await fs.writeFile(file, 'wrong video')
+    await db.query(`
+      INSERT INTO recording_orders (order_id, class_id, recording_id, recording_title, user_id, amount, currency, payment_id, paid_at)
+      VALUES ('order_wrong', 1, $1, 'Mistaken upload', 2, 9000, 'INR', 'pay_wrong', NOW())
+    `, [wrong.id])
+    const remove = who => request('/admin' + library + '/' + wrong.id, who, undefined, 'DELETE')
+    const stream = library + '/' + wrong.id + '/video'
+    assert.equal((await remove(second)).status, 401)
+    assert.equal((await request(stream, second)).status, 200)
+    assert.equal((await remove(admin)).status, 204)
+    assert.equal((await remove(admin)).status, 404)
+    assert.equal((await request(stream, second)).status, 404)
+    assert.equal((await db.query('SELECT id FROM class_recordings WHERE id = $1', [wrong.id])).rowCount, 0)
+    await assert.rejects(fs.stat(file), { code: 'ENOENT' })
+    const updated = await (await request(course, admin)).json()
+    assert.deepEqual(updated.recordings, siblings)
+    assert.equal((await request(video, second)).status, 200)
+    const history = await (await request(library + '/purchases', second)).json()
+    const receipt = history.orders.find(order => order.orderId === 'order_wrong')
+    assert.equal(receipt.paymentId, 'pay_wrong')
+    assert.equal(receipt.available, false)
+  })
   const { cleanupExpiredRecordings } = await import('./recordingCleanup.js')
+  await t.test('a disk error leaves a manual deletion queued for cleanup without restoring access', async t => {
+    const { rows: [mistake] } = await db.query(`
+      INSERT INTO class_recordings (class_id, file_name) VALUES (1, 'retry.mp4') RETURNING id
+    `)
+    const file = path.join(directory, '.class-recordings', 'retry.mp4')
+    await fs.writeFile(file, 'retry')
+    const warn = t.mock.method(console, 'error', () => {})
+    const disk = t.mock.method(fs, 'rm', async () => { throw new Error('Temporary disk error') }, { times: 1 })
+    const endpoint = '/admin' + library + '/' + mistake.id
+    assert.equal((await request(endpoint, admin, undefined, 'DELETE')).status, 204)
+    disk.mock.restore()
+    assert.equal(warn.mock.callCount(), 1)
+    assert.equal((await request(endpoint + '/video', admin)).status, 404)
+    assert.equal((await db.query("SELECT file_name FROM recording_file_deletions WHERE file_name = 'retry.mp4'")).rowCount, 1)
+    await cleanupExpiredRecordings()
+    await assert.rejects(fs.stat(file), { code: 'ENOENT' })
+    assert.equal((await db.query('SELECT * FROM recording_file_deletions')).rowCount, 0)
+  })
   await t.test('each recording expires 168 hours after upload while later sessions and receipts survive', async () => {
     const listing = await (await request(course, admin)).json()
     assert.ok(!('deleteAt' in listing))
