@@ -34,6 +34,11 @@ export function ClassRecordingsPage() {
   const history = params.get('view') === 'purchases'
   const recordingId = params.get('recordingId')
   const open = history || purchase || (classId && recordingId)
+  // The catalog, checkout and player share a pathname. Reset the scroll position
+  // when switching views so a card far down the list opens at the payment panel.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [params])
   return (
     <section className="recordings-page" aria-labelledby="recordings-heading">
       <h1 id="recordings-heading">{t('navigation.recordings')}</h1>
@@ -56,10 +61,13 @@ function CatalogView() {
   const [selected, setSelected] = useState(null)
   const { data, error } = useRecordingData(api + '/catalog')
   const course = data?.classes.find(item => item.classId === selected?.classId)
+  const session = course?.sessions.find(item => item.recordingId === selected.recordingId)
   return (
     <>
       <RecordingCatalog catalog={error ? null : data} failed={error} onSelect={setSelected} />
-      {!error && course && <CodeForm course={{ ...selected, ...course }} onClose={() => setSelected(null)} />}
+      {!error && session?.configured && !session.purchased && (
+        <CodeForm course={{ ...course, ...session }} onClose={() => setSelected(null)} />
+      )}
     </>
   )
 }
@@ -80,7 +88,9 @@ function CodeForm({ course, onClose }) {
     setBusy(true)
     setError('')
     try {
-      await post('/access', { classId: course.classId, code: new FormData(event.currentTarget).get('code') })
+      await post('/access', {
+        classId: course.classId, recordingId: course.recordingId, code: new FormData(event.currentTarget).get('code'),
+      })
       onClose()
       navigate(root + sessionLink(course))
     } catch (err) {
@@ -214,10 +224,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
       <p className="recordings-caption">{title(course)}</p>
       <h2>{sessionTitle(course, t)}</h2>
       <ViewingDeadline date={course.deleteAt} />
-      <p>{t('recordings.ownership')}</p>
-      {course.returningBuyer ? <small className="recording-card__owned">{t('recordings.returning')}</small> : (
-        <small>{t('recordings.expires')} · {formatIndiaTime(course.expiresAt, language)}</small>
-      )}
+      <small>{t('recordings.expires')} · {formatIndiaTime(course.expiresAt, language)}</small>
       <fieldset disabled={busy}>
         <RegistrationPrice price={price} disabled={busy} />
         {error && <p role="alert">{error}</p>}
@@ -227,6 +234,7 @@ function MemberView({ history, purchase, classId, recordingId }) {
         <PaymentMethods currency={price.currency} />
         {lastOrder && <button type="button" className="recordings-link" onClick={() => pay(lastOrder)}>{t('recordings.check')}</button>}
       </fieldset>
+      <p>{t('recordings.ownership')}</p>
     </section>
   )
 }

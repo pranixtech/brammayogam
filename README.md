@@ -55,7 +55,7 @@ All new accounts start with Google through Firebase Authentication. Returning us
 
 Upcoming Classes and Deeksha also offer **Continue as guest**. Guests enter their city, country and WhatsApp number and give contact consent for each booking. Verified registrations appear in the admin lists as Guest. They stay separate from account history, even if a member uses the same phone number. Guests can check an interrupted payment in the same tab. The browser saves only the two payment references for recovery.
 
-Class Recordings requires a Google-linked account, including for the catalog and free sessions. Existing members can link Google by signing in with the Google email on their account. Class codes, purchases and viewing deadlines still apply.
+Class Recordings requires a Google-linked account, including for the catalog and free sessions. Existing members can link Google by signing in with the Google email on their account. Each video has its own card under its category. Choose **Get Access** and enter the active class code for each new session to see its price. Free videos open after verification. Paid videos open after Razorpay payment confirmation and remain available in **My purchases** until removed, even if the code expires.
 
 Add the following server-side values to `.env` before starting Docker:
 

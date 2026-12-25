@@ -11,12 +11,10 @@ function reject(message, statusCode = 409) {
 // SQL aliases: c = class, o = offer, v = video, p = order.
 export const activePlaylist = '(c.recordings_delete_at IS NULL OR c.recordings_delete_at > clock_timestamp())'
 export const coversVideo = 'p.class_id = v.class_id AND (p.recording_id = v.id OR v.id = ANY(p.legacy_recording_ids))'
-// $1 is the signed-in account, $2 the class access cookie. A prior class purchase
-// authorizes checkout only. It never grants playback of a different session.
-export const hasCode = 'o.access_id = ANY($2::uuid[]) AND o.expires_at > clock_timestamp()'
-export const returningBuyer = `EXISTS (SELECT 1 FROM recording_orders prior
-  WHERE prior.user_id = $1 AND prior.class_id = v.class_id AND prior.paid_at IS NOT NULL)`
-export const canCheckout = `(v.price_inr > 0 AND ((${hasCode}) OR ${returningBuyer}))`
+// $2 is the signed-in user's grant for this recording only. Recheck the live
+// class offer so code rotation or expiry also invalidates existing grants.
+export const hasCode = 'o.access_id = $2::uuid AND o.expires_at > clock_timestamp()'
+export const canCheckout = `(v.price_inr > 0 AND ${hasCode})`
 
 // Both signed webhooks and authenticated checkout recovery use the original order amount.
 // Never depend on the current price or code to record money that was already captured.
@@ -58,7 +56,7 @@ export async function confirmRecordingPayment(userId, body) {
   return { paid: await reconcile(pool, row, paymentId) }
 }
 
-export async function startRecordingPayment(userId, accessIds, body) {
+export async function startRecordingPayment(userId, accessId, body) {
   const { classId, recordingId, currency, amount, deleteAt = null } = body ?? {}
   if (typeof recordingId !== 'string' || !/^[1-9]\d{0,18}$/.test(recordingId)) reject('Select a session.', 400)
   if (!supportsCurrency(currency) || !Number.isSafeInteger(amount)) reject('Choose a valid price.', 400)
@@ -74,7 +72,7 @@ export async function startRecordingPayment(userId, accessIds, body) {
        LEFT JOIN recording_offers o ON o.class_id = c.id CROSS JOIN user_accounts u
        WHERE u.id = $1 AND ${canCheckout}
          AND v.id::text = $3 AND ${activePlaylist}
-       FOR SHARE OF c, v`, [userId, accessIds, recordingId],
+       FOR SHARE OF c, v`, [userId, accessId, recordingId],
     )
     if (!offer || offer.class_id !== classId) reject('Class access changed. Enter the current class code.', 403)
     if ((offer.recordings_delete_at?.toISOString() ?? null) !== deleteAt) reject('The viewing period changed. Refresh before paying.')
@@ -108,7 +106,7 @@ export async function startRecordingPayment(userId, accessIds, body) {
     const { rowCount } = await db.query(
       `SELECT 1 FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
        LEFT JOIN recording_offers o ON o.class_id = c.id
-       WHERE v.id = $3 AND ${activePlaylist} AND ${canCheckout}`, [userId, accessIds, recordingId],
+       WHERE v.id = $1 AND ${activePlaylist} AND ${canCheckout}`, [recordingId, accessId],
     )
     if (!rowCount) reject('Class access changed. Enter the current class code.', 403)
     await db.query('COMMIT')

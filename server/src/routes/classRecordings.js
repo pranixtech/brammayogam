@@ -5,13 +5,14 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { Router } from 'express'
+import jwt from 'jsonwebtoken'
 import multer from 'multer'
 import { config } from '../config.js'
 import { pool } from '../db.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser } from '../middleware/authenticateUser.js'
 import {
-  activePlaylist, canCheckout, confirmRecordingPayment, coversVideo, hasCode, returningBuyer, startRecordingPayment,
+  activePlaylist, canCheckout, confirmRecordingPayment, coversVideo, hasCode, startRecordingPayment,
 } from '../recordingPayments.js'
 import { feeFromSubunits } from '../registrationCurrency.js'
 
@@ -70,34 +71,49 @@ const codeLimit = rateLimit({
   message: { message: 'Too many attempts. Please wait 15 minutes before trying again.' },
 })
 const cookieName = 'recording_access'
-// Keep multiple class grants in a bounded cookie. Existing single-grant cookies still work.
-// Each grant must match the class and live database deadline on every request.
+// Each signed grant pairs a recording with its current class offer. Never accept the
+// old unsigned, class-wide cookies or carry a grant over to a different account.
 const maxGrants = 32
-function accessIds(req) {
-  const grants = req.cookies[cookieName]
-  if (typeof grants !== 'string') return []
-  return grants.split('.').slice(0, maxGrants)
-    .filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+const grantLifetime = 30 * 24 * 60 * 60
+function grantClaims(req) {
+  return { issuer: 'brahmam-foundation', audience: 'brahmam-recording-access', subject: String(req.user.id) }
+}
+function recordingGrants(req) {
+  const token = req.cookies[cookieName]
+  if (typeof token !== 'string') return []
+  try {
+    const { grants } = jwt.verify(token, config.jwtSecret, { ...grantClaims(req), algorithms: ['HS256'] })
+    return grants
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) return []
+    throw error
+  }
+}
+function accessId(req, recordingId) {
+  return recordingGrants(req).find(([id]) => id === recordingId)?.[1] ?? null
 }
 
 router.post('/class-recordings/access', codeLimit, async (req, res) => {
   const code = String(req.body?.code ?? '').toUpperCase().replace(/[\s-]/g, '')
-  const classId = req.body?.classId
-  if (typeof classId !== 'string' || !/^[1-9]\d{0,18}$/.test(classId) || !/^[0-9A-F]{16}$/.test(code)) {
-    return res.status(400).json({ message: 'Choose a class and enter its access code.' })
+  const { classId, recordingId } = req.body ?? {}
+  if (![classId, recordingId].every(id => typeof id === 'string' && /^[1-9]\d{0,18}$/.test(id)) || !/^[0-9A-F]{16}$/.test(code)) {
+    return res.status(400).json({ message: 'Choose a session and enter its class access code.' })
   }
   const { rows: [offer] } = await pool.query(
-    `SELECT access_id FROM recording_offers o JOIN upcoming_classes c ON c.id = o.class_id
-     WHERE code = $1 AND class_id::text = $2 AND expires_at > clock_timestamp() AND ${activePlaylist}
-       AND EXISTS (SELECT 1 FROM class_recordings v WHERE v.class_id = c.id)`, [code, classId],
+    `SELECT o.access_id FROM recording_offers o JOIN upcoming_classes c ON c.id = o.class_id
+     JOIN class_recordings v ON v.class_id = c.id
+     WHERE o.code = $1 AND o.class_id::text = $2 AND v.id::text = $3 AND v.price_inr IS NOT NULL
+       AND o.expires_at > clock_timestamp() AND ${activePlaylist}`, [code, classId, recordingId],
   )
   if (!offer) return res.status(400).json({ message: 'This code is invalid or expired for the selected class.' })
   // The shareable code never travels in a return URL or client-side storage.
-  const grants = [...new Set([offer.access_id, ...accessIds(req)])].slice(0, maxGrants)
-  res.cookie(cookieName, grants.join('.'), {
+  const others = recordingGrants(req).filter(([id]) => id !== recordingId)
+  const grants = [[recordingId, offer.access_id], ...others].slice(0, maxGrants)
+  const token = jwt.sign({ grants }, config.jwtSecret, { ...grantClaims(req), expiresIn: grantLifetime })
+  res.cookie(cookieName, token, {
     path: '/api/class-recordings', httpOnly: true, sameSite: 'lax', secure: config.cookieSecure,
     // An admin can extend a live code. The cookie must not expire at the old deadline.
-    maxAge: 30 * 24 * 60 * 60 * 1000,
+    maxAge: grantLifetime * 1000,
   })
   res.sendStatus(204)
 })
@@ -111,29 +127,27 @@ const orderFields = `p.order_id AS "orderId", p.payment_id AS "paymentId", p.amo
   p.created_at AS "createdAt", p.paid_at AS "paidAt"`
 const classFields = `c.id AS "classId", c.title AS "classTitle", c.translations->'ta'->>'title' AS "classTitleTa",
   c.recordings_delete_at AS "deleteAt"`
-const videoFields = `v.id AS "recordingId", v.title AS "recordingTitle",
-  v.price_inr AS "priceInr"`
+const videoFields = `v.id AS "recordingId", v.title AS "recordingTitle"`
 const videoJoins = `FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
   LEFT JOIN recording_offers o ON o.class_id = c.id`
 const paid = `EXISTS (SELECT 1 FROM recording_orders p WHERE ${coversVideo}
   AND p.user_id = $1 AND p.paid_at IS NOT NULL)`
 const free = `(${hasCode} AND v.price_inr = 0)`
 
-// Never include access credentials, playback URLs or payment identifiers.
+// Never disclose prices or distinguish paid and free offers in the catalog.
 router.get('/class-recordings/catalog', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT ${classFields}, COALESCE(o.category, '') AS category,
             CASE WHEN c.deleted_at IS NULL THEN '/uploads/' || c.file_name END AS poster,
             ${videoFields}, o.expires_at AS "expiresAt", COALESCE(o.expires_at > clock_timestamp(), false) AS available,
-            COALESCE(${hasCode}, false) AS authorized, ${returningBuyer} AS "returningBuyer",
-            ${paid} AS purchased, COALESCE(${free}, false) AS unlocked
+            ${paid} AS purchased, v.price_inr IS NOT NULL AS configured
      ${videoJoins} WHERE ${activePlaylist}
-     ORDER BY v.created_at DESC, v.id DESC`, [req.user.id, accessIds(req)],
+     ORDER BY v.created_at DESC, v.id DESC`, [req.user.id],
   )
   const classes = new Map()
-  for (const { recordingId, recordingTitle, priceInr, purchased, unlocked, ...course } of rows) {
+  for (const { recordingId, recordingTitle, purchased, configured, ...course } of rows) {
     if (!classes.has(course.classId)) classes.set(course.classId, { ...course, sessions: [] })
-    classes.get(course.classId).sessions.push({ recordingId, recordingTitle, priceInr, purchased, unlocked })
+    classes.get(course.classId).sessions.push({ recordingId, recordingTitle, purchased, configured })
   }
   res.json({ serverNow: Date.now(), classes: [...classes.values()], viewer: String(req.user.id) })
 })
@@ -154,7 +168,7 @@ router.get('/class-recordings', async (req, res) => {
   if (!purchase && (!classId || !recordingId)) return res.status(403).json({ message: 'Choose a session.' })
   const { rows } = await pool.query(
     `SELECT ${classFields}, ${videoFields}, v.created_at AS "createdAt", o.expires_at AS "expiresAt",
-            ${paid} AS purchased, ${free} AS unlocked, ${returningBuyer} AS "returningBuyer",
+            ${paid} AS purchased, COALESCE(${free}, false) AS unlocked, v.price_inr AS "priceInr",
             (SELECT country FROM user_accounts WHERE id = $1) AS country,
             (SELECT p.order_id FROM recording_orders p WHERE p.user_id = $1 AND p.recording_id = v.id
              ORDER BY p.created_at DESC LIMIT 1) AS "orderId"
@@ -164,7 +178,7 @@ router.get('/class-recordings', async (req, res) => {
        OR EXISTS (SELECT 1 FROM recording_orders p WHERE p.order_id = $3 AND p.user_id = $1
                   AND p.paid_at IS NOT NULL AND ${coversVideo})
      ) ORDER BY v.created_at DESC, v.id DESC`,
-    [req.user.id, accessIds(req), purchase ?? null, classId ?? null, recordingId ?? null],
+    [req.user.id, accessId(req, recordingId), purchase ?? null, classId ?? null, recordingId ?? null],
   )
   if (!rows.length) return res.status(403).json({ message: 'Select an available session or paid order.' })
   const recordings = rows.filter(v => v.purchased || v.unlocked).map(v => ({ id: v.recordingId, title: v.recordingTitle, createdAt: v.createdAt }))
@@ -172,7 +186,7 @@ router.get('/class-recordings', async (req, res) => {
 })
 
 router.post('/class-recordings/order', async (req, res) => {
-  res.json(await startRecordingPayment(req.user.id, accessIds(req), req.body))
+  res.json(await startRecordingPayment(req.user.id, accessId(req, req.body?.recordingId), req.body))
 })
 
 router.post('/class-recordings/confirm', async (req, res) => {
@@ -188,7 +202,7 @@ function stream(res, row) {
 router.get('/class-recordings/:recordingId/video', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT v.file_name ${videoJoins} WHERE v.id = $3 AND ${activePlaylist} AND (${paid} OR ${free})`,
-    [req.user.id, accessIds(req), req.params.recordingId],
+    [req.user.id, accessId(req, req.params.recordingId), req.params.recordingId],
   )
   stream(res, rows[0])
 })
