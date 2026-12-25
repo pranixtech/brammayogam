@@ -144,30 +144,67 @@
 .spiritual-image-section__content h2 { margin: 0 0 26px; color: var(--color-wine); font-family: var(--font-display); font-size: clamp(36px, 5vw, 64px); font-weight: 400; line-height: 1.08; }
 .spiritual-image-section__content h2 span { display: block; margin-top: 9px; color: var(--color-saffron); font-family: var(--font-body); font-size: 0.3em; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .spiritual-image-section__content > p:last-child { margin: 0; color: var(--color-muted); font-family: var(--font-serif); font-size: clamp(16px, 1.35vw, 19px); line-height: 2; white-space: pre-line; }
-.quotes-section { background: linear-gradient(180deg, #fffdf8, #f7efe2); scroll-margin-top: 90px; }
-.quotes-section__header { max-width: 1240px; margin: 0 auto clamp(28px, 5vw, 52px); text-align: center; }
+.quotes-section {
+  --quotes-cream: #f6e4d0;
+  --quotes-navy: #090d19;
+  background: var(--quotes-navy);
+  padding-bottom: clamp(32px, 5vw, 64px);
+  scroll-margin-top: 90px;
+}
+.quotes-section__header {
+  padding: var(--section-space) var(--page-gutter) clamp(28px, 5vw, 52px);
+  background: linear-gradient(180deg, #fffdf8, var(--quotes-cream));
+  text-align: center;
+}
 .quotes-section__header .section-kicker { margin-bottom: 12px; }
 .quotes-section__header h2 { margin: 0; color: var(--color-wine); font-size: 22px; line-height: 1.3; }
-.quotes-carousel { width: min(100%, 980px); margin-inline: auto; }
-.quotes-section__image { position: relative; width: 100%; margin: 0; overflow: hidden; border: 1px solid rgba(221, 153, 52, 0.24); border-radius: 10px; background: #fff; box-shadow: 0 22px 60px rgba(73, 42, 24, 0.12); }
-.quotes-section__image img { display: block; width: 100%; height: auto; }
-.quotes-carousel__arrow { position: absolute; z-index: 1; top: 50%; display: grid; width: 48px; height: 48px; padding: 0; place-items: center; border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 50%; background: rgba(49, 35, 29, 0.78); color: #fff; font-size: 30px; line-height: 1; cursor: pointer; transform: translateY(-50%); transition: background-color 180ms ease, transform 180ms ease; }
-.quotes-carousel__arrow:hover, .quotes-carousel__arrow:focus-visible { background: rgba(49, 35, 29, 0.96); transform: translateY(-50%) scale(1.05); }
-.quotes-carousel__arrow:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 3px; }
-.quotes-carousel__arrow--previous { left: 18px; }
-.quotes-carousel__arrow--next { right: 18px; }
-.quotes-carousel__navigation { display: flex; min-height: 44px; margin-top: 18px; align-items: center; justify-content: center; gap: 18px; }
-.quotes-carousel__dots { display: flex; align-items: center; justify-content: center; gap: 9px; }
-.quotes-carousel__dot { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 999px; background: #d7b997; cursor: pointer; transition: width 200ms ease, background-color 200ms ease; }
-.quotes-carousel__dot.is-active { width: 26px; background: var(--color-wine); }
-.quotes-carousel__dot:focus-visible { outline: 2px solid var(--color-wine); outline-offset: 3px; }
-.quotes-carousel__count { min-width: 48px; color: var(--color-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-align: center; }
-
-@media (max-width: 620px) {
-  .quotes-carousel__arrow { width: 38px; height: 38px; font-size: 24px; }
-  .quotes-carousel__arrow--previous { left: 10px; }
-  .quotes-carousel__arrow--next { right: 10px; }
+.quotes-section__image {
+  margin: 0;
+  padding-inline: var(--page-gutter);
+  /* The figure follows each photo's natural height, including portrait slides. */
+  background: linear-gradient(var(--quotes-cream) 50%, var(--quotes-navy) 50%);
 }
+.quotes-section__image img {
+  display: block;
+  width: min(100%, 980px);
+  height: auto;
+  margin-inline: auto;
+  border-radius: 10px;
+  box-shadow: 0 14px 42px rgba(9, 13, 25, 0.16);
+}
+.quotes-carousel__navigation {
+  display: flex;
+  margin-top: clamp(20px, 3vw, 30px);
+  padding-inline: var(--page-gutter);
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 4vw, 28px);
+  color: var(--quotes-cream);
+}
+.quotes-carousel__arrow {
+  flex: none;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgba(246, 228, 208, 0.45);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.quotes-carousel__arrow:hover,
+.quotes-carousel__arrow:focus-visible { background: var(--quotes-cream); color: var(--quotes-navy); }
+.quotes-carousel__navigation button:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }
+.quotes-carousel__progress { display: grid; min-width: 0; gap: 2px; text-align: center; }
+.quotes-carousel__dots { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
+.quotes-carousel__dot { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 100px; background: transparent; cursor: pointer; }
+.quotes-carousel__dot::before { content: ''; width: 8px; height: 8px; border-radius: inherit; background: #9f9da3; }
+.quotes-carousel__dot.is-active { width: 36px; }
+.quotes-carousel__dot.is-active::before { width: 25px; background: var(--color-saffron); }
+.quotes-carousel__count { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; }
 
 .journey-section { background: var(--color-wine-deep); color: #fff; text-shadow: 0 1px 2px rgba(44, 24, 20, 0.22); }
 .journey-section__content { width: min(100%, 1160px); margin-inline: auto; text-align: left; }
