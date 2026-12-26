@@ -1,3 +1,4 @@
+import { registerRecordingUploads, takeRecording } from '../recordingUpload.js'
 import { execFile } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import rateLimit from 'express-rate-limit'
@@ -61,9 +62,9 @@ async function isVideo(file) {
   try {
     const { stdout } = await probe('ffprobe', [
       '-v', 'error', '-protocol_whitelist', 'file', '-f', file.mimetype === 'video/mp4' ? 'mov' : 'matroska',
-      '-select_streams', 'V:0', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', file.path,
+      '-select_streams', 'V:0', '-show_entries', 'stream=codec_type', '-of', 'json', file.path,
     ], { timeout: 15000 })
-    return stdout.trim() === 'video'
+    return JSON.parse(stdout).streams?.[0]?.codec_type === 'video'
   } catch (error) {
     if (error.code === 'ENOENT') throw error
     return false
@@ -346,11 +347,18 @@ router.put(classPath + '/sessions/:recordingId/price', async (req, res) => {
   res.json({ recording })
 })
 
+registerRecordingUploads(router, classPath)
+
 router.post(classPath, upload, async (req, res) => {
-  const file = req.files?.video?.[0]
+  let file = req.files?.video?.[0]
   const cover = req.files?.cover?.[0]
   let saved = false
   try {
+    if (req.body?.uploadToken) {
+      if (file) return res.status(400).json({ message: 'Choose only one video.' })
+      file = await takeRecording(req.params.classId, req.body.uploadToken)
+      if (!file) return res.status(409).json({ message: 'Incomplete or expired upload. Please retry.' })
+    }
     if (!file) return res.status(400).json({ message: 'Choose an MP4 or WebM video.' })
     const title = String(req.body.title ?? '').trim()
     if (title.length > 160) return res.status(400).json({ message: 'Keep the title under 161 characters.' })

@@ -71,7 +71,7 @@ test('class recording access', async t => {
   await t.test('admin video uploads accept optional per-session covers and discard rejected files', async t => {
     // Only stub the video probe. Send real multipart requests and decode the stored covers.
     const previousPath = process.env.PATH
-    await fs.writeFile(path.join(directory, 'ffprobe'), '#!/bin/sh\necho video\n', { mode: 0o700 })
+    await fs.writeFile(path.join(directory, 'ffprobe'), '#!/bin/sh\necho \'{"streams":[{"codec_type":"video"}]}\'\n', { mode: 0o700 })
     process.env.PATH = directory + path.delimiter + previousPath
     t.after(() => { process.env.PATH = previousPath })
     const privateDir = path.join(directory, '.class-recordings')
@@ -109,6 +109,32 @@ test('class recording access', async t => {
     }
     const files = stored.flatMap(({ video, cover }) => cover ? [video, cover] : [video])
     assert.deepEqual((await fs.readdir(privateDir)).sort(), files.sort())
+
+    const headers = { cookie: cookie('admin') }
+    const start = (size, auth = headers) => fetch(course + '/uploads', {
+      method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ size, type: 'video/mp4' }),
+    })
+    assert.equal((await start(5, {})).status, 401)
+    assert.equal((await start(2 * 1024 ** 3 + 1)).status, 400)
+    const { token } = await (await start(5)).json()
+    const chunk = (offset, body) => fetch(course + '/uploads/' + token + '/' + offset, {
+      method: 'PUT', headers: { ...headers, 'Content-Type': 'application/octet-stream' }, body,
+    })
+    const finish = () => {
+      const body = new FormData()
+      body.set('uploadToken', token)
+      body.set('priceInr', '0')
+      return fetch(course, { method: 'POST', headers, body })
+    }
+    assert.equal((await finish()).status, 409)
+    assert.equal((await chunk(1, 'ovie')).status, 400)
+    assert.equal((await chunk(0, 'movie')).status, 204)
+    assert.equal((await chunk(0, 'movie')).status, 204)
+    assert.equal((await finish()).status, 201)
+    assert.equal((await finish()).status, 409)
+    assert.equal(await fs.readFile(path.join(privateDir, stored.at(-1).video), 'utf8'), 'movie')
+
   })
 
   await t.test('admins cannot override the automatic video deadline through the former playlist schedule', async t => {

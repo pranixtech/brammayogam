@@ -1,3 +1,4 @@
+import { uploadRecording } from '../../services/recordingUpload'
 import { useEffect, useRef, useState } from 'react'
 import { request } from '../../services/apiClient'
 import { formatIndiaTime, indiaTimeInput, parseIndiaTime } from '../../utils/indiaTime'
@@ -200,6 +201,7 @@ function RecordingManager({ course, busy, setBusy }) {
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [progress, setProgress] = useState(0)
   const [uploading, setUploading] = useState(false)
   const coverInput = useRef(null)
   const [cover, setCover] = useState(null)
@@ -274,16 +276,12 @@ function RecordingManager({ course, busy, setBusy }) {
     event.preventDefault()
     const form = event.currentTarget
     const body = new FormData(form)
-    if (body.get('video').size > 200 * 1024 * 1024) {
-      setMessage('')
-      setError('Choose a video up to 200 MB.')
-      return
-    }
+    setProgress(0)
     if (!body.get('cover').name) body.delete('cover')
     body.set('priceInr', String(priceInPaise(body)))
     setUploading(true)
     save(async () => {
-      const { recording } = await request(path, { method: 'POST', body })
+      const { recording } = await uploadRecording(path, body, setProgress)
       setVideos((items) => [recording, ...items])
       form.reset()
       setCover(null)
@@ -348,8 +346,8 @@ function RecordingManager({ course, busy, setBusy }) {
               <input name="title" placeholder="e.g. Day 1 · Morning session" maxLength={160} disabled={busy} />
             </label>
             <label className="recordings-field">Video file
-              <input name="video" type="file" accept="video/mp4,video/webm" required disabled={busy} />
-              <small>MP4 or WebM · Up to 200 MB per video</small>
+              <input name="video" type="file" accept=".mp4,.webm,video/mp4,video/webm" required disabled={busy} />
+              <small>MP4 or WebM · Up to 2 GB per video · Keep this page open until the upload finishes.</small>
             </label>
             <label className="recordings-field">Cover image (optional)
               <input ref={coverInput} name="cover" type="file" accept={coverTypes.join(',')} disabled={busy}
@@ -365,7 +363,7 @@ function RecordingManager({ course, busy, setBusy }) {
             )}
             <fieldset disabled={busy}><SessionPrice /></fieldset>
             <button type="submit" className="admin-button admin-button--primary" disabled={busy}>
-              {uploading ? 'Uploading…' : 'Upload video'}
+              {uploading ? (progress === 100 ? 'Checking video…' : 'Uploading ' + progress + '%') : 'Upload video'}
             </button>
           </form>
           {videos.filter(video => !video.deleteAt || Date.parse(video.deleteAt) > now).map((video) => (

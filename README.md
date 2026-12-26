@@ -57,6 +57,8 @@ Upcoming Classes and Deeksha also offer **Continue as guest**. Guests enter thei
 
 Class Recordings requires a Google-linked account, including for the catalog and free sessions. Existing members can link Google by signing in with the Google email on their account. Each video has its own card under its category. Choose **Get Access** and enter the active class code for each new session to see its price. Free videos open after verification. Paid videos open after Razorpay payment confirmation and remain available in **My purchases** until removed, even if the code expires.
 
+MP4 and WebM recordings up to 2 GiB upload in 8 MiB chunks. Keep the page open until confirmation. Interrupted partial uploads expire after six hours of inactivity.
+
 When uploading a video in **Admin → Class Recordings**, you can add a JPG, PNG or WebP cover up to 5 MB. A 16:9 image fits the card best. Each cover appears on its session card and player. Without a cover, the card uses the class image or the default artwork.
 
 The API checks for unprocessed videos at startup and every 30 seconds. One background worker prepares a Fast Start copy of each MP4 and adaptive HLS streams up to the source resolution (360p, 480p, 720p and 1080p). The original stays available during encoding. If conversion fails, the worker retries in 30 minutes. The server needs FFmpeg with libx264, AAC and FFprobe, which the API image includes. Keep at least 3 GiB free on the upload volume for processing.

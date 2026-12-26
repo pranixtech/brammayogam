@@ -1,3 +1,4 @@
+import { pruneRecordingUploads } from './recordingUpload.js'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { config } from './config.js'
@@ -47,6 +48,7 @@ export function startRecordingCleanup() {
   function tick() {
     if (running) return
     running = cleanupExpiredRecordings()
+      .then(pruneRecordingUploads)
       .catch(error => console.error('Recording cleanup failed:', error.message))
       .finally(() => { running = null })
   }
