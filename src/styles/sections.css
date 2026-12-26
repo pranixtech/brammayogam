@@ -343,9 +343,9 @@
   .principles__names button:hover { background: #dd993428; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .principles__names { min-height: 46px; padding: 0 12px; }
+  .principles__names { min-height: 46px; padding: 8px 12px; border-radius: 16px; }
   .principles__window { mask-image: none; }
-  .principles__track { width: auto; justify-content: center; animation: none; }
+  .principles__track { width: auto; flex-direction: column; animation: none; }
   .principles__track > span { display: block; padding: 0; white-space: normal; }
   .principles__track > span[aria-hidden='true'], .principles__track .menu-icon, .principles__names button { display: none; }
 }

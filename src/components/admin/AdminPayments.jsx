@@ -4,8 +4,9 @@ import { request } from '../../services/apiClient'
 import { formatIndiaTime } from '../../utils/indiaTime'
 import { formatPaymentAmount } from '../../utils/paymentAmount'
 
-const initial = { page: 1, search: '', program: '', status: '', method: '', currency: '', country: '',
+const initial = { activity: 'current', page: 1, search: '', program: '', status: '', method: '', currency: '', country: '',
   dateFrom: '', dateTo: '', sortBy: 'createdAt', direction: 'desc' }
+const activities = { current: 'Current activities', completed: 'Completed activities', all: 'All activities' }
 const sources = { classes: 'Class registrations', deeksha: 'Deeksha' }
 const labels = { NONE: 'No method', REGISTERED: 'Received', LEGACY: 'Legacy submission', CREATED: 'Order created' }
 const display = value => labels[value] || value
@@ -26,7 +27,7 @@ function PaymentRow({ item, programLabel }) {
         {item.attendee_phone && item.attendee_phone !== item.phone && <small>Attendee {item.attendee_phone}</small>}
         <small>{[item.city, getCountryName(item.country)].filter(Boolean).join(', ')}</small>
       </div></td>
-      <td data-label={programLabel}><div>{item.programs.map(p => p.title).join(', ')}</div></td>
+      <td data-label={programLabel}><div>{item.programs.map(p => p.title).join(', ')}<small>{activities[item.activity] || 'Unassigned'}</small></div></td>
       <td data-label="Amount"><div>
         <strong>{formatPaymentAmount(item.fee_amount, item.currency)}</strong>
         {display(item.method)}
@@ -83,6 +84,19 @@ export function AdminPayments() {
           <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{title}</button>
         ))}
       </div>
+      <div className="payment-activities" role="group" aria-label="Activity period">
+        {Object.entries(activities).map(([key, title]) => (
+          <button type="button" key={key} aria-pressed={query.activity === key}
+            onClick={() => update({ activity: key, program: '', status: '', method: '', country: '', currency: '' })}>
+            {title}
+          </button>
+        ))}
+      </div>
+      <p className="payment-activities__hint">
+        {kind === 'classes'
+          ? 'Upcoming classes are current. Removed classes are completed. All activities also includes general enquiries.'
+          : 'Payments stay current while any selected Deeksha is published. Hidden or removed programs count as completed.'}
+      </p>
       <div className="admin-registration-filters admin-payments__filters">
         <label>Search payments
           <input type="search" placeholder="ID, name, phone, email or order" maxLength={120} value={query.search} onChange={e => update({ search: e.target.value })} />
@@ -117,7 +131,7 @@ export function AdminPayments() {
             <option value="desc">Descending</option><option value="asc">Ascending</option>
           </select>
         </label>
-        <button className="admin-registration-filters__clear" type="button" onClick={() => update(initial)}>Clear filters</button>
+        <button className="admin-registration-filters__clear" type="button" onClick={() => update({ ...initial, activity: query.activity })}>Clear filters</button>
       </div>
       {loading ? <p role="status" className="admin-empty-state">Loading payment history…</p> : data.error ? (
         <p role="alert" className="admin-message admin-message--error">{data.error} <button type="button" onClick={() => update(query)}>Retry</button></p>

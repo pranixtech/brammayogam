@@ -1,11 +1,18 @@
 import { useState } from 'react'
 import { MenuIcon } from '../components/common/MenuIcon'
+import { TRANSLATIONS } from '../i18n/translations'
 import { useLanguage } from '../i18n/useLanguage'
 
+const names = {
+  en: TRANSLATIONS.en.principles.items.map(item => item.name).join(' • '),
+  ta: TRANSLATIONS.ta.principles.items.map(item => item.name).join(' • '),
+  'ta-Latn': 'Dharmam • Thavam • Sivam',
+}
+
 export function FoundationPrinciplesSection() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const principles = t('principles')
-  const names = principles.items.map(({ name }) => name).join(' • ')
+  const order = language === 'ta' ? ['ta', 'ta-Latn', 'en'] : ['en', 'ta', 'ta-Latn']
   const [paused, setPaused] = useState(false)
   const controlLabel = paused ? principles.resume : principles.pause
 
@@ -16,9 +23,9 @@ export function FoundationPrinciplesSection() {
         <div className="principles__window">
           <div className="principles__track" data-paused={paused}>
             {/* Two identical halves keep the loop seamless at the widest size. */}
-            {Array.from({ length: 6 }, (_, index) => (
-              <span key={index} aria-hidden={index !== 0}>
-                {names}
+            {[...order, ...order].map((lang, index) => (
+              <span key={index} lang={lang} aria-hidden={index >= order.length}>
+                {names[lang]}
                 <MenuIcon name="purpose" />
               </span>
             ))}

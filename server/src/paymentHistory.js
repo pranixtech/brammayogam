@@ -28,9 +28,9 @@ function historySql(classes) {
 }
 
 export async function paymentHistory(query, page, dateFrom, dateTo) {
-  const { kind, search = '', program = '', status = '', method = '', currency = '', country = '',
+  const { kind, activity = 'all', search = '', program = '', status = '', method = '', currency = '', country = '',
     sortBy = 'createdAt', direction = 'desc' } = query
-  if (!['classes', 'deeksha'].includes(kind) || !page || dateFrom === null || dateTo === null ||
+  if (!['current', 'completed', 'all'].includes(activity) || !['classes', 'deeksha'].includes(kind) || !page || dateFrom === null || dateTo === null ||
       (dateFrom && dateTo && dateFrom > dateTo) || !Object.hasOwn(sorts, sortBy) ||
       !['asc', 'desc'].includes(direction) ||
       [search, program, status, method, currency, country, sortBy].some(v => typeof v !== 'string' || v.length > 120)) {
@@ -49,8 +49,23 @@ export async function paymentHistory(query, page, dateFrom, dateTo) {
   else if (search) filters.push(`concat_ws(' ', submission_id, full_name, payer_name, attendee_phone, email, phone,
     city, country, programs::text, method, status, razorpay_order_id, razorpay_payment_id) ILIKE ${bind('%' + search + '%')}`)
 
+  // Classify the whole transaction once, even when it covers several programs.
+  const activePrograms = kind === 'classes'
+    ? 'SELECT id::text AS id FROM upcoming_classes WHERE deleted_at IS NULL'
+    : 'SELECT id::text AS id FROM deeksha_programs WHERE is_published'
   const { rows: [result] } = await pool.query(`
-    WITH history AS (${historySql(kind === 'classes')}),
+    WITH records AS (${historySql(kind === 'classes')}),
+    active_programs AS (${activePrograms}),
+    classified AS (
+      SELECT records.*, CASE
+        WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(programs) p
+                     JOIN active_programs a ON a.id = p->>'id') THEN 'current'
+        WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(programs) p
+                     WHERE p->>'id' <> 'general') THEN 'completed'
+        ELSE 'unassigned'
+      END AS activity FROM records
+    ),
+    history AS (SELECT * FROM classified ${activity === 'all' ? '' : 'WHERE activity = ' + bind(activity)}),
     filtered AS (SELECT * FROM history ${filters.length ? 'WHERE ' + filters.join(' AND ') : ''}),
     choices AS (
       SELECT DISTINCT ON (p->>'id') p->>'id' AS id, p->>'title' AS title

@@ -447,3 +447,17 @@ body:has(.class-benefits-dialog[open]) { overflow: hidden; }
   .admin-payments__tabs { width: 100%; }
   .admin-payments__tabs button { flex-shrink: 1; padding-inline: 8px; }
 }
+
+.payment-activities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
+.payment-activities button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 22px;
+  background: #fffdf8;
+  color: var(--color-muted);
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+}
+.payment-activities button[aria-pressed="true"] { background: #ffedca; color: #79440d; border-color: var(--color-saffron); }
+.payment-activities__hint { margin: 10px 0 0; color: var(--color-muted); font-size: 13px; line-height: 1.55; }

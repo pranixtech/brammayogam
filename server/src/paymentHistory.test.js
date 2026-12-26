@@ -6,7 +6,7 @@ import { initializeDatabase, pool } from './db.js'
 import { paymentHistory } from './paymentHistory.js'
 
 test('payment history rejects invalid filters before querying', async () => {
-  for (const query of [{ kind: 'users' }, { sortBy: 'constructor' }, { direction: 'bad' }, { search: 'x'.repeat(121) }]) {
+  for (const query of [{ kind: 'users' }, { activity: 'unknown' }, { sortBy: 'constructor' }, { direction: 'bad' }, { search: 'x'.repeat(121) }]) {
     await assert.rejects(paymentHistory({ kind: 'classes', ...query }, 1, '', ''), { statusCode: 400 })
   }
   await assert.rejects(paymentHistory({ kind: 'classes' }, 1, '2026-02-03', '2026-01-01'), { statusCode: 400 })
@@ -47,4 +47,19 @@ test('history filters include archived classes and multiple Deeksha programs, co
   assert.equal(programs.total, 21)
   assert.equal(programs.items.length, 1)
   assert.equal(programs.programs.length, 2)
+
+  const count = async (kind, activity, extra = {}) =>
+    (await paymentHistory({ kind, activity, ...extra }, 1, '', '')).total
+  assert.equal(await count('classes', 'current'), 0)
+  assert.equal(await count('classes', 'completed'), 2)
+  assert.equal(await count('classes', 'completed', { status: 'FAILED', program: '1' }), 1)
+  await db.query('UPDATE upcoming_classes SET deleted_at = NULL WHERE id = 1')
+  assert.equal(await count('classes', 'current'), 2)
+  assert.equal(await count('classes', 'completed'), 0)
+  await db.query('UPDATE deeksha_programs SET is_published = (id = 2)')
+  assert.equal(await count('deeksha', 'current'), 21)
+  assert.equal(await count('deeksha', 'completed'), 0)
+  await db.query('UPDATE deeksha_programs SET is_published = false')
+  assert.equal(await count('deeksha', 'completed'), 21)
+  assert.equal(await count('deeksha', 'current'), 0)
 })
