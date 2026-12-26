@@ -85,7 +85,7 @@ export default function App() {
   return (
     <div className="site-shell">
       {!isAdminPage && <Header forceSolid={pathname !== '/'} />}
-      <main>
+      <main className={page === '/' ? 'home-page' : undefined}>
         {!isAdminPage && page !== '/' && page !== '/registration' && <ClassBanner key={page} featured={featured} />}
         <Routes>
           <Route path="/" element={<HomePage hash={hash} featured={featured} />} />

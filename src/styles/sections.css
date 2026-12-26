@@ -1,5 +1,23 @@
+/* Keep spacing local to the homepage, including the shared biography. */
+.home-page {
+  --section-space: clamp(24px, 3.4vw, 48px);
+  --heading-space: clamp(18px, 2.2vw, 30px);
+}
+
+.home-page .section-kicker { margin-bottom: 10px; }
+.home-page :is(.classes-promo__header, .home-videos-section__header, .upcoming-activities__header,
+              .contribution-section__header, .full-journey-section__header) {
+  margin-bottom: var(--heading-space);
+}
+.home-page .full-journey-section__layout { row-gap: var(--section-space); }
+.home-page .chapter { padding-block: var(--section-space); }
+.home-page .chapter:last-child { padding-bottom: 0; border-bottom: 0; }
+.home-page .chapter__number { margin-bottom: 10px; }
+.home-page .chapter h3 { margin-bottom: 16px; }
+.home-page + .site-footer .site-footer__inner { padding-block: clamp(24px, 3.4vw, 48px); row-gap: 24px; }
+
 .meditation-hero {
-  padding: var(--site-header-height) 0 clamp(30px, 3vw, 40px);
+  padding: var(--site-header-height) 0 clamp(20px, 2vw, 28px);
   background: var(--color-paper);
 }
 
@@ -110,7 +128,6 @@
 }
 
 .home-videos-section {
-  padding-top: clamp(50px, 7vw, 86px);
   background: var(--color-cream);
 }
 
@@ -148,11 +165,11 @@
   --quotes-cream: #f6e4d0;
   --quotes-navy: #090d19;
   background: var(--quotes-navy);
-  padding-bottom: clamp(32px, 5vw, 64px);
+  padding-bottom: var(--section-space);
   scroll-margin-top: 90px;
 }
 .quotes-section__header {
-  padding: var(--section-space) var(--page-gutter) clamp(28px, 5vw, 52px);
+  padding: var(--section-space) var(--page-gutter) var(--heading-space);
   background: linear-gradient(180deg, #fffdf8, var(--quotes-cream));
   text-align: center;
 }
@@ -233,7 +250,7 @@
 .yogi-encounter-section__words h2 { max-width: 580px; margin: 0; color: var(--color-wine); font-family: var(--font-display); font-size: clamp(36px, 4.5vw, 60px); font-weight: 400; line-height: 1.1; letter-spacing: -0.025em; word-spacing: normal; text-wrap: pretty; }
 .yogi-encounter-section__words blockquote { max-width: 520px; margin: clamp(36px, 4vw, 58px) 0 0; padding-left: clamp(20px, 2.5vw, 32px); border-left: 2px solid var(--color-wine); color: #5d4b41; font-family: var(--font-serif); font-size: clamp(19px, 2vw, 26px); line-height: 1.75; }
 
-.places-ticker { padding: 25px 0; overflow: hidden; border-block: 1px solid var(--color-line); background: var(--color-cream); }
+.places-ticker { padding: 14px 0; overflow: hidden; border-block: 1px solid var(--color-line); background: var(--color-cream); }
 .places-ticker__track { display: flex; width: max-content; animation: ticker 42s linear infinite; }
 .places-ticker__track span { display: flex; padding-right: 30px; color: var(--color-wine); font-family: var(--font-display); font-size: 21px; white-space: nowrap; align-items: center; gap: 30px; }
 .places-ticker__track i { color: var(--color-saffron); font-size: 10px; }
@@ -336,9 +353,8 @@
 .classes-promo { overflow: hidden; background: radial-gradient(circle at 50% 0%, rgba(221, 153, 52, 0.13), transparent 45%), var(--color-paper); }
 .classes-promo__inner { width: min(100%, 1120px); margin-inline: auto; }
 .classes-promo__header { max-width: 720px; margin: 0 auto clamp(30px, 5vw, 52px); text-align: center; }
-.classes-promo__header .section-kicker { margin-bottom: 14px; }
 .classes-promo__header h2 { margin: 0; color: var(--color-wine); font-size: 22px; font-weight: 700; line-height: 1.3; }
-.classes-promo__header > p:last-child { margin: 14px 0 0; color: var(--color-muted); font-size: clamp(15px, 1.4vw, 18px); line-height: 1.65; }
+.classes-promo__header > p:last-child { margin: 8px 0 0; color: var(--color-muted); font-size: clamp(15px, 1.4vw, 18px); line-height: 1.65; }
 .classes-promo__carousel { width: min(100%, 900px); margin-inline: auto; }
 .classes-promo__viewport { position: relative; display: grid; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid rgba(221, 153, 52, 0.38); border-radius: 16px; background: #201914; box-shadow: 0 28px 80px rgba(73, 42, 24, 0.2), 0 0 0 5px rgba(221, 153, 52, 0.06); place-items: center; }
 .classes-promo__slide { position: absolute; z-index: 0; inset: 0; margin: 0; padding: 0; opacity: 0; pointer-events: none; transition: opacity 650ms ease; }
@@ -491,9 +507,9 @@
   text-align: left;
 }
 
-.teachings-section { display: grid; min-height: 800px; background: var(--color-cream); grid-template-columns: 0.85fr 1.15fr; gap: 7vw; align-items: center; }
+.teachings-section { display: grid; background: var(--color-cream); grid-template-columns: 0.85fr 1.15fr; gap: var(--section-space) 7vw; align-items: center; }
 .teachings-section__intro { max-width: 580px; }
-.teachings-section__intro p:last-child { max-width: 500px; margin-top: 34px; color: var(--color-muted); font-family: var(--font-serif); font-size: 17px; line-height: 1.8; }
+.teachings-section__intro p:last-child { max-width: 500px; margin-top: 18px; color: var(--color-muted); font-family: var(--font-serif); font-size: 17px; line-height: 1.8; }
 .teaching-orbit { position: relative; display: grid; min-height: 760px; padding: clamp(18px, 2vw, 30px); border: 1px solid rgba(221, 153, 52, 0.22); border-radius: 50%; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(148px, auto)); gap: 16px; align-items: stretch; }
 .teaching-orbit::before, .teaching-orbit::after { content: ''; position: absolute; border: 1px solid rgba(221, 153, 52, 0.16); border-radius: 50%; }
 .teaching-orbit::before { inset: 14%; }
@@ -682,7 +698,7 @@
 .purpose-section__mark, .purpose-section h2 { position: relative; }
 .purpose-section__mark { display: flex; justify-content: flex-start; margin-bottom: 24px; }
 .purpose-section__logo { width: 90px; height: 90px; object-fit: contain; }
-.purpose-section > p:not(.section-kicker) { position: relative; max-width: 960px; margin: 24px 0 34px; color: #f0e7dd; font-family: var(--font-serif); font-size: clamp(16px, 1.35vw, 19px); line-height: 1.85; text-align: left; }
+.purpose-section > p:not(.section-kicker) { position: relative; max-width: 960px; margin: 16px 0 22px; color: #f0e7dd; font-family: var(--font-serif); font-size: clamp(16px, 1.35vw, 19px); line-height: 1.85; text-align: left; }
 
 .photos-page {
   min-height: 100svh;
