@@ -16,7 +16,7 @@ function schedule({ date, time, link }) {
     || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) invalid('Enter a valid class date and time in IST.')
   const url = cleanMeetingUrl(link)
   if (!url || url.length > 1024) invalid('Use a valid Zoom or Google Meet link.')
-  if (Date.parse(`${date}T${time}:00+05:30`) + 86400000 <= Date.now()) invalid('The Join button would already be expired.')
+  if (Date.parse(`${date}T${time}:00+05:30`) + 86400000 <= Date.now()) invalid('The invitation link would already be expired.')
   return { date, time, link: url }
 }
 

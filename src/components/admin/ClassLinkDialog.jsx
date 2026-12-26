@@ -166,14 +166,13 @@ export function ClassLinkDialog({ scope, onClose }) {
                 Time: {new Date(`2000-01-01T${review.time}:00Z`).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })} IST<br />
                 Joining link: Personal invitation link<br /><br />
                 Tap Join or use the link above 10 minutes before the class begins.
-                <a className="class-link-join" href={review.link} target="_blank" rel="noreferrer">↗ Join</a>
               </article>
             </div>
           ) : <p>No new messages to send. Check the skipped registrations above.</p>}
           <p className="class-link-note">
             Template · brahmam_class_join (English)<br />
             {data.savedLink && (review || details).link === data.savedLink
-              ? 'Join uses the latest link from Upcoming Classes.'
+              ? 'The invitation uses the latest link from Upcoming Classes.'
               : 'The link you enter applies only to this invitation. Upcoming Classes stays unchanged.'}
             {' '}Personal links expire 24 hours after class starts.
           </p>

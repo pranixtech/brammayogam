@@ -23,7 +23,7 @@ const message = {
   meeting_url: 'https://zoom.us/j/123?pwd=abc',
 }
 
-test('class invites use the English Join template with matching personal links', () => {
+test('class invites use the English Join template with only five body parameters and no button', () => {
   const payload = classLinkPayload(message)
   assert.equal(payload.template.name, 'brahmam_class_join')
   assert.equal(payload.template.language.code, 'en')
@@ -34,8 +34,6 @@ test('class invites use the English Join template with matching personal links',
     type: 'body',
     parameters: ['Meena Kumar', 'Online Meditation', '02-04-2027', '7:05 PM IST', link]
       .map(text => ({ type: 'text', text })),
-  }, {
-    type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: message.join_token }],
   }])
 })
 

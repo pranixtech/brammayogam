@@ -56,8 +56,6 @@ body:has(.class-link-dialog[open]) { overflow: hidden; }
 .class-link-dialog [role="alert"] { color: #992c25; }
 .class-link-preview { background: #e6f1ea; padding: 14px; border-radius: 12px; }
 .class-link-preview article { margin-top: 8px; padding: 14px; border-radius: 2px 12px 12px; background: white; font-size: 13px; box-shadow: 0 2px 3px #264c3814; }
-.class-link-preview a.class-link-join { display: block; text-align: center; margin-top: 12px; border-top: 1px solid #e4ece6; padding-top: 10px; color: #077049; font-weight: 700; text-decoration: none; }
-.class-link-preview a.class-link-join:hover { text-decoration: underline; }
 .class-link-preview a { color: #0867a0; text-decoration: underline; }
 .class-link-progress progress { accent-color: #098359; width: 100%; }
 .class-link-dialog footer { background: #fffdf9; border-top: 1px solid #dce5e0; padding: 14px 24px; justify-content: flex-end; position: sticky; bottom: 0; }

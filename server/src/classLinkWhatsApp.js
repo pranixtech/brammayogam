@@ -24,7 +24,6 @@ export function classLinkPayload(message) {
   const fields = [message.attendee, message.title, message.class_date.split('-').reverse().join('-'), time, link]
   const components = [
     { type: 'body', parameters: fields.map(value => ({ type: 'text', text: value.replace(/\s+/g, ' ').trim() })) },
-    { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: message.join_token }] },
   ]
   return {
     messaging_product: 'whatsapp',
