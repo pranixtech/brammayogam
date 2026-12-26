@@ -98,24 +98,24 @@ export function Header({ forceSolid = false }) {
               </summary>
               <div className="navigation-dropdown__menu">
                 {children.map((child) => (
-                  <a href={child.href} key={child.id} onClick={closeMenu}>
+                  <Link to={child.href} key={child.id} onClick={closeMenu}>
                     <MenuIcon name={child.id} />
                     {t(`navigation.${child.id}`)}
-                  </a>
+                  </Link>
                 ))}
               </div>
             </details>
           ) : (
-            <a
+            <Link
               className={id === 'registration' ? 'class-promo primary-navigation__classes' : featured ? 'primary-navigation__featured' : undefined}
-              href={href}
+              to={href}
               key={id}
               onClick={closeMenu}
             >
               <MenuIcon name={id} />
               {t(`navigation.${id}`)}
               {id === 'registration' && <span aria-hidden="true" className="class-promo__arrow" />}
-            </a>
+            </Link>
           )
         ))}
 

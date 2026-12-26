@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../i18n/useLanguage'
 import divineMusic from '../../assets/audio/divine.mp3'
 
@@ -8,6 +8,28 @@ export function DivineMusicButton() {
   const [playing, setPlaying] = useState(false)
   const [failed, setFailed] = useState(false)
   const label = t(playing ? 'music.pause' : 'music.play')
+
+  useEffect(() => {
+    const player = audio.current
+    const key = 'brahmam-divine-position'
+    // Internal links keep this player mounted. Restore only an explicit reload of this tab.
+    function remember() {
+      try {
+        if (player.paused) sessionStorage.removeItem(key)
+        else sessionStorage.setItem(key, String(player.currentTime))
+      } catch { /* Storage may be disabled. */ }
+    }
+    try {
+      const position = sessionStorage.getItem(key)
+      sessionStorage.removeItem(key)
+      if (position !== null && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+        player.currentTime = Number(position)
+        player.play().catch(() => { /* Some browsers require another tap after reload. */ })
+      }
+    } catch { /* Playback still works without storage. */ }
+    window.addEventListener('pagehide', remember)
+    return () => window.removeEventListener('pagehide', remember)
+  }, [])
 
   async function toggleMusic() {
     const player = audio.current
@@ -26,9 +48,9 @@ export function DivineMusicButton() {
 
   return (
     <>
-      <audio ref={audio} src={divineMusic} preload="none"
+      <audio ref={audio} src={divineMusic} preload="none" loop
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)} onError={() => { setPlaying(false); setFailed(true) }} />
+        onError={() => { setPlaying(false); setFailed(true) }} />
       <button type="button" className="music-fab" aria-label={label} title={label} onClick={toggleMusic}>
         <svg viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
           {playing ? (

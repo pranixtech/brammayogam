@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { getContributions, subscribeToContributions } from '../services/contributionsApi'
 import { useLanguage } from '../i18n/useLanguage'
@@ -100,12 +101,12 @@ export function ContributionSection() {
 
         <div className="contribution-card__actions">
           <DonationPayment />
-          <a
+          <Link
             className="contribution-card__gallery-link"
-            href="/photos?category=annathanam#photo-panel-annathanam"
+            to="/photos?category=annathanam#photo-panel-annathanam"
           >
             {t('contribution.gallery')}
-          </a>
+          </Link>
         </div>
       </div>
     </section>

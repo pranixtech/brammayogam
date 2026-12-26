@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { MainLogo } from '../components/common/MainLogo'
 import { useLanguage } from '../i18n/useLanguage'
 
@@ -14,9 +15,9 @@ export function ComingSoonPage({ titleKey, action }) {
           ? `${title} ${t('comingSoon.descriptionEnd')}`
           : `${t('comingSoon.descriptionStart')} ${title.toLowerCase()} ${t('comingSoon.descriptionEnd')}`}
       </p>
-      <a className="button button--primary" href={action?.href ?? '/#home'}>
+      <Link className="button button--primary" to={action?.href ?? '/#home'}>
         {action?.labelKey ? t(action.labelKey) : t('comingSoon.returnHome')} <span>↑</span>
-      </a>
+      </Link>
     </section>
   )
 }
