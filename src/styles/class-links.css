@@ -46,9 +46,7 @@ body:has(.class-link-dialog[open]) { overflow: hidden; }
 .class-link-dialog form, .class-link-progress, .class-link-dialog > p { display: grid; gap: 12px; margin: 20px 24px; }
 .class-link-dialog form p, .class-link-progress > * { margin: 0; }
 .class-link-dialog fieldset { padding: 0; margin: 4px 0; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; border: 0; }
-.class-link-dialog .class-link-url, .class-link-dialog .class-link-toggle { grid-column: 1 / -1; }
-.class-link-dialog .class-link-toggle { display: flex; align-items: center; gap: 9px; min-height: 36px; cursor: pointer; }
-.class-link-toggle input[type="checkbox"] { width: 19px; height: 19px; margin: 0; accent-color: #165944; }
+.class-link-dialog .class-link-url { grid-column: 1 / -1; }
 .class-link-dialog input:read-only[type="url"] { background: #f3f7f4; }
 .class-link-people summary { color: #085a41; font-weight: 700; cursor: pointer; }
 .class-link-dialog ul { max-height: 25dvh; overflow: auto; padding: 0; margin: 6px 0 0; list-style: none; }

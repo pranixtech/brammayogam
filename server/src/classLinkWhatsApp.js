@@ -19,12 +19,13 @@ export function recipientFor(row) {
 export function classLinkPayload(message) {
   const [hour, minute] = message.class_time.split(':')
   const time = `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? 'PM' : 'AM'} IST`
-  const link = message.join_token ? `https://brahmamfoundation.in/api/class-join/${message.join_token}` : message.meeting_url
+  if (!message.join_token) throw new Error('Missing class invitation token.')
+  const link = `https://brahmamfoundation.in/api/class-join/${message.join_token}`
   const fields = [message.attendee, message.title, message.class_date.split('-').reverse().join('-'), time, link]
-  const components = [{ type: 'body', parameters: fields.map(value => ({ type: 'text', text: value.replace(/\s+/g, ' ').trim() })) }]
-  if (message.join_token) {
-    components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: message.join_token }] })
-  }
+  const components = [
+    { type: 'body', parameters: fields.map(value => ({ type: 'text', text: value.replace(/\s+/g, ' ').trim() })) },
+    { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: message.join_token }] },
+  ]
   return {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
@@ -32,7 +33,7 @@ export function classLinkPayload(message) {
     biz_opaque_callback_data: message.id,
     type: 'template',
     template: {
-      name: message.join_token ? 'brahmam_class_join' : 'brahmam_class_details',
+      name: 'brahmam_class_join',
       language: { code: 'en' },
       components,
     },
@@ -40,6 +41,7 @@ export function classLinkPayload(message) {
 }
 
 export async function submitClassLink(message, fetchImpl = fetch) {
+  if (!message.join_token) return { status: 'FAILED', error: 'Missing invitation link. Preview and send again.' }
   try {
     const response = await fetchImpl(
       `https://graph.facebook.com/${encodeURIComponent(config.whatsappCloudApiVersion)}/${config.whatsappCloudPhoneNumberId}/messages`,

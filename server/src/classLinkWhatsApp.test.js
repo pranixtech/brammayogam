@@ -15,6 +15,7 @@ test('meeting links preserve Zoom passcodes and reject embedded account credenti
 const message = {
   id: 'b13d6184-2954-464c-9ebf-779668e6f604',
   recipient: '14155550123',
+  join_token: 'a44342b7-55d7-46bb-a8de-7992e8793207',
   attendee: 'Meena  Kumar',
   title: 'Online Meditation',
   class_date: '2027-04-02',
@@ -22,27 +23,27 @@ const message = {
   meeting_url: 'https://zoom.us/j/123?pwd=abc',
 }
 
-test('button-free template retains the clickable meeting URL in the English message body', () => {
+test('class invites use the English Join template with matching personal links', () => {
   const payload = classLinkPayload(message)
-  assert.equal(payload.template.name, 'brahmam_class_details')
+  assert.equal(payload.template.name, 'brahmam_class_join')
   assert.equal(payload.template.language.code, 'en')
   assert.equal(payload.to, message.recipient)
   assert.equal(payload.biz_opaque_callback_data, message.id)
+  const link = `https://brahmamfoundation.in/api/class-join/${message.join_token}`
   assert.deepEqual(payload.template.components, [{
     type: 'body',
-    parameters: ['Meena Kumar', 'Online Meditation', '02-04-2027', '7:05 PM IST', message.meeting_url]
+    parameters: ['Meena Kumar', 'Online Meditation', '02-04-2027', '7:05 PM IST', link]
       .map(text => ({ type: 'text', text })),
+  }, {
+    type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: message.join_token }],
   }])
 })
 
-test('Join template uses a per-invitation app URL and the matching dynamic button suffix', () => {
-  const token = 'a44342b7-55d7-46bb-a8de-7992e8793207'
-  const { template } = classLinkPayload({ ...message, join_token: token })
-  assert.equal(template.name, 'brahmam_class_join')
-  assert.equal(template.components[0].parameters[4].text, `https://brahmamfoundation.in/api/class-join/${token}`)
-  assert.deepEqual(template.components[1], {
-    type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: token }],
-  })
+test('a missing token never falls back to a direct meeting link', async t => {
+  const send = t.mock.fn()
+  const result = await submitClassLink({ ...message, join_token: null }, send)
+  assert.equal(result.status, 'FAILED')
+  assert.equal(send.mock.callCount(), 0)
 })
 
 test('use family contact first, then current account WhatsApp, then the registration phone', () => {

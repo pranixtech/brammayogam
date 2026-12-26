@@ -9,16 +9,15 @@ function invalid(message, statusCode = 400) {
   throw Object.assign(new Error(message), { statusCode })
 }
 
-function schedule({ date, time, link, showJoinButton = false }) {
-  if (typeof showJoinButton !== 'boolean') invalid('Choose whether to include a Join button.')
+function schedule({ date, time, link }) {
   if (typeof date !== 'string' || typeof time !== 'string' || typeof link !== 'string') invalid('Enter the class date, time and joining link.')
   const parsed = new Date(`${date}T00:00:00Z`)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date
     || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) invalid('Enter a valid class date and time in IST.')
   const url = cleanMeetingUrl(link)
   if (!url || url.length > 1024) invalid('Use a valid Zoom or Google Meet link.')
-  if (showJoinButton && Date.parse(`${date}T${time}:00+05:30`) + 86400000 <= Date.now()) invalid('The Join button would already be expired.')
-  return { date, time, link: url, showJoinButton }
+  if (Date.parse(`${date}T${time}:00+05:30`) + 86400000 <= Date.now()) invalid('The Join button would already be expired.')
+  return { date, time, link: url }
 }
 
 async function preview(client, filters, registrationId, details) {
@@ -26,11 +25,12 @@ async function preview(client, filters, registrationId, details) {
   if (!classId || classId === 'general') invalid('Select a class before sending.')
   if (registrationId !== undefined && (typeof registrationId !== 'string' || !/^[1-9]\d{0,17}$/.test(registrationId))) invalid('Choose a valid registration.')
   const { rows: [course] } = await client.query(`SELECT title, meeting_url,
-    (SELECT json_build_object('date', class_date, 'time', class_time, 'link', meeting_url)
+    (SELECT json_build_object('date', class_date, 'time', class_time)
       FROM class_link_messages WHERE class_id = $1 ORDER BY created_at DESC LIMIT 1) AS recent
     FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL`, [classId])
   if (!course) invalid('This class is no longer available.', 404)
-  if (details?.showJoinButton && details.link !== cleanMeetingUrl(course.meeting_url)) {
+  const savedLink = cleanMeetingUrl(course.meeting_url) || ''
+  if (details && details.link !== savedLink) {
     invalid('The class link changed. Reopen this dialog to review the link from Upcoming Classes.', 409)
   }
   if (registrationId) values.push(registrationId)
@@ -58,8 +58,8 @@ async function preview(client, filters, registrationId, details) {
   const snapshot = { classId, title: course.title, recipients, details }
   return {
     ...snapshot,
-    savedLink: course.meeting_url,
-    defaults: { showJoinButton: Boolean(course.meeting_url), date: course.recent?.date || '', time: course.recent?.time || '', link: course.meeting_url || course.recent?.link || '' },
+    savedLink,
+    defaults: { date: course.recent?.date || '', time: course.recent?.time || '', link: savedLink },
     fingerprint: crypto.createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
     configured: classMessagingReady(),
   }
@@ -106,9 +106,9 @@ export function registerClassLinkRoutes(router, registrationFilters) {
       const batchId = crypto.randomUUID()
       await client.query(`INSERT INTO class_link_messages
         (batch_id, registration_id, class_id, recipient, attendee, title, class_date, class_time, meeting_url, requested_by, join_token)
-        SELECT $1, id, $2, phone, name, $3, $4, $5, $6, $7, CASE WHEN $9 THEN gen_random_uuid() END
+        SELECT $1, id, $2, phone, name, $3, $4, $5, $6, $7, gen_random_uuid()
         FROM jsonb_to_recordset($8::jsonb) AS selected(id bigint, phone text, name text)`,
-      [batchId, scope.classId, result.title, checked.date, checked.time, checked.link, req.admin.username, JSON.stringify(ready), checked.showJoinButton])
+      [batchId, scope.classId, result.title, checked.date, checked.time, checked.link, req.admin.username, JSON.stringify(ready)])
       await client.query('COMMIT')
       res.status(202).json({ batchId, count: ready.length })
     } catch (error) {

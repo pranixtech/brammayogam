@@ -122,12 +122,7 @@ In **Registrations**, select **Send link** for one person or filter by class and
 
 The admin preview shows the actual number for each registration. Family attendees with a phone use that number. Otherwise the current account WhatsApp number or registration phone is used. Each registration gets a personalized message, even when family members share a number. The bulk preview skips a matching latest send and uncertain attempts. Use the individual action to resend intentionally.
 
-**Show Join Button** controls the template for both individual and filtered sends. Configure both English templates in WhatsApp Manager with five positional body variables in order — attendee, class, date, time and joining link. Confirm Meta approval before use.
-
-- Off uses `brahmam_class_details`. Remove the old static button in Meta and obtain approval for the button-free version. The body contains the direct meeting URL.
-- On uses `brahmam_class_join`. Set the first button to **Visit website → Dynamic** with `https://brahmamfoundation.in/api/class-join/{{1}}`. The body and button share a unique invitation link. Anyone with the link can access the current meeting from Upcoming Classes while the registration remains approved or verified, up to 24 hours after the scheduled start. Keep these URLs private.
-
-The checkbox starts enabled when Upcoming Classes has a saved link. Without one, enter a direct URL for a button-free message. Changing only the checkbox does not bypass the bulk duplicate check.
+Individual and filtered sends use the English `brahmam_class_join` template. Save the Zoom or Google Meet link in **Upcoming Classes** before previewing. Configure the five positional body variables in WhatsApp Manager in this order — attendee, class, date, time and joining link. Set the first button to **Visit website → Dynamic** with `https://brahmamfoundation.in/api/class-join/{{1}}`. The body and button share a unique invitation link. Anyone with the link can access the current meeting while the registration remains approved or verified, up to 24 hours after the scheduled start. Keep these URLs private.
 
 The API queues sends in PostgreSQL. An ID from Meta means **Accepted by Meta**. A rejected request shows **Failed**. An interrupted request with no acknowledgement shows **Unconfirmed** and is never retried automatically.
 
