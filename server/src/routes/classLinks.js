@@ -16,7 +16,7 @@ function schedule({ date, time, link }) {
     || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) invalid('Enter a valid class date and time in IST.')
   const url = cleanMeetingUrl(link)
   if (!url || url.length > 1024) invalid('Use a valid Zoom or Google Meet link.')
-  if (Date.parse(`${date}T${time}:00+05:30`) + 86400000 <= Date.now()) invalid('The invitation link would already be expired.')
+  if (Date.parse(`${date}T${time}:00+05:30`) + 86400000 <= Date.now()) invalid('Choose a class start time less than 24 hours in the past or in the future.')
   return { date, time, link: url }
 }
 
@@ -62,6 +62,7 @@ async function preview(client, filters, registrationId, details) {
 }
 
 export function registerClassLinkRoutes(router, registrationFilters) {
+  // Keep previously sent personal links working until they expire.
   router.get('/class-join/:token', async (req, res) => {
     res.set({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' })
     const unavailable = () => res.status(404).send('This class link is unavailable or expired. Please contact Brahmam Foundation.')
@@ -102,10 +103,10 @@ export function registerClassLinkRoutes(router, registrationFilters) {
       if (!ready.length) invalid('No eligible registrations to send.', 409)
       const batchId = crypto.randomUUID()
       await client.query(`INSERT INTO class_link_messages
-        (batch_id, registration_id, class_id, recipient, attendee, title, class_date, class_time, meeting_url, requested_by, join_token, use_invite_url)
-        SELECT $1, id, $2, phone, name, $3, $4, $5, $6, $7, gen_random_uuid(), $9
+        (batch_id, registration_id, class_id, recipient, attendee, title, class_date, class_time, meeting_url, requested_by)
+        SELECT $1, id, $2, phone, name, $3, $4, $5, $6, $7
         FROM jsonb_to_recordset($8::jsonb) AS selected(id bigint, phone text, name text)`,
-      [batchId, scope.classId, result.title, checked.date, checked.time, checked.link, req.admin.username, JSON.stringify(ready), checked.link !== result.savedLink])
+      [batchId, scope.classId, result.title, checked.date, checked.time, checked.link, req.admin.username, JSON.stringify(ready)])
       await client.query('COMMIT')
       res.status(202).json({ batchId, count: ready.length })
     } catch (error) {

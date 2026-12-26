@@ -157,24 +157,20 @@ export function ClassLinkDialog({ scope, onClose }) {
           ) : ready.length ? (
             <div className="class-link-preview">
               <small>English preview · {ready.length > 1 ? 'First recipient' : '1 recipient'}</small>
-              <p>Meeting destination · <a href={review.link} target="_blank" rel="noreferrer">{review.link}</a></p>
               <article>
                 Hello {first.name},<br /><br />
                 Here are the details for your registered class with Brahmam Foundation.<br /><br />
                 Class: {data.title}<br />
                 Date: {review.date.split('-').reverse().join('-')}<br />
                 Time: {new Date(`2000-01-01T${review.time}:00Z`).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })} IST<br />
-                Joining link: Personal invitation link<br /><br />
+                Joining link: <a href={review.link} target="_blank" rel="noreferrer">{review.link}</a><br /><br />
                 Tap Join or use the link above 10 minutes before the class begins.
               </article>
             </div>
           ) : <p>No new messages to send. Check the skipped registrations above.</p>}
           <p className="class-link-note">
             Template · brahmam_class_join (English)<br />
-            {data.savedLink && (review || details).link === data.savedLink
-              ? 'The invitation uses the latest link from Upcoming Classes.'
-              : 'The link you enter applies only to this invitation. Upcoming Classes stays unchanged.'}
-            {' '}Personal links expire 24 hours after class starts.
+            WhatsApp sends the direct meeting link shown in the preview. Anyone with the link can use it subject to the meeting host’s settings. Editing it here leaves Upcoming Classes unchanged.
           </p>
         </form>
       )}

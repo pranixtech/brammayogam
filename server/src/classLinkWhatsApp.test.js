@@ -15,7 +15,6 @@ test('meeting links preserve Zoom passcodes and reject embedded account credenti
 const message = {
   id: 'b13d6184-2954-464c-9ebf-779668e6f604',
   recipient: '14155550123',
-  join_token: 'a44342b7-55d7-46bb-a8de-7992e8793207',
   attendee: 'Meena  Kumar',
   title: 'Online Meditation',
   class_date: '2027-04-02',
@@ -29,7 +28,7 @@ test('class invites use the English Join template with only five body parameters
   assert.equal(payload.template.language.code, 'en')
   assert.equal(payload.to, message.recipient)
   assert.equal(payload.biz_opaque_callback_data, message.id)
-  const link = `https://brahmamfoundation.in/api/class-join/${message.join_token}`
+  const link = message.meeting_url
   assert.deepEqual(payload.template.components, [{
     type: 'body',
     parameters: ['Meena Kumar', 'Online Meditation', '02-04-2027', '7:05 PM IST', link]
@@ -37,10 +36,24 @@ test('class invites use the English Join template with only five body parameters
   }])
 })
 
-test('a missing token never falls back to a direct meeting link', async t => {
+test('send the previewed Meet or Zoom URL unchanged even if a legacy token exists', async () => {
+  for (const url of ['https://meet.google.com/abc-defg-hij', 'https://us02web.zoom.us/j/123?pwd=a%2Bb&from=invite']) {
+    const send = async (_, options) => {
+      const { template } = JSON.parse(options.body)
+      assert.equal(template.components[0].parameters[4].text, url)
+      return Response.json({ messages: [{ id: 'wamid.test' }] })
+    }
+    const result = await submitClassLink({ ...message, meeting_url: url, join_token: 'legacy' }, send)
+    assert.equal(result.status, 'ACCEPTED')
+  }
+})
+
+test('missing or unsafe meeting links never reach Meta', async t => {
   const send = t.mock.fn()
-  const result = await submitClassLink({ ...message, join_token: null }, send)
-  assert.equal(result.status, 'FAILED')
+  for (const meeting_url of [null, '', 'https://example.org/j', 'https://user@zoom.us/j']) {
+    const result = await submitClassLink({ ...message, meeting_url }, send)
+    assert.equal(result.status, 'FAILED')
+  }
   assert.equal(send.mock.callCount(), 0)
 })
 

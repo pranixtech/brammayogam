@@ -1,3 +1,4 @@
+import { cleanMeetingUrl } from './meetingUrl.js'
 import crypto from 'node:crypto'
 import { config } from './config.js'
 import { pool } from './db.js'
@@ -19,8 +20,8 @@ export function recipientFor(row) {
 export function classLinkPayload(message) {
   const [hour, minute] = message.class_time.split(':')
   const time = `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? 'PM' : 'AM'} IST`
-  if (!message.join_token) throw new Error('Missing class invitation token.')
-  const link = `https://brahmamfoundation.in/api/class-join/${message.join_token}`
+  const link = cleanMeetingUrl(message.meeting_url)
+  if (!link || link.length > 1024) throw new Error('Invalid meeting URL.')
   const fields = [message.attendee, message.title, message.class_date.split('-').reverse().join('-'), time, link]
   const components = [
     { type: 'body', parameters: fields.map(value => ({ type: 'text', text: value.replace(/\s+/g, ' ').trim() })) },
@@ -40,14 +41,19 @@ export function classLinkPayload(message) {
 }
 
 export async function submitClassLink(message, fetchImpl = fetch) {
-  if (!message.join_token) return { status: 'FAILED', error: 'Missing invitation link. Preview and send again.' }
+  let invitation
+  try {
+    invitation = classLinkPayload(message)
+  } catch {
+    return { status: 'FAILED', error: 'Invalid invitation details. Check the meeting link and preview again.' }
+  }
   try {
     const response = await fetchImpl(
       `https://graph.facebook.com/${encodeURIComponent(config.whatsappCloudApiVersion)}/${config.whatsappCloudPhoneNumberId}/messages`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${config.whatsappCloudAccessToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(classLinkPayload(message)),
+        body: JSON.stringify(invitation),
         signal: AbortSignal.timeout(15000),
       },
     )
