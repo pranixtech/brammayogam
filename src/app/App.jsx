@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from '../components/layout/Footer'
 import { Header } from '../components/layout/Header'
+import { DivineMusicButton } from '../components/common/DivineMusicButton'
 import { WhatsAppButton } from '../components/common/WhatsAppButton'
 import { RequireUser } from '../components/common/RequireUser'
 import { ClassBanner } from '../components/common/ClassBanner'
@@ -111,7 +112,12 @@ export default function App() {
         </Routes>
       </main>
       {!isAdminPage && <Footer />}
-      {!isAdminPage && <WhatsAppButton />}
+      {!isAdminPage && (
+        <div className="floating-actions">
+          <DivineMusicButton />
+          <WhatsAppButton />
+        </div>
+      )}
       {!isAdminPage && featured?.image && <SiteEntryPopup key={featured.updatedAt} featured={featured} />}
     </div>
   )

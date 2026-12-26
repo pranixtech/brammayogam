@@ -341,11 +341,10 @@
   .legal-page__content p,
   .legal-page__content li { font-size: 14px; }
   .legal-page__contact dl div { grid-template-columns: 1fr; gap: 5px; }
-  .whatsapp-fab {
+  .floating-actions {
     right: max(16px, env(safe-area-inset-right));
     bottom: calc(env(safe-area-inset-bottom) + 16px);
-    width: 52px;
-    height: 52px;
+    --fab-size: 52px;
   }
   .social-community-link { max-width: 200px; min-height: 34px; padding-inline: 12px; font-size: 8px; }
   .header-language {
@@ -367,10 +366,9 @@
     gap: 3px;
   }
   .site-shell:has(.meditation-hero) .header-language__code { font-size: 10px; }
-  .site-shell:has(.meditation-hero) .whatsapp-fab {
+  .site-shell:has(.meditation-hero) .floating-actions {
     right: max(10px, env(safe-area-inset-right));
-    width: 44px;
-    height: 44px;
+    --fab-size: 44px;
   }
   .site-header { padding-inline: 12px; }
   .site-header .brand { gap: 8px; }

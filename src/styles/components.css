@@ -257,16 +257,54 @@
 .social-community-link:hover { box-shadow: 0 16px 32px rgba(70, 49, 33, 0.26); transform: translateY(-2px); }
 .social-community-link:focus-visible { outline: 3px solid var(--color-wine); outline-offset: 4px; }
 
-.whatsapp-fab {
+.floating-actions {
+  --fab-size: 58px;
   position: fixed;
   z-index: 45;
   right: max(22px, env(safe-area-inset-right));
   bottom: calc(env(safe-area-inset-bottom) + 22px);
   display: grid;
-  width: 58px;
-  height: 58px;
-  border: 0;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.floating-actions > :is(button, a) {
+  pointer-events: auto;
+  width: var(--fab-size);
+  height: var(--fab-size);
   border-radius: 50%;
+}
+
+.music-fab {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: white;
+  background: linear-gradient(145deg, #e7a337, #ab5311);
+  border: 1px solid #fff1c9;
+  box-shadow: inset 0 0 0 3px #ffffff21, 0 6px 18px #88420040;
+  cursor: pointer;
+  transition: transform var(--transition-fast);
+}
+.music-fab svg { width: 74%; }
+.music-fab:hover { transform: translateY(-3px); }
+.music-fab:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
+.music-fab-error {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 0;
+  width: min(215px, 60vw);
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--color-ink);
+  color: white;
+  font-size: 13px;
+}
+
+.whatsapp-fab {
+  position: relative;
+  display: grid;
+  border: 0;
   background: #25d366;
   box-shadow: 0 12px 30px rgba(37, 211, 102, 0.28);
   place-items: center;

@@ -125,6 +125,7 @@ export const TRANSLATIONS = {
       namePlaceholder: 'Your full name', phonePlaceholder: 'Your phone number', purposePlaceholder: 'Reason for your appointment', descriptionPlaceholder: 'Briefly describe what you would like to discuss',
       submit: 'Submit', sending: 'Sending…', requiredError: 'Please complete every field.', phoneError: 'Enter a valid phone number.', sendError: 'Unable to send your request right now. Please try again later.', success: 'Your appointment request has been submitted. Our team will contact you soon.',
     },
+    music: { play: 'Play Divine music', pause: 'Pause Divine music', error: 'Could not play Divine. Tap to retry.' },
     whatsapp: { label: 'Chat with Brahmam Foundation on WhatsApp', community: 'JOIN OUR WHATSAPP COMMUNITY' },
     photos: {
       kicker: 'Moments along the path', title: 'Photo', titleEmphasis: 'gallery.', description: 'Explore moments from the Brahmam Foundation journey through spiritual practice, learning and service.',
@@ -276,6 +277,7 @@ export const TRANSLATIONS = {
       namePlaceholder: 'உங்கள் முழுப் பெயர்', phonePlaceholder: 'உங்கள் தொலைபேசி எண்', purposePlaceholder: 'சந்திப்பிற்கான காரணம்', descriptionPlaceholder: 'நீங்கள் பேச விரும்புவதைச் சுருக்கமாக எழுதுங்கள்',
       submit: 'சமர்ப்பிக்கவும்', sending: 'அனுப்பப்படுகிறது…', requiredError: 'அனைத்துப் புலங்களையும் நிரப்புங்கள்.', phoneError: 'சரியான தொலைபேசி எண்ணை உள்ளிடுங்கள்.', sendError: 'உங்கள் கோரிக்கையை தற்போது அனுப்ப முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயலவும்.', success: 'உங்கள் சந்திப்புக் கோரிக்கை சமர்ப்பிக்கப்பட்டது. எங்கள் குழு விரைவில் உங்களைத் தொடர்புகொள்ளும்.',
     },
+    music: { play: 'தெய்வீக இசையை இயக்கவும்', pause: 'தெய்வீக இசையை இடைநிறுத்தவும்', error: 'இசையை இயக்க முடியவில்லை. மீண்டும் தட்டவும்.' },
     whatsapp: { label: 'பிரம்மம் அறக்கட்டளையுடன் வாட்ஸ்அப்பில் உரையாடவும்', community: 'எங்கள் WhatsApp சமூகத்தில் இணையுங்கள்' },
     photos: {
       kicker: 'பாதையின் தருணங்கள்', title: 'புகைப்படக்', titleEmphasis: 'காட்சியகம்', description: 'ஆன்மீகப் பயிற்சி, கற்றல் மற்றும் சேவையின் வழியே பிரம்மம் அறக்கட்டளையின் பயணத் தருணங்களைக் காணுங்கள்.',
