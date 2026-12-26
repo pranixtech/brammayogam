@@ -31,7 +31,7 @@ test('class invites use the English Join template with only five body parameters
   const link = message.meeting_url
   assert.deepEqual(payload.template.components, [{
     type: 'body',
-    parameters: ['Meena Kumar', 'Online Meditation', '02-04-2027', '7:05 PM IST', link]
+    parameters: ['Meena Kumar', 'Online Meditation', '02/Apr/2027', '7:05 PM IST', link]
       .map(text => ({ type: 'text', text })),
   }])
 })

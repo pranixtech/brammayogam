@@ -1,3 +1,4 @@
+import { formatIndiaDate } from '../../utils/indiaTime'
 import { useLanguage } from '../../i18n/useLanguage'
 import { formatPaymentAmount } from '../../utils/paymentAmount'
 import './RegistrationPrice.css'
@@ -32,7 +33,7 @@ export function RegistrationPrice({ price, disabled, showTerms = true }) {
         : international && !local?.payable
           ? <small>{ta ? 'இந்தத் தொகையை உள்ளூர் நாணயத்தில் செலுத்த இயலாது. இந்திய ரூபாயில் செலுத்தலாம்.' : 'Local currency checkout is unavailable for this fee. You can pay in INR.'}</small>
           : null}
-      {localLabel && <small>{ta ? 'மாற்று விகிதம்' : 'Exchange rate'} · ₹1 = {quote.rate} {local.currency} · {quote.date}</small>}
+      {localLabel && <small>{ta ? 'மாற்று விகிதம்' : 'Exchange rate'} · ₹1 = {quote.rate} {local.currency} · {formatIndiaDate(quote.date)}</small>}
     </div>
   )
 }

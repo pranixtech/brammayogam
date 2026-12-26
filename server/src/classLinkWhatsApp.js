@@ -1,3 +1,4 @@
+import { formatIndiaDate } from './indiaDate.js'
 import { cleanMeetingUrl } from './meetingUrl.js'
 import crypto from 'node:crypto'
 import { config } from './config.js'
@@ -22,7 +23,7 @@ export function classLinkPayload(message) {
   const time = `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? 'PM' : 'AM'} IST`
   const link = cleanMeetingUrl(message.meeting_url)
   if (!link || link.length > 1024) throw new Error('Invalid meeting URL.')
-  const fields = [message.attendee, message.title, message.class_date.split('-').reverse().join('-'), time, link]
+  const fields = [message.attendee, message.title, formatIndiaDate(message.class_date), time, link]
   const components = [
     { type: 'body', parameters: fields.map(value => ({ type: 'text', text: value.replace(/\s+/g, ' ').trim() })) },
   ]

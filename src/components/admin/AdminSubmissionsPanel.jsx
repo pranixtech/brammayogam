@@ -1,3 +1,4 @@
+import DateInput from './DateInput'
 import { ClassLinkAction, ClassLinkDialog, WhatsAppIcon } from './ClassLinkDialog'
 import { useEffect, useState } from 'react'
 import { getCountryName } from '../../data/countries'
@@ -298,11 +299,11 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
         </label>
         <label>
           <span>From date (IST)</span>
-          <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setPage(1); setIsLoading(true) }} />
+          <DateInput type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setPage(1); setIsLoading(true) }} />
         </label>
         <label>
           <span>To date (IST)</span>
-          <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1); setIsLoading(true) }} />
+          <DateInput type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1); setIsLoading(true) }} />
         </label>
         {(search || classId || paymentStatus || dateFrom || dateTo || sortBy !== 'createdAt' || sortDirection !== 'desc') && <button className="admin-registration-filters__clear" type="button" onClick={clearFilters}>Clear filters</button>}
       </div>

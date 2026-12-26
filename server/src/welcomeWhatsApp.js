@@ -1,3 +1,4 @@
+import { formatIndiaDate } from './indiaDate.js'
 import { config } from './config.js'
 import { pool } from './db.js'
 
@@ -17,14 +18,7 @@ function displayedPhone(value) {
 }
 
 function registrationDate(value) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Not provided'
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date)
+  return formatIndiaDate(value, 'Not provided')
 }
 
 function welcomeWhatsAppIsConfigured() {

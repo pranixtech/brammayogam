@@ -1,6 +1,6 @@
 export const privacyPolicy = {
   title: 'Privacy Policy',
-  updated: '7 November 2026',
+  updated: '07/Nov/2026',
   intro: [
     'Brahmam Foundation ("we", "our", "us", or the "Foundation") is committed to protecting the privacy and personal information of individuals who visit our website, participate in our programs, attend meditation classes, register for spiritual activities, or interact with our services.',
     'Our Foundation aims to support the physical, mental, and spiritual well-being of individuals through meditation, yoga, spiritual education, and other related activities.',
@@ -70,7 +70,7 @@ export const privacyPolicy = {
 
 export const termsAndConditions = {
   title: 'Terms & Conditions',
-  updated: '24 December 2026',
+  updated: '24/Dec/2026',
   intro: [
     'Welcome to Brahmam Foundation. These Terms & Conditions govern your access to and use of our website, online platforms, spiritual programs, meditation classes, video content and other services offered by Brahmam Foundation.',
     'By accessing our website, registering for our programs, or purchasing any of our services, you agree to comply with these Terms & Conditions. If you do not agree with any part of these terms, please refrain from using our website or services.',
@@ -94,7 +94,7 @@ export const termsAndConditions = {
 
 export const refundPolicy = {
   title: 'Refund & Cancellation Policy',
-  updated: '7 November 2026',
+  updated: '07/Nov/2026',
   intro: [
     'Thank you for choosing Brahmam Foundation and purchasing our spiritual video content and online programs.',
     'At Brahmam Foundation, we provide digital spiritual content, meditation programs, online classes, and spiritual learning resources. Since these products and services may be made available immediately after successful payment, we request that you carefully read and understand our Refund and Cancellation Policy before making a purchase.',

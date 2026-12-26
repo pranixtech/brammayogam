@@ -1,3 +1,4 @@
+import { formatIndiaDate } from './indiaDate.js'
 import { config } from './config.js'
 import { pool } from './db.js'
 
@@ -12,14 +13,7 @@ function templateText(value, fallback = '—') {
 }
 
 function formatDate(value) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'To be announced'
-  return new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date)
+  return formatIndiaDate(value, 'To be announced')
 }
 
 function formatAmount(value, currency = 'INR') {

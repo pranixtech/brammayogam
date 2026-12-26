@@ -1,0 +1,28 @@
+.date-input {
+  display: grid;
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+.date-input .date-input__display {
+  position: absolute;
+  inset: 4px 32px 4px 5px;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  pointer-events: none;
+  background: white;
+  color: #203832;
+  font: 400 14px var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+.date-input input:has(+ .date-input__display) {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.date-input input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 1;
+}

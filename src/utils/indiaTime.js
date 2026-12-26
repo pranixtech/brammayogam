@@ -1,27 +1,19 @@
+import { formatIndiaDate as displayDate } from '../../server/src/indiaDate.js'
+
 const timeZone = 'Asia/Kolkata'
-
-function formatters(locale) {
-  const date = { timeZone, dateStyle: 'medium' }
-  return {
-    day: new Intl.DateTimeFormat(locale, date),
-    time: new Intl.DateTimeFormat(locale, { ...date, timeStyle: 'short', hour12: true }),
-  }
-}
-
-const english = formatters('en-IN')
-const tamil = formatters('ta-IN')
+const options = { timeZone, timeStyle: 'short', hour12: true }
+const english = new Intl.DateTimeFormat('en-IN', options)
+const tamil = new Intl.DateTimeFormat('ta-IN', options)
 
 export function formatIndiaTime(value, language = 'en') {
-  const date = new Date(value)
-  if (value == null || Number.isNaN(date.getTime())) return '—'
-  // Some browsers abbreviate Kolkata as GMT+5:30. Always show the same IST label.
-  return (language === 'ta' ? tamil : english).time.format(date) + ' IST'
+  const day = displayDate(value)
+  if (day === '—') return day
+  const time = (language === 'ta' ? tamil : english).format(new Date(value))
+  return `${day}, ${time} IST`
 }
 
-export function formatIndiaDate(value, language = 'en') {
-  const date = new Date(value)
-  if (value == null || Number.isNaN(date.getTime())) return '—'
-  return (language === 'ta' ? tamil : english).day.format(date)
+export function formatIndiaDate(value) {
+  return displayDate(value)
 }
 
 // datetime-local has no zone. Convert both directions without the administrator's device offset.

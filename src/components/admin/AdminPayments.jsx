@@ -1,3 +1,4 @@
+import DateInput from './DateInput'
 import { useEffect, useState } from 'react'
 import { getCountryName } from '../../data/countries'
 import { request } from '../../services/apiClient'
@@ -118,8 +119,8 @@ export function AdminPayments() {
             </select>
           </label>
         ))}
-        <label>From date (IST)<input type="date" value={query.dateFrom} max={query.dateTo || undefined} onChange={e => update({ dateFrom: e.target.value })} /></label>
-        <label>To date (IST)<input type="date" value={query.dateTo} min={query.dateFrom || undefined} onChange={e => update({ dateTo: e.target.value })} /></label>
+        <label>From date (IST)<DateInput type="date" value={query.dateFrom} max={query.dateTo || undefined} onChange={e => update({ dateFrom: e.target.value })} /></label>
+        <label>To date (IST)<DateInput type="date" value={query.dateTo} min={query.dateFrom || undefined} onChange={e => update({ dateTo: e.target.value })} /></label>
         <label>Sort by
           <select value={query.sortBy} onChange={e => update({ sortBy: e.target.value })}>
             <option value="createdAt">Date</option><option value="name">Name</option>

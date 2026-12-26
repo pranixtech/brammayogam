@@ -1,6 +1,7 @@
+import DateInput from './DateInput'
 import { useEffect, useRef, useState } from 'react'
 import { getClassLinkBatch, previewClassLinks, sendClassLinks } from '../../services/submissionsApi'
-import { formatIndiaTime } from '../../utils/indiaTime'
+import { formatIndiaDate, formatIndiaTime } from '../../utils/indiaTime'
 import '../../styles/class-links.css'
 
 export function WhatsAppIcon() {
@@ -147,7 +148,7 @@ export function ClassLinkDialog({ scope, onClose }) {
           {!data.configured && <p role="alert">WhatsApp Cloud API is not configured.</p>}
           {!review ? (
             <fieldset disabled={busy}>
-              <label>Class date<input type="date" name="date" required value={details.date} onChange={change} /></label>
+              <label>Class date<DateInput type="date" name="date" required value={details.date} onChange={change} /></label>
               <label>Start time (IST)<input type="time" name="time" required value={details.time} onChange={change} /></label>
               <label className="class-link-url">Joining link
                 <input type="url" name="link" placeholder="Paste a Zoom or Google Meet link" required
@@ -161,7 +162,7 @@ export function ClassLinkDialog({ scope, onClose }) {
                 Hello {first.name},<br /><br />
                 Here are the details for your registered class with Brahmam Foundation.<br /><br />
                 Class: {data.title}<br />
-                Date: {review.date.split('-').reverse().join('-')}<br />
+                Date: {formatIndiaDate(review.date)}<br />
                 Time: {new Date(`2000-01-01T${review.time}:00Z`).toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })} IST<br />
                 Joining link: <a href={review.link} target="_blank" rel="noreferrer">{review.link}</a><br /><br />
                 Tap Join or use the link above 10 minutes before the class begins.

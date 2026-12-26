@@ -1,3 +1,4 @@
+import DateInput from './DateInput'
 import { uploadRecording } from '../../services/recordingUpload'
 import { useEffect, useRef, useState } from 'react'
 import { request } from '../../services/apiClient'
@@ -98,7 +99,7 @@ function AccessSettings({ offer, now, busy, update, onCopy }) {
             <small>Use the same category name to group classes. The code works only for this class.</small>
           </label>
           <label className="recordings-field">Code expires (IST)
-            <input type="datetime-local" required name="expiresAt" min={indiaTimeInput(now + 60000)} defaultValue={indiaTimeInput(offer?.expiresAt)} />
+            <DateInput type="datetime-local" required name="expiresAt" min={indiaTimeInput(now + 60000)} defaultValue={indiaTimeInput(offer?.expiresAt)} />
           </label>
           <p>Viewers enter this class code for each new session to see its price. Each payment unlocks one session. Purchased videos remain accessible until deleted, even after the code expires.</p>
           <button className="admin-button admin-button--primary" type="submit">{offer ? 'Save settings' : 'Generate code'}</button>
