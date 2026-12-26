@@ -30,9 +30,6 @@ async function preview(client, filters, registrationId, details) {
     FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL`, [classId])
   if (!course) invalid('This class is no longer available.', 404)
   const savedLink = cleanMeetingUrl(course.meeting_url) || ''
-  if (details && details.link !== savedLink) {
-    invalid('The class link changed. Reopen this dialog to review the link from Upcoming Classes.', 409)
-  }
   if (registrationId) values.push(registrationId)
   const { rows } = await client.query(`
     SELECT r.*, a.whatsapp_number, m.id AS last_id, m.status AS last_status, m.recipient AS last_phone,
@@ -55,10 +52,9 @@ async function preview(client, filters, registrationId, details) {
     }
     return { id: row.id, name: row.full_name, phone, reason, previous: row.last_status, attempt: row.last_id }
   })
-  const snapshot = { classId, title: course.title, recipients, details }
+  const snapshot = { classId, title: course.title, recipients, details, savedLink }
   return {
     ...snapshot,
-    savedLink,
     defaults: { date: course.recent?.date || '', time: course.recent?.time || '', link: savedLink },
     fingerprint: crypto.createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
     configured: classMessagingReady(),
@@ -71,9 +67,10 @@ export function registerClassLinkRoutes(router, registrationFilters) {
     const unavailable = () => res.status(404).send('This class link is unavailable or expired. Please contact Brahmam Foundation.')
     if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(req.params.token)) return unavailable()
     const { rows: [course] } = await pool.query(`
-      SELECT c.meeting_url FROM class_link_messages m
+      SELECT CASE WHEN m.use_invite_url THEN m.meeting_url ELSE c.meeting_url END AS meeting_url
+      FROM class_link_messages m
       JOIN class_registrations r ON r.id = m.registration_id AND r.class_id = m.class_id
-      JOIN upcoming_classes c ON c.id = m.class_id
+      JOIN upcoming_classes c ON c.id = m.class_id AND c.deleted_at IS NULL
       WHERE m.join_token = $1 AND r.payment_status IN ('APPROVED', 'VERIFIED')
         AND ((m.class_date::date + m.class_time::time) AT TIME ZONE 'Asia/Kolkata') + INTERVAL '24 hours' > NOW()`,
     [req.params.token])
@@ -105,10 +102,10 @@ export function registerClassLinkRoutes(router, registrationFilters) {
       if (!ready.length) invalid('No eligible registrations to send.', 409)
       const batchId = crypto.randomUUID()
       await client.query(`INSERT INTO class_link_messages
-        (batch_id, registration_id, class_id, recipient, attendee, title, class_date, class_time, meeting_url, requested_by, join_token)
-        SELECT $1, id, $2, phone, name, $3, $4, $5, $6, $7, gen_random_uuid()
+        (batch_id, registration_id, class_id, recipient, attendee, title, class_date, class_time, meeting_url, requested_by, join_token, use_invite_url)
+        SELECT $1, id, $2, phone, name, $3, $4, $5, $6, $7, gen_random_uuid(), $9
         FROM jsonb_to_recordset($8::jsonb) AS selected(id bigint, phone text, name text)`,
-      [batchId, scope.classId, result.title, checked.date, checked.time, checked.link, req.admin.username, JSON.stringify(ready)])
+      [batchId, scope.classId, result.title, checked.date, checked.time, checked.link, req.admin.username, JSON.stringify(ready), checked.link !== result.savedLink])
       await client.query('COMMIT')
       res.status(202).json({ batchId, count: ready.length })
     } catch (error) {

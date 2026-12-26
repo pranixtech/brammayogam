@@ -571,6 +571,7 @@ export async function initializeDatabase() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     ALTER TABLE class_link_messages ADD COLUMN IF NOT EXISTS join_token UUID;
+    ALTER TABLE class_link_messages ADD COLUMN IF NOT EXISTS use_invite_url BOOLEAN NOT NULL DEFAULT FALSE;
     CREATE UNIQUE INDEX IF NOT EXISTS class_link_join_token_idx ON class_link_messages (join_token)
       WHERE join_token IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS class_link_active_idx ON class_link_messages (registration_id)

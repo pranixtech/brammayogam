@@ -149,13 +149,15 @@ export function ClassLinkDialog({ scope, onClose }) {
             <fieldset disabled={busy}>
               <label>Class date<input type="date" name="date" required value={details.date} onChange={change} /></label>
               <label>Start time (IST)<input type="time" name="time" required value={details.time} onChange={change} /></label>
-              <label className="class-link-url">Joining link from Upcoming Classes
-                <input readOnly type="url" name="link" placeholder="No meeting link saved" value={details.link} />
+              <label className="class-link-url">Joining link
+                <input type="url" name="link" placeholder="Paste a Zoom or Google Meet link" required
+                  maxLength={1024} value={details.link} onChange={change} />
               </label>
             </fieldset>
           ) : ready.length ? (
             <div className="class-link-preview">
               <small>English preview · {ready.length > 1 ? 'First recipient' : '1 recipient'}</small>
+              <p>Meeting destination · <a href={review.link} target="_blank" rel="noreferrer">{review.link}</a></p>
               <article>
                 Hello {first.name},<br /><br />
                 Here are the details for your registered class with Brahmam Foundation.<br /><br />
@@ -170,16 +172,17 @@ export function ClassLinkDialog({ scope, onClose }) {
           ) : <p>No new messages to send. Check the skipped registrations above.</p>}
           <p className="class-link-note">
             Template · brahmam_class_join (English)<br />
-            {data.savedLink
-              ? 'Each recipient gets a personal link and Join button. Both open the latest meeting link and expire 24 hours after class starts.'
-              : 'Save a Zoom or Google Meet link in Upcoming Classes, then reopen this invitation.'}
+            {data.savedLink && (review || details).link === data.savedLink
+              ? 'Join uses the latest link from Upcoming Classes.'
+              : 'The link you enter applies only to this invitation. Upcoming Classes stays unchanged.'}
+            {' '}Personal links expire 24 hours after class starts.
           </p>
         </form>
       )}
       {error && <p role="alert">{error}</p>}
       <footer>
         <button type="button" disabled={busy} onClick={review && !batch ? edit : onClose}>{review && !batch ? 'Edit details' : 'Close'}</button>
-        {data && !batch && <button className="class-link-send" form="class-link-form" type="submit" disabled={busy || !ready.length || !data.configured || !data.savedLink}>
+        {data && !batch && <button className="class-link-send" form="class-link-form" type="submit" disabled={busy || !ready.length || !data.configured}>
           <WhatsAppIcon />{busy ? 'Please wait…' : review ? `Send ${ready.length} message${ready.length === 1 ? '' : 's'}` : 'Preview message'}
         </button>}
       </footer>

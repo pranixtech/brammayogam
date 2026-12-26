@@ -69,3 +69,5 @@ body:has(.class-link-dialog[open]) { overflow: hidden; }
   .class-link-dialog footer, .class-link-dialog header { gap: 8px; padding: 14px; }
   .class-link-dialog footer button { padding-inline: 10px; }
 }
+
+.class-link-preview > p { overflow-wrap: anywhere; }
