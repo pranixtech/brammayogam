@@ -435,3 +435,15 @@ body:has(.class-benefits-dialog[open]) { overflow: hidden; }
   .admin-feedback__message { grid-column: 1; }
   .admin-feedback__form > .admin-button--primary { width: 100%; }
 }
+
+.admin-payments { min-width: 0; }
+.admin-payments__tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--color-line); border-radius: 10px; background: #fffdf8; width: fit-content; }
+.admin-payments__tabs button { flex: 1 0 auto; padding: 12px 16px; border: 0; border-radius: 7px; background: transparent; color: var(--color-muted); font: 600 14px var(--font-body); cursor: pointer; }
+.admin-payments__tabs button[aria-pressed="true"] { background: var(--color-ink); color: white; }
+.admin-payments .admin-payments__filters { margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.admin-payments__filters label { min-width: 0; }
+.admin-payments__count { margin: 20px 0 12px; color: var(--color-muted); font-size: 13px; }
+@media (max-width: 480px) {
+  .admin-payments__tabs { width: 100%; }
+  .admin-payments__tabs button { flex-shrink: 1; padding-inline: 8px; }
+}

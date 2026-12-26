@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { editableValue } from '../../i18n/localizedContent'
 import { getCountryName } from '../../data/countries'
-import { formatPaymentAmount } from '../../utils/paymentAmount'
 import {
   createDeekshaProgram,
   deleteDeekshaProgram,
@@ -227,7 +226,7 @@ export function AdminDeekshaManager() {
         {isLoading ? <p className="admin-empty-state">Loading submissions…</p> : submissions.length ? (
           <div className="admin-deeksha-table-wrap">
             <table className="admin-deeksha-table">
-              <thead><tr><th>ID / Date</th><th>Name</th><th>Contact</th><th>Location</th><th>Selected Deeksha</th><th>Payment</th><th>Message</th></tr></thead>
+              <thead><tr><th>ID / Date</th><th>Name</th><th>Contact</th><th>Location</th><th>Selected Deeksha</th><th>Status</th><th>Message</th></tr></thead>
               <tbody>{submissions.map((submission) => (
                 <tr key={submission.id}>
                   <td data-label="ID / Date"><div><strong>#{submission.id}</strong><small>{formatIndiaTime(submission.createdAt)}</small></div></td>
@@ -235,7 +234,7 @@ export function AdminDeekshaManager() {
                   <td data-label="Contact"><div>{submission.email && <a href={`mailto:${submission.email}`}>{submission.email}</a>}<a href={`tel:${submission.phone.replace(/[^\d+]/g, '')}`}>{submission.phone}</a></div></td>
                   <td data-label="Location"><div>{submission.city || '—'}<small>{getCountryName(submission.country)}</small></div></td>
                   <td data-label="Selected Deeksha"><div><ul>{submission.selectedPrograms.map((program) => <li key={`${submission.id}-${program.id}`}>{program.title}</li>)}</ul></div></td>
-                  <td data-label="Payment"><div><strong>{formatPaymentAmount(submission.feeAmount, submission.currency)}</strong><small>{submission.paymentMethod || '—'} · {submission.paymentStatus || 'Legacy submission'}</small>{submission.razorpayPaymentId && <small>Payment: {submission.razorpayPaymentId}</small>}{submission.razorpayOrderId && <small>Order: {submission.razorpayOrderId}</small>}{submission.paymentVerifiedAt && <small>Verified {formatIndiaTime(submission.paymentVerifiedAt)} by {submission.paymentVerifiedBy}</small>}{submission.paymentMethod === 'RAZORPAY' && <small>WhatsApp: {submission.whatsappConfirmationStatus || 'Pending'}</small>}{submission.whatsappConfirmationError && <small>{submission.whatsappConfirmationError}</small>}{submission.nonRefundable && <small>Non-refundable</small>}</div></td>
+                  <td data-label="Status"><div>{submission.paymentStatus || 'Legacy submission'}</div></td>
                   <td data-label="Message"><div>{submission.message || '—'}</div></td>
                 </tr>
               ))}</tbody>

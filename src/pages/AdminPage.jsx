@@ -1,3 +1,4 @@
+import { AdminPayments } from '../components/admin/AdminPayments'
 import { useEffect, useRef, useState } from 'react'
 import { AdminVideoManager } from '../components/admin/AdminVideoManager'
 import { AdminTranslationsEditor } from '../components/admin/AdminTranslationsEditor'
@@ -62,6 +63,7 @@ const MANAGER_TABS = [
   { id: 'entry-popup', label: 'Class Banner & Popup', group: 'Content', icon: '▤' },
   { id: 'activities', label: 'Upcoming Activities', group: 'Content', icon: '◷' },
   { id: 'contributions', label: 'Annathanam', group: 'Service', icon: '♡' },
+  { id: 'payments', label: 'Payments', group: 'Payments', icon: '▤' },
   { id: 'donations', label: 'Donations', group: 'Payments', icon: '₹' },
   { id: 'bank-details', label: 'Bank Details', group: 'Payments', icon: '▣' },
   { id: 'classes', label: 'Upcoming Classes', group: 'Programs', icon: '◇' },
@@ -522,6 +524,7 @@ function AdminDashboard({ admin, onLogout }) {
         {activeManager === 'entry-popup' && <AdminEntryPopupManager />}
         {activeManager === 'activities' && <AdminActivitiesManager />}
         {activeManager === 'contributions' && <AdminContributionsManager />}
+        {activeManager === 'payments' && <AdminPayments />}
         {activeManager === 'donations' && <AdminDonationsManager />}
         {activeManager === 'bank-details' && <AdminBankDetailsManager />}
         {activeManager === 'classes' && <AdminClassesManager />}

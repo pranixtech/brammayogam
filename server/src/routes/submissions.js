@@ -1,3 +1,4 @@
+import { paymentHistory } from '../paymentHistory.js'
 import { registerClassLinkRoutes } from './classLinks.js'
 import crypto from 'node:crypto'
 import { spawn } from 'node:child_process'
@@ -704,6 +705,13 @@ function registrationFilters(query) {
 }
 
 registerClassLinkRoutes(router, registrationFilters)
+
+router.get('/admin/payments', authenticateAdmin, async (req, res) => {
+  const { page, dateFrom, dateTo } = req.query
+  const result = await paymentHistory(req.query, pageFromQuery(page),
+    validDateFilter(String(dateFrom ?? '')), validDateFilter(String(dateTo ?? '')))
+  res.set('Cache-Control', 'no-store').json(result)
+})
 
 router.get('/admin/registrations', authenticateAdmin, async (request, response, next) => {
   const page = pageFromQuery(request.query.page)

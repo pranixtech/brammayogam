@@ -1,7 +1,6 @@
 import { ClassLinkAction, ClassLinkDialog, WhatsAppIcon } from './ClassLinkDialog'
 import { useEffect, useState } from 'react'
 import { getCountryName } from '../../data/countries'
-import { formatPaymentAmount } from '../../utils/paymentAmount'
 import {
   approveRegistration,
   deleteAdminRegistration,
@@ -13,7 +12,7 @@ import { formatIndiaTime } from '../../utils/indiaTime'
 
 const PANEL = {
   title: 'Online class registrations',
-  description: 'Search registrations, approve new entries, and review earlier payment proofs.',
+  description: 'Approve registrations and review payment proofs here. Open Payments for transaction history.',
   empty: 'No online class registrations match these filters.',
 }
 
@@ -352,7 +351,6 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                   <button type="button" onClick={() => changeSort('classTitle')}>Class <span>{sortIndicator('classTitle')}</span></button>
                 </th>
                 <th>Location</th>
-                <th>Fee / payment</th>
                 <th>Proof</th>
                 <th><button type="button" onClick={() => changeSort('paymentStatus')}>Status <span>{sortIndicator('paymentStatus')}</span></button></th>
                 <th><button type="button" onClick={() => changeSort('createdAt')}>Submitted <span>{sortIndicator('createdAt')}</span></button></th>
@@ -368,13 +366,6 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                   <td>{item.email && <a href={`mailto:${item.email}`}>{item.email}</a>}<a href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}>{item.phone}</a>{item.attendeePhone && item.attendeePhone !== item.phone && <small>Attendee: {item.attendeePhone}</small>}</td>
                   <td>{item.classTitle || 'General enquiry'}</td>
                   <td>{item.city || '—'}<small>{getCountryName(item.country)}</small></td>
-                  <td>
-                    {item.paymentMethod || 'No payment collected'}
-                    {item.feeAmount != null && <small>Fee: {formatPaymentAmount(item.feeAmount, item.currency)}</small>}
-                    {item.nonRefundable && <small>Non-refundable</small>}
-                    {item.razorpayPaymentId && <small>Payment: {item.razorpayPaymentId}</small>}
-                    {item.razorpayOrderId && <small>Order: {item.razorpayOrderId}</small>}
-                  </td>
                   <td>{item.hasPaymentScreenshot ? <a href={`/api/admin/registrations/${encodeURIComponent(item.id)}/payment-screenshot`} target="_blank" rel="noreferrer">View proof</a> : '—'}</td>
                   <td>
                     <span className={`admin-payment-status admin-payment-status--${(item.paymentStatus || 'none').toLowerCase()}`}>

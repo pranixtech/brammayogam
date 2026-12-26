@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react'
+import { getCountryName } from '../../data/countries'
+import { request } from '../../services/apiClient'
+import { formatIndiaTime } from '../../utils/indiaTime'
+import { formatPaymentAmount } from '../../utils/paymentAmount'
+
+const initial = { page: 1, search: '', program: '', status: '', method: '', currency: '', country: '',
+  dateFrom: '', dateTo: '', sortBy: 'createdAt', direction: 'desc' }
+const sources = { classes: 'Class registrations', deeksha: 'Deeksha' }
+const labels = { NONE: 'No method', REGISTERED: 'Received', LEGACY: 'Legacy submission', CREATED: 'Order created' }
+const display = value => labels[value] || value
+
+function PaymentRow({ item, programLabel }) {
+  return (
+    <tr>
+      <td data-label="ID / Date"><div>
+        <strong>{item.submission_id ? '#' + item.submission_id : 'Order only'}</strong>
+        {formatIndiaTime(item.created_at)}
+      </div></td>
+      <td data-label="Name / Contact"><div>
+        <strong>{item.full_name}</strong>
+        {item.user_id && <small>Account #{item.user_id}</small>}
+        {item.payer_name && item.payer_name !== item.full_name && <small>Paid by {item.payer_name}</small>}
+        {item.email && <a href={'mailto:' + item.email}>{item.email}</a>}
+        <a href={'tel:' + item.phone.replace(/[^\d+]/g, '')}>{item.phone}</a>
+        {item.attendee_phone && item.attendee_phone !== item.phone && <small>Attendee {item.attendee_phone}</small>}
+        <small>{[item.city, getCountryName(item.country)].filter(Boolean).join(', ')}</small>
+      </div></td>
+      <td data-label={programLabel}><div>{item.programs.map(p => p.title).join(', ')}</div></td>
+      <td data-label="Amount"><div>
+        <strong>{formatPaymentAmount(item.fee_amount, item.currency)}</strong>
+        {display(item.method)}
+        {item.non_refundable && <small>Non-refundable</small>}
+      </div></td>
+      <td data-label="Status"><div>
+        <span className={'admin-payment-status admin-payment-status--' + item.status.toLowerCase()}>{display(item.status)}</span>
+        {item.payment_verified_at && <small>Verified {formatIndiaTime(item.payment_verified_at)} {item.payment_verified_by}</small>}
+        {item.whatsapp_confirmation_status && item.whatsapp_confirmation_status !== 'NOT_REQUESTED' &&
+          <small>WhatsApp · {item.whatsapp_confirmation_status}</small>}
+        {item.whatsapp_confirmation_error && <small>{item.whatsapp_confirmation_error}</small>}
+      </div></td>
+      <td data-label="Transaction"><div>
+        {item.razorpay_payment_id && <div>Payment · {item.razorpay_payment_id}</div>}
+        {item.razorpay_order_id && <div>Order · {item.razorpay_order_id}</div>}
+        {item.has_proof && <a href={`/api/admin/registrations/${item.submission_id}/payment-screenshot`} target="_blank" rel="noreferrer">View proof</a>}
+        {!item.razorpay_payment_id && !item.razorpay_order_id && !item.has_proof && '—'}
+      </div></td>
+    </tr>
+  )
+}
+
+export function AdminPayments() {
+  const [kind, setKind] = useState('classes')
+  const [queries, setQueries] = useState({ classes: initial, deeksha: initial })
+  const [results, setResults] = useState({})
+  const query = queries[kind]
+  const data = results[kind]
+  const loading = data?.query !== query
+  const programLabel = kind === 'classes' ? 'Class' : 'Deeksha'
+  const pages = data ? Math.ceil(data.total / data.pageSize) : 0
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const payload = await request('/api/admin/payments?' + new URLSearchParams({ kind, ...query }), { signal: controller.signal })
+        if (!controller.signal.aborted) setResults(prev => ({ ...prev, [kind]: { ...payload, query } }))
+      } catch (err) {
+        if (!controller.signal.aborted) setResults(prev => ({ ...prev, [kind]: { ...prev[kind], error: err.message, query } }))
+      }
+    }, query.search ? 250 : 0)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [kind, query])
+
+  function update(changes) {
+    setQueries(prev => ({ ...prev, [kind]: { ...query, page: 1, ...changes } }))
+  }
+
+  return (
+    <section className="admin-payments" aria-label="Payment history">
+      <div className="admin-payments__tabs" role="group" aria-label="Payment type">
+        {Object.entries(sources).map(([key, title]) => (
+          <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{title}</button>
+        ))}
+      </div>
+      <div className="admin-registration-filters admin-payments__filters">
+        <label>Search payments
+          <input type="search" placeholder="ID, name, phone, email or order" maxLength={120} value={query.search} onChange={e => update({ search: e.target.value })} />
+        </label>
+        <label>{programLabel}
+          <select value={query.program} onChange={e => update({ program: e.target.value })}>
+            <option value="">All {kind === 'classes' ? 'classes' : 'programs'}</option>
+            {data?.programs?.map(p => <option key={p.id} value={p.id}>{p.title}{p.id !== 'general' && ' (#' + p.id + ')'}</option>)}
+          </select>
+        </label>
+        {[
+          ['status', 'Status', data?.statuses], ['method', 'Payment method', data?.methods],
+          ['currency', 'Currency', data?.currencies], ['country', 'Country', data?.countries],
+        ].map(([field, title, options]) => (
+          <label key={field}>{title}
+            <select value={query[field]} onChange={e => update({ [field]: e.target.value })}>
+              <option value="">All</option>
+              {options?.map(value => <option key={value} value={value}>{field === 'country' ? getCountryName(value) : display(value)}</option>)}
+            </select>
+          </label>
+        ))}
+        <label>From date (IST)<input type="date" value={query.dateFrom} max={query.dateTo || undefined} onChange={e => update({ dateFrom: e.target.value })} /></label>
+        <label>To date (IST)<input type="date" value={query.dateTo} min={query.dateFrom || undefined} onChange={e => update({ dateTo: e.target.value })} /></label>
+        <label>Sort by
+          <select value={query.sortBy} onChange={e => update({ sortBy: e.target.value })}>
+            <option value="createdAt">Date</option><option value="name">Name</option>
+            <option value="program">{programLabel}</option><option value="amount">Amount</option><option value="status">Status</option>
+          </select>
+        </label>
+        <label>Order
+          <select value={query.direction} onChange={e => update({ direction: e.target.value })}>
+            <option value="desc">Descending</option><option value="asc">Ascending</option>
+          </select>
+        </label>
+        <button className="admin-registration-filters__clear" type="button" onClick={() => update(initial)}>Clear filters</button>
+      </div>
+      {loading ? <p role="status" className="admin-empty-state">Loading payment history…</p> : data.error ? (
+        <p role="alert" className="admin-message admin-message--error">{data.error} <button type="button" onClick={() => update(query)}>Retry</button></p>
+      ) : (
+        <>
+          <p className="admin-payments__count" role="status">{data.total} records · Includes unpaid orders and registrations</p>
+          {data.items.length ? (
+            <div className="admin-deeksha-table-wrap">
+              <table className="admin-deeksha-table" aria-label={sources[kind] + ' payment history'}>
+                <thead><tr><th>ID / Date (IST)</th><th>Name / Contact</th><th>{programLabel}</th><th>Amount</th><th>Status</th><th>Transaction</th></tr></thead>
+                <tbody>{data.items.map(item => <PaymentRow key={item.submission_id || item.razorpay_order_id} item={item} programLabel={programLabel} />)}</tbody>
+              </table>
+            </div>
+          ) : <p className="admin-empty-state">No records match these filters.</p>}
+          {pages > 1 && <nav className="admin-submissions__pagination" aria-label="Payment history pages">
+            <button type="button" disabled={query.page === 1} onClick={() => update({ page: query.page - 1 })}>Previous</button>
+            <span>Page {query.page} of {pages}</span>
+            <button type="button" disabled={query.page >= pages} onClick={() => update({ page: query.page + 1 })}>Next</button>
+          </nav>}
+        </>
+      )}
+    </section>
+  )
+}
