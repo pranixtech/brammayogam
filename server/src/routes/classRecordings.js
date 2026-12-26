@@ -16,7 +16,7 @@ import { authenticateUser } from '../middleware/authenticateUser.js'
 import { deleteRecording } from '../recordingCleanup.js'
 import { hasFastStart, hasHls, mediaDirectory } from '../recordingMedia.js'
 import {
-  activeRecording, canCheckout, confirmRecordingPayment, coversVideo, hasCode, startRecordingPayment,
+  activeRecording, canCheckout, confirmRecordingPayment, coversVideo, hasCode, sessionGrant, startRecordingPayment,
 } from '../recordingPayments.js'
 import { feeFromSubunits } from '../registrationCurrency.js'
 
@@ -153,8 +153,8 @@ const videoFields = `v.id AS "recordingId", v.title AS "recordingTitle", v.delet
   CASE WHEN v.cover_file_name IS NOT NULL THEN '/api/class-recordings/' || v.id || '/cover' END AS "coverUrl"`
 const videoJoins = `FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
   LEFT JOIN recording_offers o ON o.class_id = c.id`
-const paid = `EXISTS (SELECT 1 FROM recording_orders p WHERE ${coversVideo}
-  AND p.user_id = $1 AND p.paid_at IS NOT NULL)`
+const entitled = `(${sessionGrant} OR EXISTS (SELECT 1 FROM recording_orders p WHERE ${coversVideo}
+  AND p.user_id = $1 AND p.paid_at IS NOT NULL))`
 const free = `(${hasCode} AND v.price_inr = 0)`
 
 // Never disclose prices or distinguish paid and free offers in the catalog.
@@ -163,7 +163,7 @@ router.get('/class-recordings/catalog', async (req, res) => {
     `SELECT ${classFields}, COALESCE(o.category, '') AS category,
             CASE WHEN c.deleted_at IS NULL THEN '/uploads/' || c.file_name END AS poster,
             ${videoFields}, o.expires_at AS "expiresAt", COALESCE(o.expires_at > clock_timestamp(), false) AS available,
-            ${paid} AS purchased, v.price_inr IS NOT NULL AS configured
+            ${entitled} AS purchased, v.price_inr IS NOT NULL AS configured
      ${videoJoins} WHERE ${activeRecording}
      ORDER BY v.created_at DESC, v.id DESC`, [req.user.id],
   )
@@ -195,13 +195,13 @@ router.get('/class-recordings', async (req, res) => {
   if (!purchase && (!classId || !recordingId)) return res.status(403).json({ message: 'Choose a session.' })
   const { rows } = await pool.query(
     `SELECT ${classFields}, ${videoFields}, v.file_name, v.created_at AS "createdAt", o.expires_at AS "expiresAt",
-            ${paid} AS purchased, COALESCE(${free}, false) AS unlocked, v.price_inr AS "priceInr",
+            ${entitled} AS purchased, COALESCE(${free}, false) AS unlocked, v.price_inr AS "priceInr",
             (SELECT country FROM user_accounts WHERE id = $1) AS country,
             (SELECT p.order_id FROM recording_orders p WHERE p.user_id = $1 AND p.recording_id = v.id
              ORDER BY p.created_at DESC LIMIT 1) AS "orderId"
      ${videoJoins}
      WHERE ${activeRecording} AND (
-       ($3::text IS NULL AND c.id::text = $4 AND v.id::text = $5 AND (${canCheckout} OR ${free} OR ${paid}))
+       ($3::text IS NULL AND c.id::text = $4 AND v.id::text = $5 AND (${canCheckout} OR ${free} OR ${entitled}))
        OR EXISTS (SELECT 1 FROM recording_orders p WHERE p.order_id = $3 AND p.user_id = $1
                   AND p.paid_at IS NOT NULL AND ${coversVideo})
      ) ORDER BY v.created_at DESC, v.id DESC`,
@@ -249,7 +249,7 @@ async function stream(req, res, row) {
 // Revalidate each playlist, segment and range, including after code expiry or deletion.
 router.get(['/class-recordings/:recordingId/video', '/class-recordings/:recordingId/hls/:asset'], async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT v.file_name ${videoJoins} WHERE v.id = $3 AND ${activeRecording} AND (${paid} OR ${free})`,
+    `SELECT v.file_name ${videoJoins} WHERE v.id = $3 AND ${activeRecording} AND (${entitled} OR ${free})`,
     [req.user.id, accessId(req, req.params.recordingId), req.params.recordingId],
   )
   return stream(req, res, rows[0])

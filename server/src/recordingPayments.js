@@ -14,7 +14,8 @@ export const coversVideo = 'p.class_id = v.class_id AND (p.recording_id = v.id O
 // $2 is the signed-in user's grant for this recording only. Recheck the live
 // class offer so code rotation or expiry also invalidates existing grants.
 export const hasCode = 'o.access_id = $2::uuid AND o.expires_at > clock_timestamp()'
-export const canCheckout = `(v.price_inr > 0 AND ${hasCode})`
+export const sessionGrant = 'EXISTS (SELECT 1 FROM recording_access_grants g WHERE g.recording_id = v.id AND g.user_id = $1)'
+export const canCheckout = `(v.price_inr > 0 AND ${hasCode} AND NOT ${sessionGrant})`
 
 // Both signed webhooks and authenticated checkout recovery use the original order amount.
 // Never depend on the current price or code to record money that was already captured.
@@ -106,7 +107,7 @@ export async function startRecordingPayment(userId, accessId, body) {
     const { rowCount } = await db.query(
       `SELECT 1 FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
        LEFT JOIN recording_offers o ON o.class_id = c.id
-       WHERE v.id = $1 AND ${activeRecording} AND ${canCheckout}`, [recordingId, accessId],
+       WHERE v.id = $3 AND ${activeRecording} AND ${canCheckout}`, [userId, accessId, recordingId],
     )
     if (!rowCount) reject('Class access changed. Enter the current class code.', 403)
     await db.query('COMMIT')

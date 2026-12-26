@@ -409,6 +409,13 @@ export async function initializeDatabase() {
       file_name TEXT NOT NULL UNIQUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS recording_access_grants (
+      recording_id BIGINT NOT NULL REFERENCES class_recordings(id) ON DELETE CASCADE,
+      user_id BIGINT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      granted_by TEXT NOT NULL,
+      PRIMARY KEY (recording_id, user_id)
+    );
     CREATE INDEX IF NOT EXISTS class_recordings_class_idx ON class_recordings (class_id, created_at DESC);
     ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS cover_file_name TEXT;
     ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS price_inr INTEGER CHECK (price_inr >= 0);
@@ -746,6 +753,34 @@ export async function initializeDatabase() {
     CREATE UNIQUE INDEX IF NOT EXISTS admin_credentials_username_lower_idx
       ON admin_credentials (lower(username));
   `)
+
+  // Scope this support adjustment to an existing Google account and the unique
+  // session shown on the catalog screen. Never create or modify a payment.
+  if (Date.now() < Date.parse('2027-01-01T17:54:00+05:30')) {
+    const grant = await pool.query(`
+      WITH recipient AS (
+        SELECT id FROM user_accounts
+        WHERE firebase_uid IS NOT NULL AND NOT is_blocked
+          AND created_at < TIMESTAMPTZ '2026-12-26 13:10:00+05:30'
+          AND encode(sha256(convert_to('recording-support-20261226:' || lower(trim(email)), 'UTF8')), 'hex')
+              = '1248916ef89ff61d5d07e1ee10af7819f33c7fda548f2f25e807c49c8db550f6'
+      ), session_match AS (
+        SELECT v.id FROM class_recordings v JOIN upcoming_classes c ON c.id = v.class_id
+        WHERE lower(regexp_replace(trim(c.title), '[[:space:]]+', ' ', 'g')) = '3 days class'
+          AND lower(regexp_replace(trim(v.title), '[[:space:]]+', ' ', 'g')) = 'day one class 22/12/2026'
+          AND v.delete_at >= TIMESTAMPTZ '2027-01-01 17:53:00+05:30'
+          AND v.delete_at < TIMESTAMPTZ '2027-01-01 17:54:00+05:30'
+          AND v.delete_at > NOW()
+      )
+      INSERT INTO recording_access_grants (recording_id, user_id, granted_by)
+      SELECT s.id, r.id, 'support-20261226-day-one'
+      FROM session_match s CROSS JOIN recipient r
+      WHERE (SELECT count(*) FROM session_match) = 1 AND (SELECT count(*) FROM recipient) = 1
+        AND NOT EXISTS (SELECT 1 FROM recording_access_grants WHERE granted_by = 'support-20261226-day-one')
+      ON CONFLICT DO NOTHING
+    `)
+    if (grant.rowCount) console.log('Applied single-session recording support adjustment')
+  }
 
   await pool.query(
     `INSERT INTO homepage_spiritual_image (id, description)
