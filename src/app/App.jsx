@@ -1,3 +1,4 @@
+import { StaffPage } from '../pages/StaffPage'
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from '../components/layout/Footer'
@@ -49,7 +50,7 @@ export default function App() {
   const { hash, pathname } = useLocation()
   const { language, t } = useLanguage()
   const page = pathname.replace(/\/+$/, '') || '/'
-  const isAdminPage = page === '/admin'
+  const isAdminPage = page === '/admin' || page === '/staff'
   const [featured, setFeatured] = useState(null)
 
   useEffect(() => {
@@ -66,7 +67,8 @@ export default function App() {
   }, [isAdminPage])
 
   useEffect(() => {
-    if (isAdminPage) document.title = 'Admin | Brahmam Foundation'
+    if (pathname.startsWith('/staff')) document.title = 'Staff | Brahmam Foundation'
+    else if (isAdminPage) document.title = 'Admin | Brahmam Foundation'
     else if (pathname === '/') document.title = language === 'ta' ? 'பிரம்மம் அறக்கட்டளை | அகப்பயணப் பாதை' : 'Brahmam Foundation | The Inward Path'
     else if (LEGAL_PAGE_TITLES[pathname]) document.title = `${LEGAL_PAGE_TITLES[pathname]} | Brahmam Foundation`
     else if (AUTH_PAGE_TITLES[pathname]) document.title = `${AUTH_PAGE_TITLES[pathname]} | Brahmam Foundation`
@@ -107,6 +109,7 @@ export default function App() {
           <Route path="/privacy-policy" element={<LegalPage policy={privacyPolicy} />} />
           <Route path="/terms-and-conditions" element={<LegalPage policy={termsAndConditions} />} />
           <Route path="/refund-and-cancellation-policy" element={<LegalPage policy={refundPolicy} />} />
+          <Route path="/staff" element={<StaffPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

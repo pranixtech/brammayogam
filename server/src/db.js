@@ -416,6 +416,35 @@ export async function initializeDatabase() {
       granted_by TEXT NOT NULL,
       PRIMARY KEY (recording_id, user_id)
     );
+    CREATE TABLE IF NOT EXISTS staff_accounts (
+      id BIGSERIAL PRIMARY KEY,
+      username TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      version INTEGER NOT NULL DEFAULT 1,
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS staff_receipts (
+      id BIGSERIAL PRIMARY KEY,
+      staff_id BIGINT NOT NULL REFERENCES staff_accounts(id),
+      kind TEXT NOT NULL CHECK (kind IN ('class','deeksha','recording')),
+      item_id BIGINT NOT NULL,
+      title TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      email TEXT NOT NULL,
+      user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      amount NUMERIC(10,2) NOT NULL,
+      method TEXT NOT NULL,
+      reference TEXT UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS staff_receipts_recent_idx ON staff_receipts(staff_id, id DESC);
+    ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS staff_receipt_id BIGINT REFERENCES staff_receipts(id);
+    ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS staff_receipt_id BIGINT REFERENCES staff_receipts(id);
+    ALTER TABLE recording_access_grants ADD COLUMN IF NOT EXISTS staff_receipt_id BIGINT REFERENCES staff_receipts(id);
     CREATE INDEX IF NOT EXISTS class_recordings_class_idx ON class_recordings (class_id, created_at DESC);
     ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS cover_file_name TEXT;
     ALTER TABLE class_recordings ADD COLUMN IF NOT EXISTS price_inr INTEGER CHECK (price_inr >= 0);

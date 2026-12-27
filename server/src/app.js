@@ -1,3 +1,4 @@
+import { staffRouter } from './routes/staff.js'
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -234,6 +235,7 @@ export async function createApp() {
   app.use('/uploads/registration-payments', (_request, response) => response.status(404).end())
   // Private class recordings live in a dot directory on the persistent uploads volume.
   app.use('/uploads', express.static(config.uploadDirectory, { dotfiles: 'deny', immutable: true, maxAge: '30d', fallthrough: false }))
+  app.use('/api', staffRouter)
   app.use('/api', classRecordingsRouter)
   app.use('/api', activitiesRouter)
   app.use('/api', adminUsersRouter)

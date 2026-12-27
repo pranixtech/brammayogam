@@ -328,9 +328,9 @@ export async function registrationPaymentFields(request) {
   }
 }
 
-export async function hasCompletedClassPayment({ userId, email, phone, classId, fullName, attendeeRelation }) {
+export async function hasCompletedClassPayment({ userId, email, phone, classId, fullName, attendeeRelation }, db = pool) {
   const phoneDigits = String(phone ?? '').replace(/\D/g, '')
-  const { rows } = await pool.query(
+  const { rows } = await db.query(
     `SELECT id
        FROM class_registrations
       WHERE class_id = $1
@@ -730,7 +730,7 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
     const offsetParameter = values.length + 2
     const [items, count, classes] = await Promise.all([
       pool.query(
-        `SELECT id, user_id AS "userId", full_name AS "fullName", payer_name AS "payerName",
+        `SELECT id, staff_receipt_id AS "staffReceiptId", user_id AS "userId", full_name AS "fullName", payer_name AS "payerName",
           attendee_relation AS "attendeeRelation", attendee_phone AS "attendeePhone", email, phone, city, country, message,
           class_id AS "classId", class_title AS "classTitle", fee_amount AS "feeAmount", currency,
           non_refundable AS "nonRefundable", payment_method AS "paymentMethod",

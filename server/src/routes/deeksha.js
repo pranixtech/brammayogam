@@ -501,7 +501,7 @@ router.get('/admin/deeksha-submissions', authenticateAdmin, async (request, resp
   }
   try {
     const { rows } = await pool.query(
-      `SELECT id, user_id AS "userId", full_name AS "fullName", email, phone, city, country, message,
+      `SELECT id, staff_receipt_id AS "staffReceiptId", user_id AS "userId", full_name AS "fullName", email, phone, city, country, message,
         selected_programs AS "selectedPrograms", fee_amount::double precision AS "feeAmount",
         non_refundable AS "nonRefundable", amount_paise AS "amountPaise", currency,
         payment_method AS "paymentMethod", payment_status AS "paymentStatus",

@@ -1,3 +1,4 @@
+import { StaffManager } from './StaffPage'
 import { AdminPayments } from '../components/admin/AdminPayments'
 import { useEffect, useRef, useState } from 'react'
 import { AdminVideoManager } from '../components/admin/AdminVideoManager'
@@ -69,6 +70,7 @@ const MANAGER_TABS = [
   { id: 'classes', label: 'Upcoming Classes', group: 'Programs', icon: '◇' },
   { id: 'class-recordings', label: 'Class Recordings', group: 'Programs', icon: '▶' },
   { id: 'registrations', label: 'Registrations', group: 'Programs', icon: '✓' },
+  { id: 'staff', label: 'Staff', group: 'Accounts', icon: '♧' },
   { id: 'users', label: 'User', group: 'Accounts', icon: '♙' },
   { id: 'deeksha', label: 'Deeksha', group: 'Programs', icon: 'ॐ' },
   { id: 'feedback', label: 'Feedback', group: 'Community', icon: '♬' },
@@ -531,6 +533,7 @@ function AdminDashboard({ admin, onLogout }) {
         {activeManager === 'class-recordings' && <AdminClassRecordings />}
 
         {activeManager === 'registrations' && <AdminSubmissionsPanel kind="registrations" focusRegistrationId={focusedRegistrationId} key={focusedRegistrationId || 'registrations'} />}
+        {activeManager === 'staff' && <StaffManager />}
         {activeManager === 'users' && <AdminUsersManager />}
         {activeManager === 'deeksha' && <AdminDeekshaManager />}
         {activeManager === 'feedback' && <AdminFeedbackManager />}

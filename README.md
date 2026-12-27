@@ -222,3 +222,11 @@ The `server/` directory contains the Express API, PostgreSQL initialization, adm
 - Page sections use semantic HTML and accessible labels.
 - `App.jsx` defines the homepage and standalone content, gallery, registration and feedback routes.
 - Primary navigation links scroll to the corresponding page sections.
+
+### Staff-assisted registration
+
+In Admin → Staff, create a unique username and password for each trusted operator. A password reset or disabling the account invalidates existing staff sessions. Staff use /staff and cannot sign in to Admin with those credentials.
+
+Select one priced class, Deeksha program or recording per payment. Use an exact registered email or BY customer ID for account access. Guests can register for classes and Deeksha using their name and WhatsApp number. Guest records do not create or authenticate a customer account. Recordings require a Google-linked account and retain their original deletion deadline.
+
+Staff must verify receipt of the full INR fee and customer consent before confirming. Cash, UPI and bank transfers are recorded manually. UPI and bank transfers require a unique transaction reference. Confirmation gives immediate access without creating a Razorpay order. Staff see their own latest 100 receipts. Admin sees the latest 100 across staff, plus class and Deeksha entries under Payments. No message is automatically sent.

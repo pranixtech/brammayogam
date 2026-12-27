@@ -17,11 +17,12 @@ function historySql(classes) {
   return `
     SELECT id::text AS submission_id, ${columns}, COALESCE(NULLIF(payment_status, ''), 'LEGACY') AS status,
       COALESCE(NULLIF(payment_method, ''), 'NONE') AS method, payment_verified_by, payment_verified_at,
-      whatsapp_confirmation_status, whatsapp_confirmation_error,
+      whatsapp_confirmation_status, whatsapp_confirmation_error, staff_receipt_id,
+      (SELECT r.reference FROM staff_receipts r WHERE r.id = staff_receipt_id) AS staff_reference,
       ${classes ? "payment_screenshot_file_name <> ''" : 'false'} AS has_proof
     FROM ${submissions}
     UNION ALL
-    SELECT NULL, ${columns}, status, 'RAZORPAY', NULL, verified_at, NULL, NULL, false
+    SELECT NULL, ${columns}, status, 'RAZORPAY', NULL, verified_at, NULL, NULL, NULL, NULL, false
     FROM ${orders} o WHERE o.${link} IS NULL AND NOT EXISTS (
       SELECT 1 FROM ${submissions} s WHERE s.razorpay_order_id = o.razorpay_order_id
     )`
@@ -47,7 +48,7 @@ export async function paymentHistory(query, page, dateFrom, dateTo) {
   if (dateTo) filters.push(`created_at < ((${bind(dateTo)}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')`)
   if (/^#\d+$/.test(search)) filters.push('submission_id = ' + bind(search.slice(1)))
   else if (search) filters.push(`concat_ws(' ', submission_id, full_name, payer_name, attendee_phone, email, phone,
-    city, country, programs::text, method, status, razorpay_order_id, razorpay_payment_id) ILIKE ${bind('%' + search + '%')}`)
+    city, country, programs::text, method, status, payment_verified_by, staff_reference, razorpay_order_id, razorpay_payment_id) ILIKE ${bind('%' + search + '%')}`)
 
   // Classify the whole transaction once, even when it covers several programs.
   const activePrograms = kind === 'classes'

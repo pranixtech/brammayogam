@@ -42,10 +42,11 @@ function PaymentRow({ item, programLabel }) {
         {item.whatsapp_confirmation_error && <small>{item.whatsapp_confirmation_error}</small>}
       </div></td>
       <td data-label="Transaction"><div>
+        {item.staff_receipt_id && <div>Staff receipt #{item.staff_receipt_id}{item.staff_reference && <small>{item.staff_reference}</small>}</div>}
         {item.razorpay_payment_id && <div>Payment · {item.razorpay_payment_id}</div>}
         {item.razorpay_order_id && <div>Order · {item.razorpay_order_id}</div>}
         {item.has_proof && <a href={`/api/admin/registrations/${item.submission_id}/payment-screenshot`} target="_blank" rel="noreferrer">View proof</a>}
-        {!item.razorpay_payment_id && !item.razorpay_order_id && !item.has_proof && '—'}
+        {!item.razorpay_payment_id && !item.razorpay_order_id && !item.has_proof && !item.staff_receipt_id && '—'}
       </div></td>
     </tr>
   )

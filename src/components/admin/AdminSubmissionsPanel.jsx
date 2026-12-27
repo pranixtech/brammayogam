@@ -362,7 +362,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
               {!isLoading && items.map((item) => (
                 <tr className={String(item.id) === notificationTargetId ? 'is-notification-target' : undefined} id={`admin-registration-${item.id}`} key={item.id}>
                   <td>#{item.id}</td>
-                  <td><strong>{item.fullName}</strong>{item.attendeeRelation && item.attendeeRelation !== 'SELF' && <small>{item.attendeeRelation.charAt(0) + item.attendeeRelation.slice(1).toLowerCase()} · Paid by {item.payerName || 'Account holder'}</small>}{item.userId && <small>Account #{item.userId}</small>}{item.message && <small title={item.message}>{item.message}</small>}</td>
+                  <td><strong>{item.fullName}</strong>{item.staffReceiptId && <small>Added by {item.paymentVerifiedBy} · Receipt #{item.staffReceiptId}</small>}{item.attendeeRelation && item.attendeeRelation !== 'SELF' && <small>{item.attendeeRelation.charAt(0) + item.attendeeRelation.slice(1).toLowerCase()} · Paid by {item.payerName || 'Account holder'}</small>}{item.userId && <small>Account #{item.userId}</small>}{item.message && <small title={item.message}>{item.message}</small>}</td>
                   <td><ClassLinkAction item={item} onOpen={() => setLinkScope({ registrationId: item.id, filters: { classId: item.classId } })} /></td>
                   <td>{item.email && <a href={`mailto:${item.email}`}>{item.email}</a>}<a href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}>{item.phone}</a>{item.attendeePhone && item.attendeePhone !== item.phone && <small>Attendee: {item.attendeePhone}</small>}</td>
                   <td>{item.classTitle || 'General enquiry'}</td>
@@ -385,7 +385,7 @@ export function AdminSubmissionsPanel({ kind, focusRegistrationId = '' }) {
                         <button className="admin-registration-table__verify" type="button" disabled={verifyingId === item.id} onClick={() => verifyPayment(item)}>
                           {verifyingId === item.id ? 'Verifying…' : 'Verify'}
                         </button>
-                      ) : ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) && item.paymentMethod !== 'RAZORPAY' ? (
+                      ) : ['VERIFIED', 'APPROVED'].includes(item.paymentStatus) && !item.staffReceiptId && item.paymentMethod !== 'RAZORPAY' ? (
                         <button className="admin-registration-table__undo" type="button" onClick={() => openUndo(item)}>{item.paymentStatus === 'APPROVED' ? 'Undo approval' : 'Undo verify'}</button>
                       ) : null}
                       <button className="admin-registration-table__delete" type="button" onClick={() => openDelete(item)}>Delete</button>

@@ -1,0 +1,256 @@
+import { useEffect, useState } from 'react'
+import { request } from '../services/apiClient'
+import { getCountryOptions } from '../data/countries'
+import { formatIndiaTime } from '../utils/indiaTime'
+import '../styles/staff.css'
+
+const types = { class: 'Class', deeksha: 'Deeksha', recording: 'Recording' }
+const countries = getCountryOptions('en')
+const send = (path, body, method = 'POST') => request('/api/' + path, {
+  method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+})
+
+function Receipts({ admin = false, refresh }) {
+  const [rows, setRows] = useState([])
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    request(admin ? '/api/admin/staff/receipts' : '/api/staff/receipts', { signal: controller.signal })
+      .then(setRows).catch(err => { if (!controller.signal.aborted) setError(err.message) })
+    return () => controller.abort()
+  }, [admin, refresh])
+  return (
+    <section className="staff-box">
+      <h2>{admin ? 'Staff receipts' : 'My receipts'}</h2>
+      <small>Latest 100 payments · INR</small>
+      {error && <p role="alert">{error}</p>}
+      {!rows.length && !error && <p>No receipts yet.</p>}
+      {rows.map(row => <div className="staff-row" key={row.id}>
+        <div><strong>#{row.id} · {row.name}</strong><small>{row.phone} · {types[row.kind]} · {row.title}</small>
+          <small>Added by {row.username} · {formatIndiaTime(row.createdAt)}</small></div>
+        <div><strong>₹{row.amount}</strong><small>{row.method.replace('_', ' ')} {row.reference}</small></div>
+      </div>)}
+    </section>
+  )
+}
+
+export function StaffManager() {
+  const [accounts, setAccounts] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    request('/api/admin/staff').then(data => setAccounts(data.accounts)).catch(err => setError(err.message))
+  }, [])
+
+  async function save(data, id, form) {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const saved = await send(id ? 'admin/staff/' + id : 'admin/staff', data, id ? 'PATCH' : 'POST')
+      setAccounts(list => [saved, ...list.filter(row => row.id !== saved.id)])
+      form?.reset()
+      setNotice(saved.username + (id ? ' updated.' : ' created.'))
+    } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+
+  function submit(event, id) {
+    event.preventDefault()
+    const form = event.currentTarget
+    save(Object.fromEntries(new FormData(form)), id, form)
+  }
+
+  return (
+    <div className="staff-ui">
+      <section className="staff-box">
+        <h2>Create staff login</h2>
+        <p>Staff can confirm offline payments and grant access immediately. Share the <a href="/staff" target="_blank" rel="noreferrer">staff login</a> only with trusted team members.</p>
+        <form className="staff-grid" onSubmit={event => submit(event)}>
+          <label>Username<input name="username" minLength={3} maxLength={50} autoComplete="off" required /></label>
+          <label>Password · 12+ characters<input name="password" type="password" minLength={12} maxLength={256} autoComplete="new-password" required /></label>
+          <button disabled={busy}>Create staff</button>
+        </form>
+        {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        {accounts.map(account => <div key={account.id} className="staff-row">
+          <div><strong>{account.username}</strong><small>{account.enabled ? 'Active' : 'Disabled'}</small></div>
+          <details><summary>Reset password</summary>
+            <form onSubmit={event => submit(event, account.id)}>
+              <label>New password<input type="password" name="password" required autoComplete="new-password" minLength={12} maxLength={256} /></label>
+              <button disabled={busy}>Save password</button>
+            </form>
+          </details>
+          <button className="staff-secondary" disabled={busy} onClick={() => save({ enabled: !account.enabled }, account.id)}>
+            {account.enabled ? 'Disable' : 'Enable'}
+          </button>
+        </div>)}
+      </section>
+      <Receipts admin />
+    </div>
+  )
+}
+
+function Registration({ programs, onComplete, onExpired }) {
+  const [kind, setKind] = useState('class')
+  const [itemId, setItemId] = useState('')
+  const [member, setMember] = useState(false)
+  const [lookup, setLookup] = useState('')
+  const [customer, setCustomer] = useState(null)
+  const [method, setMethod] = useState('CASH')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [review, setReview] = useState(null)
+  const item = programs[kind].find(entry => entry.id === itemId)
+  const linked = member || kind === 'recording'
+
+  async function run(action) {
+    setBusy(true)
+    setError('')
+    try { await action() } catch (err) {
+      if (err.status === 401) onExpired()
+      else setError(err.message)
+    } finally { setBusy(false) }
+  }
+
+  function prepare(event) {
+    event.preventDefault()
+    if (!item || (linked && !customer) || busy) return
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    setReview({ ...values, kind, itemId, title: item.title, amount: item.amount, method,
+      ...(linked ? { lookup, userId: customer.id, name: customer.name } : {}) })
+    setError('')
+  }
+
+  return (
+    <section className="staff-box">
+      <h2>{review ? 'Confirm payment & access' : 'Register a customer'}</h2>
+      <form hidden={!!review} onSubmit={prepare}>
+        <fieldset disabled={busy}>
+          <div className="staff-grid">
+            <label>Registration type
+              <select value={kind} onChange={e => { setKind(e.target.value); setItemId(''); setError('') }}>
+                {Object.entries(types).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <label>{types[kind]}
+              <select required value={itemId} onChange={e => setItemId(e.target.value)}>
+                <option value="">{programs[kind].length ? 'Select…' : 'No priced items available'}</option>
+                {programs[kind].map(row => <option key={row.id} value={row.id}>{row.title} · ₹{row.amount} · #{row.id}</option>)}
+              </select>
+            </label>
+          </div>
+          {item && <p className="staff-fee">Amount due · ₹{item.amount} {item.deleteAt && <small>Viewing ends {formatIndiaTime(item.deleteAt)}</small>}</p>}
+          {kind !== 'recording' && <label>Customer type
+            <select value={member ? 'member' : 'guest'} onChange={e => { setMember(e.target.value === 'member'); setCustomer(null) }}>
+              <option value="guest">Guest · no account</option><option value="member">Registered customer</option>
+            </select>
+          </label>}
+          {linked ? <>
+            <label>Registered email or customer ID
+              <input required value={lookup} maxLength={320} onChange={e => { setLookup(e.target.value); setCustomer(null); setError('') }} />
+            </label>
+            <button type="button" className="staff-secondary" disabled={!lookup.trim()}
+              onClick={() => run(async () => setCustomer(await send('staff/customer', { lookup })))}>Check account</button>
+            {customer && <p role="status">{customer.name}</p>}
+            {kind === 'recording' && !customer?.linked && <small>Recordings require an account linked to Google.</small>}
+          </> : <div className="staff-grid">
+            <label>Customer name<input name="name" required maxLength={120} /></label>
+            <label>Email (optional)<input type="email" name="email" maxLength={320} /></label>
+          </div>}
+          <div className="staff-grid">
+            {linked && customer?.hasPhone ? <p>Using the registered WhatsApp number.</p>
+              : <label>WhatsApp number<input type="tel" name="phone" required maxLength={22} placeholder="+91…" /></label>}
+            <label>City (optional)<input name="city" maxLength={100} /></label>
+            <label>Country<select name="country" defaultValue="IN">{countries.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
+            <label>Payment received by<select value={method} onChange={e => setMethod(e.target.value)}>
+              <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank transfer</option>
+            </select></label>
+            {method !== 'CASH' && <label>Transaction reference<input name="reference" required minLength={4} maxLength={80} /></label>}
+          </div>
+          <button disabled={!item || (linked && !customer) || (kind === 'recording' && !customer?.linked)}>Review registration</button>
+        </fieldset>
+      </form>
+      {review && <form onSubmit={event => {
+        event.preventDefault()
+        if (!busy) run(async () => onComplete(await send('staff/registrations', { ...review, confirmed: true })))
+      }}>
+        <p><strong>{review.name}</strong><small>{linked ? lookup : review.phone}</small></p>
+        <p>{types[kind]} · {review.title} · #{itemId}</p>
+        <p className="staff-fee">₹{review.amount} · {method.replace('_', ' ')} {review.reference}</p>
+        <label className="staff-check"><input type="checkbox" required />I received the full amount and have the customer’s consent to register them.</label>
+        <div className="staff-row">
+          <button type="button" disabled={busy} className="staff-secondary" onClick={() => { setReview(null); setError('') }}>Edit</button>
+          <button disabled={busy}>{busy ? 'Saving…' : 'Confirm & register'}</button>
+        </div>
+      </form>}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  )
+}
+
+export function StaffPage() {
+  const [staff, setStaff] = useState(null)
+  const [programs, setPrograms] = useState(null)
+  const [receipt, setReceipt] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(true)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    request('/api/staff/session', { signal: controller.signal }).then(setStaff)
+      .catch(err => { if (err.status !== 401 && !controller.signal.aborted) setError(err.message) })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false) })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!staff) return
+    const controller = new AbortController()
+    request('/api/staff/programs', { signal: controller.signal }).then(setPrograms)
+      .catch(err => { if (!controller.signal.aborted) setError(err.message) })
+    return () => controller.abort()
+  }, [staff])
+
+  function clear() {
+    setStaff(null)
+    setPrograms(null)
+    setReceipt(null)
+    setError('')
+  }
+
+  async function authenticate(event) {
+    event.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      if (staff) {
+        await send('staff/logout', {})
+        clear()
+      } else setStaff(await send('staff/login', Object.fromEntries(new FormData(event.currentTarget))))
+    } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="staff-page staff-ui">
+      <header>
+        <div><small>Brahmam Foundation</small><h1>Staff {staff ? 'desk' : 'login'}</h1></div>
+        {staff && <div><strong>{staff.username}</strong> <button disabled={busy} onClick={authenticate}>Sign out</button></div>}
+      </header>
+      {error && <p role="alert">{error}</p>}
+      {!staff ? <form className="staff-box staff-login" onSubmit={authenticate}>
+        <label>Username<input name="username" required autoComplete="username" autoCapitalize="none" /></label>
+        <label>Password<input name="password" type="password" required autoComplete="current-password" /></label>
+        <button disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
+      </form> : <>
+        {receipt ? <section className="staff-box" role="status">
+          <h2>Registration complete · #{receipt.id}</h2>
+          <p>{receipt.name} · {receipt.title}</p>
+          {receipt.meetingUrl && <p>Share this meeting link with the customer <a href={receipt.meetingUrl} target="_blank" rel="noreferrer">{receipt.meetingUrl}</a></p>}
+          <button onClick={() => setReceipt(null)}>Register another customer</button>
+        </section> : programs && <Registration programs={programs} onComplete={setReceipt} onExpired={clear} />}
+        <Receipts refresh={receipt?.id} />
+      </>}
+    </div>
+  )
+}
