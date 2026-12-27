@@ -24,7 +24,13 @@ export function SpiritualImageSection() {
     }
     load()
     const unsubscribe = subscribeToSpiritualImage(load)
-    return () => { controller.abort(); unsubscribe() }
+    const refresh = () => { if (!document.hidden) load() }
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      controller.abort()
+      unsubscribe()
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [])
 
   return slides.length ? <SlideShow key={slides.map(item => item.id).join('-')} slides={slides} /> : null
@@ -34,28 +40,34 @@ function SlideShow({ slides }) {
   const { language } = useLanguage()
   const tamil = language === 'ta'
   const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [visible, setVisible] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [visible, setVisible] = useState(() => !('IntersectionObserver' in window))
   const section = useRef(null)
   const touch = useRef(null)
   const slide = slides[index]
   const count = slides.length
 
   useEffect(() => {
-    if (count < 2) return
+    if (count < 2 || !('IntersectionObserver' in window)) return
     const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
     observer.observe(section.current)
     return () => observer.disconnect()
   }, [count])
 
   useEffect(() => {
+    if (!visible || count < 2) return
+    // Warm the next image while the current description is on screen.
+    const next = new Image()
+    next.src = slides[(index + 1) % count].image
+  }, [count, visible, slides, index])
+
+  useEffect(() => {
     if (!visible || paused || count < 2) return
-    const timer = setInterval(() => setIndex(i => (i + 1) % count), 12000)
-    return () => clearInterval(timer)
-  }, [count, visible, paused])
+    const timer = setTimeout(() => setIndex((index + 1) % count), 7000)
+    return () => clearTimeout(timer)
+  }, [count, visible, paused, index])
 
   function move(step) {
-    setPaused(true)
     setIndex(i => (i + step + count) % count)
   }
 
