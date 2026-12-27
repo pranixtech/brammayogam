@@ -59,8 +59,13 @@ async function saveSlide(request, response, next, legacy = false) {
   if (!adding && ![1, 2, 3].includes(id)) return response.sendStatus(404)
   const file = request.file
   if ((legacy || adding) && !file) return response.status(400).json({ message: 'Choose a JPG, PNG or WebP image.' })
-  const translations = cleanTranslations(request.body?.translations, { description: { required: true, maxLength: 5000 } })
-  if (!legacy && (!translations || translations.en.description.length < 20 || translations.ta.description.length < 20)) {
+  const translations = cleanTranslations(request.body?.translations, {
+    title: { maxLength: 120 }, description: { required: true, maxLength: 5000 },
+  })
+  if (!legacy && !translations) {
+    return response.status(400).json({ message: 'Provide both descriptions. Enter titles in both languages (up to 120 characters each) or leave both blank.' })
+  }
+  if (!legacy && (translations.en.description.length < 20 || translations.ta.description.length < 20)) {
     return response.status(400).json({ message: 'Enter Tamil and English descriptions between 20 and 5,000 characters.' })
   }
   const fileName = file ? `${crypto.randomUUID()}.webp` : null

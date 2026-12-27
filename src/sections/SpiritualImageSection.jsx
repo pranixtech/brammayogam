@@ -1,3 +1,4 @@
+import { spiritualHeading } from '../utils/spiritualHeading'
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_AADHI_NATHAR_DESCRIPTION, DEFAULT_AADHI_NATHAR_DESCRIPTION_EN } from '../data/spiritualImage'
 import { localizedValue } from '../i18n/localizedContent'
@@ -45,6 +46,8 @@ function SlideShow({ slides }) {
   const section = useRef(null)
   const touch = useRef(null)
   const slide = slides[index]
+  const heading = spiritualHeading(slide)
+  const label = heading?.[language] || (tamil ? 'ஆன்மீகப் படம்' : 'Spiritual image')
   const count = slides.length
 
   useEffect(() => {
@@ -81,7 +84,7 @@ function SlideShow({ slides }) {
   }
 
   return (
-    <section ref={section} className="spiritual-image-section section-padding" aria-label={tamil ? 'ஆதி நாதர்' : 'Aadhi Nathar'}>
+    <section ref={section} className="spiritual-image-section section-padding" aria-label={label}>
       {count > 1 && <div className="spiritual-controls">
         <button type="button" onClick={() => move(-1)} aria-label={tamil ? 'முந்தைய படம்' : 'Previous slide'}>‹</button>
         <span>{index + 1} / {count}</span>
@@ -95,10 +98,10 @@ function SlideShow({ slides }) {
         onTouchStart={event => { touch.current = event.touches.length === 1 ? event.touches[0] : null }}
         onTouchEnd={swipe}>
         <div className="spiritual-image-section__inner" key={slide.id}>
-          <figure><img src={slide.image} alt={tamil ? 'ஆதி நாதர்' : 'Aadhi Nathar'} loading="lazy" /></figure>
+          <figure><img src={slide.image} alt={label} loading="lazy" /></figure>
           <article className="spiritual-image-section__content" lang={language}>
-            <p className="section-kicker">{tamil ? 'ஆதியான குரு' : 'The primordial Guru'}</p>
-            <h2>{tamil ? 'ஆதி நாதர்' : 'Aadhi Nathar'} <span>{tamil ? '(Aadhi Nathar)' : '(ஆதி நாதர்)'}</span></h2>
+            {heading?.kicker && <p className="section-kicker">{heading.kicker[language]}</p>}
+            {heading && <h2>{label} <span>({heading[tamil ? 'en' : 'ta']})</span></h2>}
             <p>{localizedValue(slide, 'description', language) || original.translations[language].description}</p>
           </article>
         </div>

@@ -17,8 +17,8 @@ function SlideEditor({ slide, busy, onSave, onRemove }) {
     const payload = new FormData()
     if (form.get('image')?.size) payload.append('image', form.get('image'))
     payload.append('translations', JSON.stringify({
-      en: { description: form.get('en') },
-      ta: { description: form.get('ta') },
+      en: { title: form.get('title-en'), description: form.get('en') },
+      ta: { title: form.get('title-ta'), description: form.get('ta') },
     }))
     onSave(payload)
   }
@@ -31,13 +31,23 @@ function SlideEditor({ slide, busy, onSave, onRemove }) {
       </div>
       <fieldset disabled={busy} className="spiritual-editor">
         <div className="spiritual-editor__image">
-          {(preview || slide) && <img src={preview || slide.image} alt="Aadhi Nathar preview" />}
+          {(preview || slide) && <img src={preview || slide.image} alt="Slide preview" />}
           <label>{slide ? 'Replace image (optional)' : 'Slide image'}
             <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required={!slide}
               onChange={event => setPreview(event.target.files[0] ? URL.createObjectURL(event.target.files[0]) : '')} />
             <small>JPG, PNG or WebP · up to 10 MB</small>
           </label>
         </div>
+        <div className="admin-i18n-grid">
+          {['en', 'ta'].map(lang => (
+            <label key={lang}>
+              <span>{lang === 'en' ? 'English title' : 'தமிழ் தலைப்பு'}</span>
+              <input name={`title-${lang}`} lang={lang} maxLength={120}
+                defaultValue={slide?.translations?.[lang]?.title || ''} />
+            </label>
+          ))}
+        </div>
+        <small>Enter both titles or leave both blank for automatic headings on Aadhi Nathar and Sri Aadhi Ammai slides.</small>
         <div className="admin-i18n-grid">
           {['en', 'ta'].map(lang => (
             <label key={lang}>
