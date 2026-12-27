@@ -325,3 +325,26 @@ body:has(.recording-dialog[open]) { overflow: hidden; }
 
 .recording-grant { overflow-wrap: anywhere; }
 .recording-grant [role="alert"] { color: #a33321; }
+.recording-viewers .recordings-field { margin-bottom: 6px; }
+.recording-viewer-results {
+  max-height: min(32dvh, 240px);
+  overflow-y: auto;
+  margin-top: 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+}
+.recording-viewer-results button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  background: white;
+  border: none;
+  color: var(--color-ink);
+  font: 14px var(--font-body);
+  cursor: pointer;
+}
+.recording-viewer-results button + button { border-top: 1px solid var(--color-line); }
+.recording-viewer-results button:is(:hover, :focus-visible) { background: #fff3df; outline-offset: -2px; }
+.recording-viewer-results span { color: var(--color-muted); font-size: 13px; }

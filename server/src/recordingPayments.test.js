@@ -164,6 +164,12 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
   assert.equal((await db.query('SELECT price_inr FROM class_recordings WHERE class_id = 2')).rows[0].price_inr, 9000)
   await t.test('a support grant is limited to one user and recording without issuing a payment', async () => {
     await db.query("UPDATE user_accounts SET email = 'one@example.com' WHERE id = 1")
+    const search = '/admin/class-recordings/viewers'
+    assert.equal((await request(search, first, { search: 'one' })).status, 401)
+    for (const term of ['On', 'ONE@exa']) {
+      const response = await request(search, admin, { search: term })
+      assert.deepEqual((await response.json()).viewers, [{ id: '1', name: 'One', email: 'one@example.com' }])
+    }
     const grant = course + '/sessions/1/grant'
     const body = { email: ' One@Example.com ', userId: '1' }
     assert.equal((await request(grant, first, body, 'PUT')).status, 401)

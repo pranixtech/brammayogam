@@ -194,9 +194,75 @@ function DeleteRecordingDialog({ course, video, busy, error, onCancel, onDelete 
   )
 }
 
+function ViewerSearch({ busy, onSelect }) {
+  const [query, setQuery] = useState('')
+  const [matches, setMatches] = useState(null)
+  const search = query.trim()
+
+  useEffect(() => {
+    if (!search) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const data = await request(base + '/viewers', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ search }), signal: controller.signal,
+        })
+        if (!controller.signal.aborted) setMatches({ search, viewers: data.viewers })
+      } catch (error) {
+        if (!controller.signal.aborted) setMatches({ search, error: error.message })
+      }
+    }, 250)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [search])
+
+  const current = matches?.search === search ? matches : null
+  const viewers = current?.viewers ?? []
+  return (
+    <div className="recording-viewers">
+      <label className="recordings-field">Registered viewer
+        <input type="search" placeholder="Search by name or email" maxLength={320} autoComplete="off"
+          disabled={busy} value={query} onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') event.preventDefault()
+            if (event.key === 'ArrowDown' && viewers.length) {
+              event.preventDefault()
+              event.currentTarget.closest('.recording-viewers').querySelector('button').focus()
+            }
+          }} />
+      </label>
+      <small role="status">
+        {!search ? 'Only active accounts linked to Google are listed.'
+          : !current ? 'Searching…' : current.error || (viewers.length
+            ? 'Select a viewer to review access.' : 'No matching viewer. Check the spelling or ask them to sign in with Google.')}
+      </small>
+      {viewers.length > 0 && (
+        <div className="recording-viewer-results">
+          {viewers.map(account => (
+            <button key={account.id} type="button" disabled={busy} onClick={() => onSelect(account)}
+              onKeyDown={event => {
+                const button = event.currentTarget
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  if (event.key === 'ArrowDown') button.nextElementSibling?.focus()
+                  else (button.previousElementSibling || button.closest('.recording-viewers').querySelector('input')).focus()
+                }
+              }}>
+              <strong>{account.name}</strong>
+              <span>{account.email}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function RecordingGrantDialog({ course, video, path, onClose }) {
   const dialog = useRef(null)
-  const [email, setEmail] = useState('')
   const [viewer, setViewer] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -207,8 +273,7 @@ function RecordingGrantDialog({ course, video, path, onClose }) {
     return () => node.close()
   }, [])
 
-  async function submit(event) {
-    event.preventDefault()
+  async function checkOrGrant(account) {
     if (busy || result) return
     setBusy(true)
     setError('')
@@ -217,7 +282,7 @@ function RecordingGrantDialog({ course, video, path, onClose }) {
       const data = await request(viewer ? url : url + '/preview', {
         method: viewer ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), userId: viewer?.id }),
+        body: JSON.stringify({ email: account.email, userId: account.id }),
       })
       setViewer(data.viewer)
       if (data.alreadyAllowed) setResult('This viewer already has access.')
@@ -239,23 +304,21 @@ function RecordingGrantDialog({ course, video, path, onClose }) {
         <small>{course.title} · Video #{video.id}</small>
         {video.deleteAt && <small>Viewing ends · {formatIndiaTime(video.deleteAt)}</small>}
       </div>
-      <form onSubmit={submit}>
+      <form onSubmit={event => { event.preventDefault(); if (viewer) checkOrGrant(viewer) }}>
         {viewer ? (
           <div><strong>{viewer.name}</strong><br />{viewer.email}</div>
         ) : (
-          <label className="recordings-field">Viewer’s registered Google email
-            <input type="email" required maxLength={320} autoComplete="off" disabled={busy}
-              value={email} onChange={event => setEmail(event.target.value)} />
-          </label>
+          <ViewerSearch busy={busy} onSelect={checkOrGrant} />
         )}
         {result ? <p role="status" className="recordings-success">{result}</p>
           : <p>Verify payment before granting access. Only this video will open without a code or another payment. Payment records stay unchanged.</p>}
+        {busy && !viewer && <p role="status">Checking access…</p>}
         {error && <p role="alert">{error}</p>}
         <div className="recording-file-actions">
           <button type="button" disabled={busy} className="recordings-link" onClick={onClose}>{result ? 'Close' : 'Cancel'}</button>
-          {viewer && !result && <button type="button" className="recordings-link" disabled={busy} onClick={() => setViewer(null)}>Edit email</button>}
-          {!result && <button type="submit" disabled={busy} className="admin-button admin-button--primary">
-            {busy ? 'Please wait…' : viewer ? 'Confirm access' : 'Check account'}
+          {viewer && !result && <button type="button" className="recordings-link" disabled={busy} onClick={() => setViewer(null)}>Change viewer</button>}
+          {viewer && !result && <button type="submit" disabled={busy} className="admin-button admin-button--primary">
+            {busy ? 'Please wait…' : 'Confirm access'}
           </button>}
         </div>
       </form>

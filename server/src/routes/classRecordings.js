@@ -297,6 +297,20 @@ router.get(classPath, async (req, res) => {
   res.json({ serverNow: Date.now(), offer: offer || null, orders: orders.map(withFee), recordings: recordings.rows })
 })
 
+router.post('/admin/class-recordings/viewers', async (req, res) => {
+  const search = typeof req.body?.search === 'string' ? req.body.search.trim() : ''
+  if (!search || search.length > 320) return res.json({ viewers: [] })
+  const { rows } = await pool.query(
+    `SELECT id::text AS id, full_name AS name, email FROM user_accounts
+     WHERE NOT is_blocked AND NULLIF(firebase_uid, '') IS NOT NULL AND NULLIF(email, '') IS NOT NULL
+       AND (strpos(lower(full_name), lower($1)) > 0 OR strpos(lower(email), lower($1)) > 0)
+     ORDER BY lower(email) = lower($1) DESC, lower(full_name) = lower($1) DESC,
+       starts_with(lower(email), lower($1)) DESC, lower(full_name), id LIMIT 8`,
+    [search],
+  )
+  res.json({ viewers: rows })
+})
+
 const grantPath = classPath + '/sessions/:recordingId/grant'
 async function recordingGrant(req, res) {
   const { classId, recordingId } = req.params
@@ -314,7 +328,7 @@ async function recordingGrant(req, res) {
   if (account.is_blocked || !account.linked) {
     return res.status(409).json({ message: account.is_blocked ? 'This account is blocked.' : 'Ask the viewer to sign in with Google first.' })
   }
-  if (confirm && String(account.id) !== userId) return res.status(409).json({ message: 'Account changed. Check the email again.' })
+  if ((confirm || userId !== undefined) && String(account.id) !== userId) return res.status(409).json({ message: 'Account changed. Check the email again.' })
 
   const params = [account.id, classId, recordingId]
   const { rows: [session] } = await pool.query(
