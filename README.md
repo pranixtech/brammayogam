@@ -51,7 +51,7 @@ The Annathanam section accepts direct UPI and bank-transfer donations without a 
 
 ## Account registration and recovery
 
-All new accounts start with Google through Firebase Authentication. Returning users sign in directly. New users complete their city, country, WhatsApp number and account password before a session starts. Existing members can still sign in with a password. BlackSMS only handles password recovery for accounts with an Indian mobile number.
+All new accounts start with Google through Firebase Authentication. Returning users sign in directly. New users complete their city, country, WhatsApp number and account password before a session starts. Existing members can still sign in with a password. BlackSMS handles user password recovery and staff mobile verification in India.
 
 Upcoming Classes and Deeksha also offer **Continue as guest**. Guests enter their city, country and WhatsApp number and give contact consent for each booking. Verified registrations appear in the admin lists as Guest. They stay separate from account history, even if a member uses the same phone number. Guests can check an interrupted payment in the same tab. The browser saves only the two payment references for recovery.
 
@@ -225,7 +225,7 @@ The `server/` directory contains the Express API, PostgreSQL initialization, adm
 
 ### Staff-assisted registration
 
-In Admin → Staff, create a unique username and password for each trusted operator. A password reset or disabling the account invalidates existing staff sessions. Staff use /staff and cannot sign in to Admin with those credentials.
+In Admin → Staff, create each trusted operator with an Indian mobile number and a password of at least 8 characters. Admin verifies a six-digit BlackSMS code sent to the staff mobile before the account is created. Staff then sign in with their phone and password. Codes expire in five minutes or after five failed attempts. To request another, go back and send a new code after 60 seconds. Existing username-based staff accounts can still sign in. A password reset or disabling the account invalidates existing staff sessions. Staff use /staff and cannot sign in to Admin with those credentials.
 
 Select one priced class, Deeksha program or recording per payment. Use an exact registered email or BY customer ID for account access. Guests can register for classes and Deeksha using their name and WhatsApp number. Guest records do not create or authenticate a customer account. Recordings require a Google-linked account and retain their original deletion deadline.
 

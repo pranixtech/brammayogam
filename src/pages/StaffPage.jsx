@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { request } from '../services/apiClient'
 import { getCountryOptions } from '../data/countries'
 import { formatIndiaTime } from '../utils/indiaTime'
@@ -9,6 +9,22 @@ const countries = getCountryOptions('en')
 const send = (path, body, method = 'POST') => request('/api/' + path, {
   method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 })
+
+function PasswordField({ label, login = false }) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="staff-password">
+      <label htmlFor={id}>{label}</label>
+      <div>
+        <input id={id} name="password" type={visible ? 'text' : 'password'} required minLength={8} maxLength={256}
+          autoCapitalize="none" spellCheck={false} autoComplete={login ? 'current-password' : 'new-password'} />
+        <button type="button" aria-controls={id} aria-label={visible ? 'Hide password' : 'Show password'}
+          onClick={() => setVisible(!visible)}>{visible ? 'Hide' : 'Show'}</button>
+      </div>
+    </div>
+  )
+}
 
 function Receipts({ admin = false, refresh }) {
   const [rows, setRows] = useState([])
@@ -35,6 +51,7 @@ function Receipts({ admin = false, refresh }) {
 }
 
 export function StaffManager() {
+  const [challenge, setChallenge] = useState(null)
   const [accounts, setAccounts] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -48,8 +65,14 @@ export function StaffManager() {
     setError('')
     setNotice('')
     try {
+      if (!id && !challenge) {
+        setChallenge(await send('admin/staff/otp', data))
+        return
+      }
+      if (!id) data = { challengeId: challenge.challengeId, code: data.code }
       const saved = await send(id ? 'admin/staff/' + id : 'admin/staff', data, id ? 'PATCH' : 'POST')
       setAccounts(list => [saved, ...list.filter(row => row.id !== saved.id)])
+      if (!id) setChallenge(null)
       form?.reset()
       setNotice(saved.username + (id ? ' updated.' : ' created.'))
     } catch (err) { setError(err.message) } finally { setBusy(false) }
@@ -65,11 +88,25 @@ export function StaffManager() {
     <div className="staff-ui">
       <section className="staff-box">
         <h2>Create staff login</h2>
-        <p>Staff can confirm offline payments and grant access immediately. Share the <a href="/staff" target="_blank" rel="noreferrer">staff login</a> only with trusted team members.</p>
+        <p>Verify the staff mobile number by SMS before creating the account. Staff can confirm offline payments and grant access immediately. Share the <a href="/staff" target="_blank" rel="noreferrer">staff login</a> only with trusted team members.</p>
         <form className="staff-grid" onSubmit={event => submit(event)}>
-          <label>Username<input name="username" minLength={3} maxLength={50} autoComplete="off" required /></label>
-          <label>Password · 12+ characters<input name="password" type="password" minLength={12} maxLength={256} autoComplete="new-password" required /></label>
-          <button disabled={busy}>Create staff</button>
+          {challenge ? <>
+            <div>
+              <p>SMS sent to {challenge.username}. The code expires in 5 minutes.</p>
+              <label>SMS verification code<input name="code" inputMode="numeric" autoComplete="one-time-code"
+                pattern="[0-9]{6}" maxLength={6} required /></label>
+              <small>For a new code, go back and request one after 60 seconds.</small>
+            </div>
+            <div className="staff-row">
+              <button type="button" className="staff-secondary" disabled={busy}
+                onClick={() => { setChallenge(null); setError('') }}>Back</button>
+              <button disabled={busy}>{busy ? 'Verifying…' : 'Verify & create staff'}</button>
+            </div>
+          </> : <>
+          <label>Indian mobile number<input type="tel" name="username" maxLength={20} autoComplete="off" placeholder="+91 or 10 digits" required /></label>
+          <PasswordField key={accounts.length} label="Password · 8+ characters" />
+          <button disabled={busy}>{busy ? 'Sending…' : 'Send OTP'}</button>
+          </>}
         </form>
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
@@ -77,7 +114,7 @@ export function StaffManager() {
           <div><strong>{account.username}</strong><small>{account.enabled ? 'Active' : 'Disabled'}</small></div>
           <details><summary>Reset password</summary>
             <form onSubmit={event => submit(event, account.id)}>
-              <label>New password<input type="password" name="password" required autoComplete="new-password" minLength={12} maxLength={256} /></label>
+              <PasswordField label="New password · 8+ characters" />
               <button disabled={busy}>Save password</button>
             </form>
           </details>
@@ -239,8 +276,8 @@ export function StaffPage() {
       </header>
       {error && <p role="alert">{error}</p>}
       {!staff ? <form className="staff-box staff-login" onSubmit={authenticate}>
-        <label>Username<input name="username" required autoComplete="username" autoCapitalize="none" /></label>
-        <label>Password<input name="password" type="password" required autoComplete="current-password" /></label>
+        <label>Mobile number or existing username<input name="username" required autoComplete="username" autoCapitalize="none" /></label>
+        <PasswordField label="Password" login />
         <button disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
       </form> : <>
         {receipt ? <section className="staff-box" role="status">

@@ -23,3 +23,17 @@
 @media (min-width: 660px) {
   .staff-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; align-items: end; }
 }
+.staff-password { margin: 12px 0; min-width: 0; }
+.staff-password label { margin: 0 0 6px; }
+.staff-password > div { position: relative; }
+.staff-password input { padding-right: 72px; }
+.staff-ui .staff-password button {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  min-height: 0;
+  border: 0;
+  color: #713f14;
+  background: transparent;
+  padding: 0 14px;
+  font-size: 14px;
+}

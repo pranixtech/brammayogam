@@ -1,3 +1,4 @@
+import { isBlackSmsSmsConfigured, blackSmsRecipient, sendOtpByBlackSms } from '../blackSms.js'
 import crypto from 'node:crypto'
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
@@ -14,13 +15,6 @@ const OTP_MAX_ATTEMPTS = 5
 const FIREBASE_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
 const isProduction = process.env.NODE_ENV === 'production'
 let firebaseCertificateCache = { certificates: null, expiresAt: 0 }
-
-function isBlackSmsSmsConfigured() {
-  return Boolean(config.blackSmsApiKey && config.blackSmsSenderId)
-    && Number.isInteger(config.blackSmsSmsRoute)
-    && config.blackSmsSmsRoute >= 1
-    && config.blackSmsSmsRoute <= 9
-}
 
 const otpRequestLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -98,53 +92,6 @@ function safeEqual(first, second) {
   const firstBuffer = Buffer.from(String(first))
   const secondBuffer = Buffer.from(String(second))
   return firstBuffer.length === secondBuffer.length && crypto.timingSafeEqual(firstBuffer, secondBuffer)
-}
-
-function blackSmsRecipient(phone) {
-  return phone.startsWith('91') && phone.length === 12 ? phone.slice(2) : null
-}
-
-async function sendOtpByBlackSms(phone, otp) {
-  if (!isBlackSmsSmsConfigured()) {
-    if (!isProduction) return { delivered: false }
-    throw Object.assign(new Error('SMS OTP delivery is not configured. Contact the site administrator.'), { statusCode: 503 })
-  }
-
-  const recipient = blackSmsRecipient(phone)
-  if (!recipient) {
-    throw Object.assign(new Error('SMS verification is currently available for Indian mobile numbers only.'), { statusCode: 400 })
-  }
-
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 12_000)
-  try {
-    const response = await fetch('https://blacksms.in/sms', {
-      method: 'POST',
-      headers: {
-        Authorization: config.blackSmsApiKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        sender_id: config.blackSmsSenderId,
-        variables_values: otp,
-        numbers: recipient,
-        route: config.blackSmsSmsRoute,
-      }),
-      signal: controller.signal,
-    })
-    const payload = await response.json().catch(() => ({}))
-    if (!response.ok || Number(payload.status) !== 1) {
-      throw Object.assign(new Error(payload.message || 'SMS OTP could not be sent. Please try again.'), { statusCode: 502 })
-    }
-    return { delivered: true, provider: 'BLACKSMS' }
-  } catch (error) {
-    if (error.name === 'AbortError') {
-      throw Object.assign(new Error('SMS OTP delivery timed out. Please try again.'), { statusCode: 504 })
-    }
-    throw error
-  } finally {
-    clearTimeout(timeout)
-  }
 }
 
 function setUserCookie(response, user) {

@@ -426,6 +426,17 @@ export async function initializeDatabase() {
       created_by TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE staff_accounts ADD COLUMN IF NOT EXISTS phone_verified_at TIMESTAMPTZ;
+    CREATE TABLE IF NOT EXISTS staff_signup_codes (
+      phone TEXT PRIMARY KEY,
+      id UUID NOT NULL UNIQUE,
+      digest TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
     CREATE TABLE IF NOT EXISTS staff_receipts (
       id BIGSERIAL PRIMARY KEY,
       staff_id BIGINT NOT NULL REFERENCES staff_accounts(id),

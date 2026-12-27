@@ -1,8 +1,9 @@
+import { sendOtpByBlackSms } from '../blackSms.js'
 import { hasCompletedClassPayment } from './submissions.js'
 import { checkDeekshaAvailability } from '../deekshaPayments.js'
 import { activeRecording, coversVideo, sessionGrant } from '../recordingPayments.js'
 import { cleanMeetingUrl } from '../meetingUrl.js'
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { randomBytes, randomInt, randomUUID, createHmac, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
@@ -34,19 +35,59 @@ router.get('/admin/staff', async (_req, res) => {
 })
 
 async function passwordFields(password) {
-  if (typeof password !== 'string' || password.trim().length < 12 || password.length > 256) fail('Use a password of 12 to 256 characters.')
+  if (typeof password !== 'string' || Array.from(password.trim()).length < 8 || password.length > 256) fail('Use a password of 8 to 256 characters.')
   const salt = randomBytes(16).toString('hex')
   return [(await derive(password, salt, 64)).toString('hex'), salt]
 }
 
-router.post('/admin/staff', async (req, res) => {
-  const username = text(req.body.username).toLowerCase()
-  if (!/^[a-z0-9][a-z0-9._-]{2,49}$/.test(username)) fail('Use 3–50 letters, digits, dots, underscores or hyphens.')
+const creationLimit = rateLimit({ limit: 30, windowMs: 900000,
+  message: { message: 'Too many attempts. Try again in 15 minutes.' } })
+router.post('/admin/staff/otp', creationLimit, async (req, res) => {
+  const username = mobile(req.body.username)
+  if (!username) fail('Enter a valid 10-digit Indian mobile number.')
   const fields = await passwordFields(req.body.password)
+  const existing = await pool.query('SELECT id FROM staff_accounts WHERE username=$1', [username])
+  if (existing.rows.length) fail('This mobile number is already registered.', 409)
+  const id = randomUUID()
+  const code = String(randomInt(100000, 1000000))
+  await pool.query("DELETE FROM staff_signup_codes WHERE sent_at < NOW() - INTERVAL '5 minutes'")
   const { rows } = await pool.query(
-    `INSERT INTO staff_accounts (username,password_hash,salt,created_by) VALUES ($1,$2,$3,$4)
-     ON CONFLICT DO NOTHING RETURNING id, username, enabled`, [username, ...fields, req.admin.username])
-  if (!rows.length) fail('Staff username already exists.', 409)
+    `INSERT INTO staff_signup_codes (phone, id, digest, created_by, password_hash, salt)
+     VALUES ($1,$2,$3,$4,$5,$6)
+     ON CONFLICT (phone) DO UPDATE SET id=EXCLUDED.id, digest=EXCLUDED.digest,
+       created_by=EXCLUDED.created_by, password_hash=EXCLUDED.password_hash,
+       salt=EXCLUDED.salt, sent_at=NOW(), attempts=0
+     WHERE staff_signup_codes.sent_at < NOW() - INTERVAL '60 seconds'
+     RETURNING id`, [username, id, otpDigest(id, code), req.admin.username, ...fields])
+  if (!rows.length) fail('Wait 60 seconds before requesting another code.', 429)
+  try {
+    const result = await sendOtpByBlackSms(username.slice(1), code)
+    if (!result.delivered) fail('SMS unavailable.', 503)
+  } catch {
+    await pool.query('DELETE FROM staff_signup_codes WHERE id=$1', [id])
+    fail('BlackSMS could not send the code. Check the SMS configuration and try again.', 503)
+  }
+  res.json({ challengeId: id, username })
+})
+
+router.post('/admin/staff', creationLimit, async (req, res) => {
+  const challengeId = text(req.body.challengeId)
+  const code = text(req.body.code)
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(challengeId) || !/^\d{6}$/.test(code)) {
+    fail('Request and enter a six-digit SMS code.')
+  }
+  // Consume the challenge and create the account in one statement. No session is issued here.
+  const { rows } = await pool.query(
+    `WITH attempt AS (
+       UPDATE staff_signup_codes SET attempts=CASE WHEN digest=$2 THEN 5 ELSE attempts+1 END
+       WHERE id=$1 AND created_by=$3 AND attempts<5 AND sent_at > NOW() - INTERVAL '5 minutes'
+       RETURNING phone, password_hash, salt, created_by, digest
+     )
+     INSERT INTO staff_accounts (username, password_hash, salt, created_by, phone_verified_at)
+       SELECT phone, password_hash, salt, created_by, NOW() FROM attempt WHERE digest=$2
+     ON CONFLICT DO NOTHING RETURNING id, username, enabled`,
+    [challengeId, otpDigest(challengeId, code), req.admin.username])
+  if (!rows.length) fail('Invalid, expired or already used code. Check the code or request a new one.')
   res.status(201).json(rows[0])
 })
 
@@ -63,15 +104,33 @@ router.patch('/admin/staff/:id', async (req, res) => {
   res.json(rows[0])
 })
 
-router.post('/staff/login', rateLimit({ limit: 12, windowMs: 900000, skipSuccessfulRequests: true,
-  message: { message: 'Too many attempts. Try again in 15 minutes.' } }), async (req, res) => {
-  const { password } = req.body
-  if (typeof password !== 'string' || password.length > 256) fail('Invalid credentials.', 401)
-  const { rows: [staff] } = await pool.query('SELECT * FROM staff_accounts WHERE username=$1', [text(req.body.username).toLowerCase()])
-  const hash = await derive(password, staff?.salt || 'missing-account', 64)
-  if (!staff?.enabled || !timingSafeEqual(hash, Buffer.from(staff.password_hash, 'hex'))) fail('Invalid credentials.', 401)
+function mobile(value) {
+  const match = /^(?:\+?91|0)?([6-9]\d{9})$/.exec(text(value).replace(/[ ()-]/g, ''))
+  return match ? '+91' + match[1] : null
+}
+
+function otpDigest(id, code) {
+  return createHmac('sha256', config.jwtSecret).update('staff:' + id + ':' + code).digest('hex')
+}
+
+function startSession(res, staff) {
   const token = jwt.sign({ id: staff.id, version: staff.version }, config.jwtSecret, { ...claims, expiresIn: '8h' })
   res.cookie(cookie, token, { ...options, maxAge: 8 * 3600000 }).json({ username: staff.username })
+}
+
+const loginLimit = rateLimit({ limit: 12, windowMs: 900000, skipSuccessfulRequests: true,
+  message: { message: 'Too many attempts. Try again in 15 minutes.' } })
+router.post('/staff/login', loginLimit, async (req, res) => {
+  const { password } = req.body
+  if (typeof password !== 'string' || password.length > 256) fail('Invalid credentials.', 401)
+  const input = text(req.body.username).toLowerCase()
+  // Legacy usernames never included '+'. Prefer a normalized phone for new accounts.
+  const { rows: [staff] } = await pool.query(
+    'SELECT * FROM staff_accounts WHERE username=$1 OR username=$2 ORDER BY (username=$1) DESC LIMIT 1',
+    [mobile(input) || input, input])
+  const hash = await derive(password, staff?.salt || 'missing-account', 64)
+  if (!staff?.enabled || !timingSafeEqual(hash, Buffer.from(staff.password_hash, 'hex'))) fail('Invalid credentials.', 401)
+  startSession(res, staff)
 })
 router.post('/staff/logout', (_req, res) => res.clearCookie(cookie, options).sendStatus(204))
 
