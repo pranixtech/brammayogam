@@ -322,3 +322,6 @@ body:has(.recording-dialog[open]) { overflow: hidden; }
   .recording-card__action { padding-top: 10px; }
   .recordings-links { gap: 10px 16px; }
 }
+
+.recording-grant { overflow-wrap: anywhere; }
+.recording-grant [role="alert"] { color: #a33321; }

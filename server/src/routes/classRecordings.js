@@ -297,6 +297,48 @@ router.get(classPath, async (req, res) => {
   res.json({ serverNow: Date.now(), offer: offer || null, orders: orders.map(withFee), recordings: recordings.rows })
 })
 
+const grantPath = classPath + '/sessions/:recordingId/grant'
+async function recordingGrant(req, res) {
+  const { classId, recordingId } = req.params
+  const { email, userId } = req.body ?? {}
+  const confirm = req.method === 'PUT'
+  if (![classId, recordingId].every(id => /^[1-9]\d{0,17}$/.test(id))
+    || typeof email !== 'string' || email.length > 320 || !email.trim()) {
+    return res.status(400).json({ message: 'Choose a recording and enter the registered email.' })
+  }
+  const { rows: [account] } = await pool.query(
+    `SELECT id, full_name AS name, email, is_blocked, firebase_uid IS NOT NULL AS linked
+     FROM user_accounts WHERE lower(email) = lower($1)`, [email.trim()],
+  )
+  if (!account) return res.status(404).json({ message: 'No account found. Ask the viewer to sign in with Google first.' })
+  if (account.is_blocked || !account.linked) {
+    return res.status(409).json({ message: account.is_blocked ? 'This account is blocked.' : 'Ask the viewer to sign in with Google first.' })
+  }
+  if (confirm && String(account.id) !== userId) return res.status(409).json({ message: 'Account changed. Check the email again.' })
+
+  const params = [account.id, classId, recordingId]
+  const { rows: [session] } = await pool.query(
+    `SELECT ${entitled} AS allowed FROM class_recordings v
+     WHERE v.class_id = $2 AND v.id = $3 AND ${activeRecording}`, params,
+  )
+  if (!session) return res.status(404).json({ message: 'Recording not found or expired.' })
+  const viewer = { id: String(account.id), name: account.name, email: account.email }
+  if (!confirm || session.allowed) return res.json({ viewer, alreadyAllowed: session.allowed })
+
+  const result = await pool.query(
+    `INSERT INTO recording_access_grants (user_id, recording_id, granted_by)
+     SELECT u.id, v.id, $4 FROM user_accounts u CROSS JOIN class_recordings v
+     WHERE u.id = $1 AND v.class_id = $2 AND v.id = $3 AND ${activeRecording}
+       AND u.email = $5 AND NOT u.is_blocked AND u.firebase_uid IS NOT NULL
+     ON CONFLICT (recording_id, user_id) DO NOTHING RETURNING granted_at`,
+    [...params, req.admin.username || 'admin:' + req.admin.id, account.email],
+  )
+  if (!result.rows.length) return res.status(409).json({ message: 'Access or recording changed. Check again.' })
+  res.json({ viewer, alreadyAllowed: false })
+}
+router.post(grantPath + '/preview', recordingGrant)
+router.put(grantPath, recordingGrant)
+
 // Require an unambiguous instant. The admin form converts the selected IST minute to ISO UTC.
 function validExpiry(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:[0-5]\d)$/.test(value)) return false

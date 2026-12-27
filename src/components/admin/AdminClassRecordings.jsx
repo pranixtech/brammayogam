@@ -194,6 +194,75 @@ function DeleteRecordingDialog({ course, video, busy, error, onCancel, onDelete 
   )
 }
 
+function RecordingGrantDialog({ course, video, path, onClose }) {
+  const dialog = useRef(null)
+  const [email, setEmail] = useState('')
+  const [viewer, setViewer] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState('')
+  useEffect(() => {
+    const node = dialog.current
+    node.showModal()
+    return () => node.close()
+  }, [])
+
+  async function submit(event) {
+    event.preventDefault()
+    if (busy || result) return
+    setBusy(true)
+    setError('')
+    try {
+      const url = path + '/sessions/' + video.id + '/grant'
+      const data = await request(viewer ? url : url + '/preview', {
+        method: viewer ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), userId: viewer?.id }),
+      })
+      setViewer(data.viewer)
+      if (data.alreadyAllowed) setResult('This viewer already has access.')
+      else if (viewer) setResult('Access granted. The viewer can open this video in Class Recordings.')
+    } catch (err) {
+      setError(err.message)
+      setViewer(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <dialog ref={dialog} className="recordings-panel recording-dialog recording-grant" aria-labelledby="grant-title"
+      onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
+      <h2 id="grant-title">Give recording access</h2>
+      <div className="recording-delete-summary">
+        <strong>{video.title || 'Untitled video'}</strong>
+        <small>{course.title} · Video #{video.id}</small>
+        {video.deleteAt && <small>Viewing ends · {formatIndiaTime(video.deleteAt)}</small>}
+      </div>
+      <form onSubmit={submit}>
+        {viewer ? (
+          <div><strong>{viewer.name}</strong><br />{viewer.email}</div>
+        ) : (
+          <label className="recordings-field">Viewer’s registered Google email
+            <input type="email" required maxLength={320} autoComplete="off" disabled={busy}
+              value={email} onChange={event => setEmail(event.target.value)} />
+          </label>
+        )}
+        {result ? <p role="status" className="recordings-success">{result}</p>
+          : <p>Verify payment before granting access. Only this video will open without a code or another payment. Payment records stay unchanged.</p>}
+        {error && <p role="alert">{error}</p>}
+        <div className="recording-file-actions">
+          <button type="button" disabled={busy} className="recordings-link" onClick={onClose}>{result ? 'Close' : 'Cancel'}</button>
+          {viewer && !result && <button type="button" className="recordings-link" disabled={busy} onClick={() => setViewer(null)}>Edit email</button>}
+          {!result && <button type="submit" disabled={busy} className="admin-button admin-button--primary">
+            {busy ? 'Please wait…' : viewer ? 'Confirm access' : 'Check account'}
+          </button>}
+        </div>
+      </form>
+    </dialog>
+  )
+}
+
 function RecordingManager({ course, busy, setBusy }) {
   const path = base + '/classes/' + course.id
   const [offer, setOffer] = useState(null)
@@ -207,6 +276,7 @@ function RecordingManager({ course, busy, setBusy }) {
   const coverInput = useRef(null)
   const [cover, setCover] = useState(null)
   const [preview, setPreview] = useState(null)
+  const [grantVideo, setGrantVideo] = useState(null)
   const [deleting, setDeleting] = useState(null)
   const now = useRecordingClock(clockOffset, offer?.expiresAt, videos)
 
@@ -334,6 +404,7 @@ function RecordingManager({ course, busy, setBusy }) {
         <DeleteRecordingDialog course={course} video={deleting} busy={busy} error={error}
           onCancel={() => { setDeleting(null); setError('') }} onDelete={remove} />
       )}
+      {grantVideo && <RecordingGrantDialog course={course} video={grantVideo} path={path} onClose={() => setGrantVideo(null)} />}
       <div className="recordings-workspace">
         <div className="recordings-panel">
           <h2>Class videos</h2>
@@ -387,6 +458,7 @@ function RecordingManager({ course, busy, setBusy }) {
                 <button type="button" onClick={() => setPreview(preview === video.id ? null : video.id)}>
                   {preview === video.id ? 'Close preview' : 'Preview'}
                 </button>
+                <button type="button" disabled={busy} aria-haspopup="dialog" onClick={() => setGrantVideo(video)}>Give access</button>
                 <button type="button" className="recording-file-delete" disabled={busy} aria-haspopup="dialog"
                   aria-label={'Delete video #' + video.id + (video.title ? ' · ' + video.title : '')}
                   onClick={() => { setError(''); setMessage(''); setDeleting(video) }}>
