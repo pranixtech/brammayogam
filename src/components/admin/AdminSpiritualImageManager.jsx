@@ -1,137 +1,125 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
+  deleteSpiritualSlide,
   getSpiritualImage,
   notifySpiritualImageUpdated,
   restoreDefaultSpiritualImage,
-  updateSpiritualImageDescription,
-  uploadSpiritualImage,
+  saveSpiritualSlide,
 } from '../../services/spiritualImageApi'
 
+function SlideEditor({ slide, busy, onSave, onRemove }) {
+  const [preview, setPreview] = useState('')
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+
+  function submit(event) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const payload = new FormData()
+    if (form.get('image')?.size) payload.append('image', form.get('image'))
+    payload.append('translations', JSON.stringify({
+      en: { description: form.get('en') },
+      ta: { description: form.get('ta') },
+    }))
+    onSave(payload)
+  }
+
+  return (
+    <form className="admin-upload admin-spiritual-description" onSubmit={submit}>
+      <div className="admin-upload__heading">
+        <h2>{slide ? 'Edit slide' : 'New slide'}</h2>
+        <p>The image and its description appear together on the homepage.</p>
+      </div>
+      <fieldset disabled={busy} className="spiritual-editor">
+        <div className="spiritual-editor__image">
+          {(preview || slide) && <img src={preview || slide.image} alt="Aadhi Nathar preview" />}
+          <label>{slide ? 'Replace image (optional)' : 'Slide image'}
+            <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required={!slide}
+              onChange={event => setPreview(event.target.files[0] ? URL.createObjectURL(event.target.files[0]) : '')} />
+            <small>JPG, PNG or WebP · up to 10 MB</small>
+          </label>
+        </div>
+        <div className="admin-i18n-grid">
+          {['en', 'ta'].map(lang => (
+            <label key={lang}>
+              <span>{lang === 'en' ? 'English description' : 'தமிழ் விளக்கம்'}</span>
+              <textarea name={lang} lang={lang} required minLength={20} maxLength={5000} rows={9}
+                defaultValue={slide?.translations?.[lang]?.description ?? slide?.description ?? ''} />
+            </label>
+          ))}
+        </div>
+        <small>20–5,000 characters per language</small>
+        <div className="spiritual-editor__actions">
+          <button className="admin-button admin-button--primary" type="submit">{busy ? 'Saving…' : 'Save slide'}</button>
+          {slide && !slide.isDefault && <button type="button" className="admin-button admin-button--quiet" onClick={onRemove}>
+            {slide.id === 1 ? 'Restore original image' : 'Delete slide'}
+          </button>}
+        </div>
+      </fieldset>
+    </form>
+  )
+}
+
 export function AdminSpiritualImageManager() {
-  const [spiritualImage, setSpiritualImage] = useState(null)
-  const [file, setFile] = useState(null)
-  const [description, setDescription] = useState({ en: '', ta: '' })
-  const [message, setMessage] = useState({ type: '', text: '' })
-  const [isLoading, setIsLoading] = useState(true)
-  const [isUploading, setIsUploading] = useState(false)
-  const fileInput = useRef(null)
-  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file])
+  const [slides, setSlides] = useState([])
+  const [id, setId] = useState(1)
+  const [message, setMessage] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const selected = slides.find(item => item.id === id)
 
   useEffect(() => {
     const controller = new AbortController()
     getSpiritualImage(controller.signal)
-      .then((payload) => {
-        setSpiritualImage(payload.spiritualImage)
-        setDescription({ en: payload.spiritualImage.translations?.en?.description || payload.spiritualImage.description, ta: payload.spiritualImage.translations?.ta?.description || payload.spiritualImage.description })
-      })
-      .catch((error) => {
-        if (error.name !== 'AbortError') setMessage({ type: 'error', text: error.message })
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false)
+      .then(data => setSlides(data.slides || [data.spiritualImage]))
+      .catch(error => {
+        if (!controller.signal.aborted) setMessage({ type: 'error', text: error.message })
       })
     return () => controller.abort()
   }, [])
 
-  useEffect(() => () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-  }, [previewUrl])
-
-  const handleUpload = async (event) => {
-    event.preventDefault()
-    if (!file) return
-    const formData = new FormData()
-    formData.append('image', file)
-    setIsUploading(true)
-    setMessage({ type: '', text: '' })
+  async function update(action, success) {
+    setBusy(true)
+    setMessage(null)
     try {
-      const payload = await uploadSpiritualImage(formData)
-      setSpiritualImage(payload.spiritualImage)
-      setFile(null)
-      if (fileInput.current) fileInput.current.value = ''
+      const result = await action()
+      const saved = result?.spiritualImage
+      const remaining = slides.filter(item => item.id !== id)
+      if (saved) remaining.push(saved)
+      setSlides(remaining.sort((a, b) => a.id - b.id))
+      setId(saved?.id ?? 1)
       notifySpiritualImageUpdated()
-      setMessage({ type: 'success', text: 'Homepage spiritual image updated successfully.' })
+      setMessage({ type: 'success', text: success })
     } catch (error) {
       setMessage({ type: 'error', text: error.message })
     } finally {
-      setIsUploading(false)
+      setBusy(false)
     }
   }
 
-  const handleRestore = async () => {
-    if (!window.confirm('Restore the original Aadhi Nathar image?')) return
-    setMessage({ type: '', text: '' })
-    try {
-      const payload = await restoreDefaultSpiritualImage()
-      setSpiritualImage(payload.spiritualImage)
-      notifySpiritualImageUpdated()
-      setMessage({ type: 'success', text: 'Original Aadhi Nathar image restored.' })
-    } catch (error) {
-      setMessage({ type: 'error', text: error.message })
-    }
-  }
-
-  const handleDescriptionSave = async (event) => {
-    event.preventDefault()
-    setIsUploading(true)
-    setMessage({ type: '', text: '' })
-    try {
-      const payload = await updateSpiritualImageDescription({ en: { description: description.en }, ta: { description: description.ta } })
-      setSpiritualImage(payload.spiritualImage)
-      setDescription({ en: payload.spiritualImage.translations?.en?.description || payload.spiritualImage.description, ta: payload.spiritualImage.translations?.ta?.description || payload.spiritualImage.description })
-      notifySpiritualImageUpdated()
-      setMessage({ type: 'success', text: 'Aadhi Nathar description updated successfully.' })
-    } catch (error) {
-      setMessage({ type: 'error', text: error.message })
-    } finally {
-      setIsUploading(false)
+  function remove() {
+    if (id === 1) {
+      if (window.confirm('Restore the original image and keep the saved descriptions?')) {
+        update(restoreDefaultSpiritualImage, 'Original image restored.')
+      }
+    } else if (window.confirm('Delete this slide and both descriptions?')) {
+      update(() => deleteSpiritualSlide(id), 'Slide deleted.')
     }
   }
 
   return (
-    <div className="admin-spiritual-image">
-      <form className="admin-upload" onSubmit={handleUpload}>
-        <div className="admin-upload__heading">
-          <div><p className="section-kicker">Homepage feature</p><h2>Aadhi Nathar Image</h2></div>
-          <p>Replace the image shown immediately after Guru’s Interviews on the homepage.</p>
-        </div>
-        <div className="admin-upload__fields">
-          <label className="admin-file-picker">
-            <span>{file ? file.name : 'Choose replacement image'}</span>
-            <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-          </label>
-          <p className="admin-ads__guidance">JPG, PNG or WebP · up to 10 MB · portrait images work best</p>
-          <button className="admin-button admin-button--primary" type="submit" disabled={!file || isUploading}>{isUploading ? 'Updating…' : 'Update image'}</button>
-        </div>
-        {previewUrl && <figure className="admin-class-preview"><img src={previewUrl} alt="New Aadhi Nathar preview" /><figcaption><strong>New image preview</strong><span>{file.name}</span></figcaption></figure>}
-      </form>
-
-      <form className="admin-upload admin-spiritual-description" onSubmit={handleDescriptionSave}>
-        <div className="admin-upload__heading">
-          <div><p className="section-kicker">Homepage content</p><h2>Aadhi Nathar Description</h2></div>
-          <p>Store the English and Tamil descriptions separately. The public language selector chooses the matching version.</p>
-        </div>
-        <div className="admin-i18n-grid">
-          <label><span>English description</span><textarea value={description.en} minLength={20} maxLength={5000} rows={9} required onChange={(event) => setDescription((value) => ({ ...value, en: event.target.value }))} /></label>
-          <label><span>தமிழ் விளக்கம்</span><textarea value={description.ta} minLength={20} maxLength={5000} rows={9} required onChange={(event) => setDescription((value) => ({ ...value, ta: event.target.value }))} /></label>
-        </div>
-        <button className="admin-button admin-button--primary" type="submit" disabled={isUploading || description.en.trim().length < 20 || description.ta.trim().length < 20}>{isUploading ? 'Saving…' : 'Save descriptions'}</button>
-      </form>
-
-      {message.text && <p className={`admin-message admin-message--${message.type}`} role="status">{message.text}</p>}
-
-      <section className="admin-photo-list" aria-live="polite">
-        <div className="admin-photo-list__heading"><h2>Current image</h2><span>{spiritualImage?.isDefault ? 'Original' : 'Admin updated'}</span></div>
-        {isLoading ? <p className="admin-empty-state">Loading image…</p> : spiritualImage ? (
-          <article className="admin-spiritual-image__current">
-            <img src={spiritualImage.image} alt="Current Aadhi Nathar" />
-            <div>
-              <p>This image appears immediately after Guru’s Interviews.</p>
-              {!spiritualImage.isDefault && <button type="button" onClick={handleRestore}>Restore original</button>}
-            </div>
-          </article>
-        ) : <p className="admin-empty-state">The image could not be loaded.</p>}
-      </section>
+    <div>
+      <div className="spiritual-editor__actions">
+        {slides.map((item, index) => (
+          <button key={item.id} type="button" className="admin-button admin-button--quiet" aria-pressed={id === item.id}
+            disabled={busy} onClick={() => { setId(item.id); setMessage(null) }}>Slide {index + 1}</button>
+        ))}
+        {slides.length > 0 && slides.length < 3 && <button type="button" className="admin-button admin-button--quiet"
+          aria-pressed={!id} disabled={busy} onClick={() => { setId(null); setMessage(null) }}>+ Add slide</button>}
+        {slides.length > 0 && <small>{slides.length} of 3 slides</small>}
+      </div>
+      {message && <p className={`admin-message admin-message--${message.type}`} role="status">{message.text}</p>}
+      {slides.length ? <SlideEditor key={`${id}-${selected?.updatedAt}`} slide={selected} busy={busy} onRemove={remove}
+        onSave={payload => update(() => saveSpiritualSlide(id, payload), 'Slide saved.')} />
+        : !message && <p role="status">Loading slides…</p>}
     </div>
   )
 }

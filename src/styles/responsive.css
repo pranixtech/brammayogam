@@ -320,7 +320,6 @@
   .admin-entry-popup__choice { grid-template-columns: 100px minmax(0, 1fr); }
   .admin-entry-popup__choice img { width: 100px; height: 78px; }
   .admin-entry-popup__current { grid-template-columns: 1fr; }
-  .admin-spiritual-image__current { grid-template-columns: 1fr; }
   .spiritual-image-section__inner { grid-template-columns: 1fr; gap: 34px; }
   .spiritual-image-section figure { width: min(100%, 680px); margin-inline: auto; }
   .spiritual-image-section__content { max-width: 760px; margin-inline: auto; }

@@ -1195,11 +1195,22 @@
 .admin-entry-popup__current > div { display: flex; padding: 24px; align-items: flex-start; justify-content: space-between; flex-direction: column; gap: 20px; }
 .admin-entry-popup__current p { margin: 0; color: var(--color-muted); font-size: 13px; line-height: 1.65; }
 .admin-entry-popup__current button { min-height: 40px; padding: 0 14px; border: 1px solid #a43d2c; border-radius: 3px; background: transparent; color: #a43d2c; cursor: pointer; font-size: 10px; font-weight: 800; text-transform: uppercase; }
-.admin-spiritual-image__current { display: grid; overflow: hidden; border: 1px solid var(--color-line); border-radius: 8px; background: #fffdf8; grid-template-columns: minmax(240px, 0.7fr) minmax(220px, 0.3fr); }
-.admin-spiritual-image__current img { width: 100%; max-height: 680px; object-fit: contain; background: #241b17; }
-.admin-spiritual-image__current > div { display: flex; padding: 24px; align-items: flex-start; justify-content: space-between; flex-direction: column; gap: 20px; }
-.admin-spiritual-image__current p { margin: 0; color: var(--color-muted); font-size: 13px; line-height: 1.65; }
-.admin-spiritual-image__current button { min-height: 40px; padding: 0 14px; border: 1px solid var(--color-saffron); border-radius: 3px; background: transparent; color: var(--color-saffron); cursor: pointer; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.spiritual-editor { display: grid; min-width: 0; padding: 0; border: none; gap: 16px; }
+.spiritual-editor__image, .spiritual-editor__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.spiritual-editor__image img { width: 140px; height: 160px; object-fit: contain; background: var(--color-cream); border-radius: 8px; }
+.spiritual-editor__image label { display: grid; gap: 8px; min-width: 0; }
+.spiritual-editor input, .spiritual-editor textarea { width: 100%; min-width: 0; padding: 12px; background: white; border: 1px solid var(--color-line); font: 14px/1.6 var(--font-body); }
+.spiritual-editor__actions [aria-pressed=true] { background: var(--color-wine); color: white; }
+.spiritual-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 20px; color: var(--color-wine); font-weight: 600; }
+.spiritual-controls button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--color-saffron); background: #fffdf8; color: inherit; font-size: 26px; cursor: pointer; }
+.spiritual-controls button:last-child { font-size: 16px; }
+.spiritual-controls button:hover { background: var(--color-wine); color: white; }
+.spiritual-track { touch-action: pan-y pinch-zoom; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .spiritual-controls + .spiritual-track .spiritual-image-section__inner { animation: spiritual-enter .55s ease-out; }
+}
+@keyframes spiritual-enter { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+
 .admin-spiritual-description { margin-top: 24px; }
 .admin-spiritual-description > label { display: grid; color: var(--color-ink); font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; gap: 9px; }
 .admin-spiritual-description textarea { width: 100%; min-height: 220px; padding: 16px; border: 1px solid var(--color-line); border-radius: 3px; background: #fff; color: var(--color-ink); font: 16px/1.75 var(--font-body); resize: vertical; }

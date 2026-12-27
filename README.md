@@ -120,6 +120,12 @@ use `To be announced` because upcoming classes do not yet store schedule fields.
 Delivery is idempotent and audited on the class registration; failed messages
 are retried when the API restarts. Keep the access token server-side only.
 
+## Aadhi Nathar homepage slides
+
+Open `/admin/spiritual-image` and choose **+ Add slide**. Each slide has one image (JPG, PNG or WebP up to 10 MB) and descriptions in English and Tamil (20–5,000 characters each). The original counts toward the limit of three. Save a slide before switching to another. Additional slides can be deleted. Restoring the original image on slide 1 keeps its saved descriptions.
+
+When two or three slides are published, the image and localized description advance together every 12 seconds while visible. Swiping or using an arrow pauses playback. Visitors can resume with Play. Reduced motion starts paused.
+
 ## WhatsApp class links
 
 In **Registrations**, select **Send link** for one person or filter by class and choose **Send to filtered class**. Bulk sends include every matching page and respect the applied search, dates and payment status. Only approved or verified registrations qualify. Review the class date, time in India and Zoom or Google Meet URL before sending. Choose **Set up class invite** after filtering by class, or use **Save for this class** in an invite. Saving sets the date, IST time and joining link for future individual and bulk invitations across admin sessions. It sends no messages and leaves Upcoming Classes unchanged. Unsaved edits apply only to the current invitation.

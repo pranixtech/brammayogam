@@ -7,20 +7,17 @@ export function getSpiritualImage(signal) {
   return request('/api/spiritual-image', { signal, cache: 'no-store' })
 }
 
-export function uploadSpiritualImage(formData) {
-  return request('/api/admin/spiritual-image', { method: 'POST', body: formData })
+export function saveSpiritualSlide(id, formData) {
+  const path = '/api/admin/spiritual-image/slides'
+  return request(id ? `${path}/${id}` : path, { method: id ? 'PUT' : 'POST', body: formData })
+}
+
+export function deleteSpiritualSlide(id) {
+  return request(`/api/admin/spiritual-image/slides/${id}`, { method: 'DELETE' })
 }
 
 export function restoreDefaultSpiritualImage() {
   return request('/api/admin/spiritual-image', { method: 'DELETE' })
-}
-
-export function updateSpiritualImageDescription(translations) {
-  return request('/api/admin/spiritual-image/description', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ translations }),
-  })
 }
 
 export function notifySpiritualImageUpdated() {

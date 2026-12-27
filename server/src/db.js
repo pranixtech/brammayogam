@@ -94,6 +94,16 @@ export async function initializeDatabase() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
+    -- Preserve the existing first slide when upgrading the single-image table.
+    ALTER TABLE homepage_spiritual_image DROP CONSTRAINT IF EXISTS homepage_spiritual_image_id_check;
+    DO $$
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'homepage_spiritual_image'::regclass
+                     AND conname = 'spiritual_slide_slot') THEN
+        ALTER TABLE homepage_spiritual_image ADD CONSTRAINT spiritual_slide_slot CHECK (id BETWEEN 1 AND 3);
+      END IF;
+    END $$;
+
     ALTER TABLE homepage_spiritual_image
       ALTER COLUMN file_name DROP NOT NULL,
       ALTER COLUMN original_name DROP NOT NULL,
