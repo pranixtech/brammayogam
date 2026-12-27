@@ -29,7 +29,6 @@ export function HomePage({ hash, featured }) {
       {bannerAt('#journey')}
       <JourneySection />
       <UpcomingActivitiesSection />
-      <HomeVideosSection />
       {SHOW_CONTRIBUTIONS && (
         <>
           {bannerAt('#contribution')}
@@ -37,6 +36,7 @@ export function HomePage({ hash, featured }) {
         </>
       )}
       <YogiEncounterSection />
+      <HomeVideosSection />
       <PlacesTicker />
       <ImageSliderSection />
       <GuruInterviewsSection />

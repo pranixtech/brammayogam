@@ -63,7 +63,7 @@ function SlideShow({ slides }) {
 
   useEffect(() => {
     if (!visible || paused || count < 2) return
-    const timer = setTimeout(() => setIndex((index + 1) % count), 7000)
+    const timer = setTimeout(() => setIndex((index + 1) % count), 2000)
     return () => clearTimeout(timer)
   }, [count, visible, paused, index])
 
