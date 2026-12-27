@@ -124,7 +124,7 @@ are retried when the API restarts. Keep the access token server-side only.
 
 Open `/admin/spiritual-image` and choose **+ Add slide**. Each slide has one image (JPG, PNG or WebP up to 10 MB) and descriptions in English and Tamil (20–5,000 characters each). The original counts toward the limit of three. Save a slide before switching to another. Additional slides can be deleted. Restoring the original image on slide 1 keeps its saved descriptions.
 
-When two or three slides are published, the image and localized description advance together every 2 seconds while visible. Swiping or using an arrow restarts the countdown unless the visitor explicitly paused playback. Reduced motion removes the animated transition.
+When two or three slides are published, the image and localized description advance together every 4 seconds while visible. Swiping or using an arrow restarts the countdown unless the visitor explicitly paused playback. Reduced motion removes the animated transition.
 
 ## WhatsApp class links
 
