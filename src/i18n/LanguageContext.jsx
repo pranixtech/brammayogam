@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMatch } from 'react-router-dom'
 import { LanguageContext } from './languageContextState'
 import { TRANSLATIONS } from './translations'
 
@@ -21,7 +22,8 @@ function readTranslation(language, key) {
 }
 
 export function LanguageProvider({ children }) {
-  const [language, setLanguageState] = useState(getInitialLanguage)
+  const [preferredLanguage, setLanguageState] = useState(getInitialLanguage)
+  const language = useMatch('/staff') ? 'en' : preferredLanguage
 
   const setLanguage = useCallback((nextLanguage) => {
     if (nextLanguage !== 'en' && nextLanguage !== 'ta') return
@@ -31,12 +33,15 @@ export function LanguageProvider({ children }) {
   useEffect(() => {
     document.documentElement.lang = language
     document.body.dataset.language = language
+  }, [language])
+
+  useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, language)
+      window.localStorage.setItem(STORAGE_KEY, preferredLanguage)
     } catch {
       // The current visit still uses the selected language.
     }
-  }, [language])
+  }, [preferredLanguage])
 
   const t = useCallback((key) => readTranslation(language, key), [language])
   const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t])
