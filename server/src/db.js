@@ -591,6 +591,13 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS deeksha_enrollments_submission_idx
       ON deeksha_enrollments (submission_id);
 
+    CREATE TABLE IF NOT EXISTS class_link_defaults (
+      class_id BIGINT PRIMARY KEY REFERENCES upcoming_classes(id) ON DELETE CASCADE,
+      class_date TEXT NOT NULL,
+      class_time TEXT NOT NULL,
+      meeting_url TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS class_link_messages (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       batch_id UUID NOT NULL,

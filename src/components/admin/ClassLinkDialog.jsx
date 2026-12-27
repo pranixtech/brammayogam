@@ -1,6 +1,6 @@
 import DateInput from './DateInput'
 import { useEffect, useRef, useState } from 'react'
-import { getClassLinkBatch, previewClassLinks, sendClassLinks } from '../../services/submissionsApi'
+import { getClassLinkBatch, getClassLinkDefaults, previewClassLinks, saveClassLinkDefaults, sendClassLinks } from '../../services/submissionsApi'
 import { formatIndiaDate, formatIndiaTime } from '../../utils/indiaTime'
 import '../../styles/class-links.css'
 
@@ -87,27 +87,53 @@ export function ClassLinkDialog({ scope, onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [batch, setBatch] = useState(null)
+  const [saved, setSaved] = useState(false)
+  const setup = scope.setup
+  const classId = scope.filters.classId
   const single = Boolean(scope.registrationId)
   useEffect(() => {
     const element = dialog.current
     element.showModal()
     const controller = new AbortController()
-    previewClassLinks(scope, controller.signal).then(result => {
+    const load = setup ? getClassLinkDefaults(classId, controller.signal) : previewClassLinks(scope, controller.signal)
+    load.then(result => {
+      if (controller.signal.aborted) return
       setData(result)
       setDetails(result.defaults)
     }).catch(err => { if (!controller.signal.aborted) setError(err.message) })
     return () => { controller.abort(); element.close() }
-  }, [scope])
+  }, [scope, setup, classId])
 
-  const ready = data?.recipients.filter(person => !person.reason) || []
+  const ready = data?.recipients?.filter(person => !person.reason) || []
   const review = data?.details
-  const first = ready[0] || data?.recipients[0]
+  const first = ready[0] || data?.recipients?.[0]
   const edit = () => { setData({ ...data, details: null }); setError('') }
-  const change = event => setDetails({ ...details, [event.target.name]: event.target.value })
+  const change = event => {
+    setSaved(false)
+    setError('')
+    setDetails({ ...details, [event.target.name]: event.target.value })
+  }
+
+  async function save() {
+    if (busy || !dialog.current.querySelector('form').reportValidity()) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await saveClassLinkDefaults(classId, details)
+      setDetails(result.defaults)
+      setData({ ...data, ...result })
+      setSaved(true)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function submit(event) {
     event.preventDefault()
     if (busy || !data || batch) return
+    if (setup) return save()
     setBusy(true)
     setError('')
     try {
@@ -128,24 +154,26 @@ export function ClassLinkDialog({ scope, onClose }) {
     <dialog ref={dialog} className="class-link-dialog" aria-labelledby="class-link-title" onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
       <header>
         <span><WhatsAppIcon /></span>
-        <div><small>WhatsApp · {single ? 'Individual' : 'Filtered class'}</small><h2 id="class-link-title">{data?.title || 'Class details'}</h2></div>
+        <div><small>WhatsApp · {setup ? 'Invite settings' : single ? 'Individual' : 'Filtered class'}</small><h2 id="class-link-title">{data?.title || 'Class details'}</h2></div>
         <button type="button" aria-label="Close" onClick={onClose} disabled={busy}>×</button>
       </header>
-      {!data && !error && <p role="status">Checking registrations…</p>}
+      {!data && !error && <p role="status">Loading class details…</p>}
       {batch ? <SendProgress batch={batch} recipients={ready} /> : data && (
         <form id="class-link-form" onSubmit={submit}>
-          <details className="class-link-people" open={single || !ready.length}>
-            <summary>{single ? first.name : `${ready.length} of ${data.recipients.length} registrations · All matching pages`}</summary>
-            <ul>{data.recipients.map(person => (
-              <li key={person.id}>
-                <span>#{person.id} · {person.name} {person.phone && ` · +${person.phone}`}</span>
-                <b>{person.reason || (person.previous ? labels[person.previous] : 'New')}</b>
-              </li>
-            ))}</ul>
-          </details>
-          {!single && <small>One personalized message per eligible registration. Shared numbers may receive multiple messages. Preview excludes matching sends.</small>}
-          {single && first.previous && <p className="class-link-note">Previous attempt — {labels[first.previous]}. Sending again may create a duplicate.</p>}
-          {!data.configured && <p role="alert">WhatsApp Cloud API is not configured.</p>}
+          {!setup && <>
+            <details className="class-link-people" open={single || !ready.length}>
+              <summary>{single ? first.name : `${ready.length} of ${data.recipients.length} registrations · All matching pages`}</summary>
+              <ul>{data.recipients.map(person => (
+                <li key={person.id}>
+                  <span>#{person.id} · {person.name} {person.phone && ` · +${person.phone}`}</span>
+                  <b>{person.reason || (person.previous ? labels[person.previous] : 'New')}</b>
+                </li>
+              ))}</ul>
+            </details>
+            {!single && <small>One personalized message per eligible registration. Shared numbers may receive multiple messages. Preview excludes matching sends.</small>}
+            {single && first.previous && <p className="class-link-note">Previous attempt — {labels[first.previous]}. Sending again may create a duplicate.</p>}
+            {!data.configured && <p role="alert">WhatsApp Cloud API is not configured.</p>}
+          </>}
           {!review ? (
             <fieldset disabled={busy}>
               <label>Class date<DateInput type="date" name="date" required value={details.date} onChange={change} /></label>
@@ -169,16 +197,28 @@ export function ClassLinkDialog({ scope, onClose }) {
               </article>
             </div>
           ) : <p>No new messages to send. Check the skipped registrations above.</p>}
-          <p className="class-link-note">
+          {!review && <>
+            <small>Save these details for individual and group WhatsApp invites to this class only. Saving sends no messages and leaves Upcoming Classes unchanged.</small>
+            {!setup && <button type="button" className="class-link-send class-link-setup" disabled={busy || saved} onClick={save}>
+              Save for this class
+            </button>}
+            {saved ? <p className="class-link-preview" role="status">Invite details saved for this class.</p>
+              : data.hasDefaults && !Object.keys(details).some(key => details[key] !== data.defaults[key]) &&
+                <small>Using saved invite details.</small>}
+          </>}
+          {!setup && <p className="class-link-note">
             Template · brahmam_class_join (English)<br />
-            WhatsApp sends the direct meeting link shown in the preview. Anyone with the link can use it subject to the meeting host’s settings. Editing it here leaves Upcoming Classes unchanged.
-          </p>
+            WhatsApp sends the direct meeting link shown in the preview. Anyone with the link can use it subject to the meeting host’s settings.
+          </p>}
         </form>
       )}
       {error && <p role="alert">{error}</p>}
       <footer>
         <button type="button" disabled={busy} onClick={review && !batch ? edit : onClose}>{review && !batch ? 'Edit details' : 'Close'}</button>
-        {data && !batch && <button className="class-link-send" form="class-link-form" type="submit" disabled={busy || !ready.length || !data.configured}>
+        {setup && data && <button className="class-link-send" form="class-link-form" type="submit" disabled={busy || saved}>
+          {busy ? 'Saving…' : 'Save for this class'}
+        </button>}
+        {!setup && data && !batch && <button className="class-link-send" form="class-link-form" type="submit" disabled={busy || !ready.length || !data.configured}>
           <WhatsAppIcon />{busy ? 'Please wait…' : review ? `Send ${ready.length} message${ready.length === 1 ? '' : 's'}` : 'Preview message'}
         </button>}
       </footer>

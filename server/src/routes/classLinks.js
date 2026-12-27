@@ -20,16 +20,30 @@ function schedule({ date, time, link }) {
   return { date, time, link: url }
 }
 
+async function classSettings(client, classId) {
+  const { rows: [course] } = await client.query(`
+    SELECT c.title, c.meeting_url, d.class_date, d.class_time, d.meeting_url AS invite_url,
+      (SELECT json_build_object('date', class_date, 'time', class_time)
+       FROM class_link_messages WHERE class_id = c.id ORDER BY created_at DESC LIMIT 1) AS recent
+    FROM upcoming_classes c LEFT JOIN class_link_defaults d ON d.class_id = c.id
+    WHERE c.id = $1 AND c.deleted_at IS NULL`, [classId])
+  if (!course) invalid('This class is no longer available.', 404)
+  return {
+    title: course.title,
+    hasDefaults: Boolean(course.invite_url),
+    defaults: {
+      date: course.class_date || course.recent?.date || '',
+      time: course.class_time || course.recent?.time || '',
+      link: cleanMeetingUrl(course.invite_url || course.meeting_url) || '',
+    },
+  }
+}
+
 async function preview(client, filters, registrationId, details) {
   const { classId, whereClause, values } = filters
   if (!classId || classId === 'general') invalid('Select a class before sending.')
   if (registrationId !== undefined && (typeof registrationId !== 'string' || !/^[1-9]\d{0,17}$/.test(registrationId))) invalid('Choose a valid registration.')
-  const { rows: [course] } = await client.query(`SELECT title, meeting_url,
-    (SELECT json_build_object('date', class_date, 'time', class_time)
-      FROM class_link_messages WHERE class_id = $1 ORDER BY created_at DESC LIMIT 1) AS recent
-    FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL`, [classId])
-  if (!course) invalid('This class is no longer available.', 404)
-  const savedLink = cleanMeetingUrl(course.meeting_url) || ''
+  const settings = await classSettings(client, classId)
   if (registrationId) values.push(registrationId)
   const { rows } = await client.query(`
     SELECT r.*, a.whatsapp_number, m.id AS last_id, m.status AS last_status, m.recipient AS last_phone,
@@ -52,10 +66,9 @@ async function preview(client, filters, registrationId, details) {
     }
     return { id: row.id, name: row.full_name, phone, reason, previous: row.last_status, attempt: row.last_id }
   })
-  const snapshot = { classId, title: course.title, recipients, details, savedLink }
+  const snapshot = { classId, ...settings, recipients, details }
   return {
     ...snapshot,
-    defaults: { date: course.recent?.date || '', time: course.recent?.time || '', link: savedLink },
     fingerprint: crypto.createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
     configured: classMessagingReady(),
   }
@@ -81,6 +94,27 @@ export function registerClassLinkRoutes(router, registrationFilters) {
   })
 
   const path = '/admin/registrations/class-links'
+  const settingsPath = path + '/defaults/:classId'
+  router.get(settingsPath, authenticateAdmin, async (req, res) => {
+    const { classId } = registrationFilters(req.params)
+    if (classId === 'general') invalid('Select a class.')
+    res.set('Cache-Control', 'no-store').json(await classSettings(pool, classId))
+  })
+
+  router.put(settingsPath, authenticateAdmin, async (req, res) => {
+    const { classId } = registrationFilters(req.params)
+    if (classId === 'general') invalid('Select a class.')
+    const defaults = schedule(req.body || {})
+    const result = await pool.query(`
+      INSERT INTO class_link_defaults (class_id, class_date, class_time, meeting_url)
+      SELECT id, $2, $3, $4 FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL
+      ON CONFLICT (class_id) DO UPDATE SET class_date = EXCLUDED.class_date,
+        class_time = EXCLUDED.class_time, meeting_url = EXCLUDED.meeting_url
+      RETURNING class_id`, [classId, defaults.date, defaults.time, defaults.link])
+    if (!result.rows.length) invalid('This class is no longer available.', 404)
+    res.set('Cache-Control', 'no-store').json({ defaults, hasDefaults: true })
+  })
+
   router.post(path + '/preview', authenticateAdmin, async (req, res) => {
     const { filters, registrationId, details } = req.body || {}
     const result = await preview(pool, registrationFilters(filters || {}), registrationId, details && schedule(details))

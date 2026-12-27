@@ -102,6 +102,16 @@ export function deleteAdminFeedback(id) {
 
 const classLinksPath = '/api/admin/registrations/class-links'
 
+export function getClassLinkDefaults(classId, signal) {
+  return request(`${classLinksPath}/defaults/${encodeURIComponent(classId)}`, { signal, cache: 'no-store' })
+}
+
+export function saveClassLinkDefaults(classId, details) {
+  return request(`${classLinksPath}/defaults/${encodeURIComponent(classId)}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(details),
+  })
+}
+
 export function previewClassLinks(scope, signal) {
   return request(`${classLinksPath}/preview`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(scope), signal,
