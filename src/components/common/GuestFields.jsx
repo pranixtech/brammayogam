@@ -22,10 +22,10 @@ export function GuestFields({ form, setForm, disabled, onSignIn }) {
   }
   return (
     <>
-      <div className="guest-contact__header">
+      {onSignIn && <div className="guest-contact__header">
         <strong>{t('access.guestTitle')}</strong>
         <button type="button" className="user-auth-form__secondary" disabled={disabled} onClick={onSignIn}>{t('access.signIn')}</button>
-      </div>
+      </div>}
       <label>
         <span>{t('forms.city')}</span>
         <input name="city" list="guest-cities" placeholder={t('forms.selectCity')} value={form.city} onChange={update}

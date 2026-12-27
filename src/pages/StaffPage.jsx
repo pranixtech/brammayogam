@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import { request } from '../services/apiClient'
-import { getCountryOptions } from '../data/countries'
+import { GuestFields } from '../components/common/GuestFields'
+import { guestDetails } from '../utils/guestCheckout'
+import { getCountryName, getCountryOptions } from '../data/countries'
 import { formatIndiaTime } from '../utils/indiaTime'
 import '../styles/staff.css'
 
@@ -131,6 +133,7 @@ export function StaffManager() {
 function Registration({ programs, onComplete, onExpired }) {
   const [kind, setKind] = useState('class')
   const [itemId, setItemId] = useState('')
+  const [guest, setGuest] = useState({ city: '', country: 'IN', phone: '' })
   const [member, setMember] = useState(false)
   const [lookup, setLookup] = useState('')
   const [customer, setCustomer] = useState(null)
@@ -154,6 +157,21 @@ function Registration({ programs, onComplete, onExpired }) {
     event.preventDefault()
     if (!item || (linked && !customer) || busy) return
     const values = Object.fromEntries(new FormData(event.currentTarget))
+    if (!linked) {
+      values.name = values.name.trim()
+      if (!values.name || !guest.city.trim()) {
+        setError('Enter the customer’s name and city.')
+        return
+      }
+      try {
+        const { phone, city } = guestDetails(guest, 'Check the WhatsApp number and calling code.')
+        values.phone = phone
+        values.city = city
+      } catch (err) {
+        setError(err.message)
+        return
+      }
+    }
     setReview({ ...values, kind, itemId, title: item.title, amount: item.amount, method,
       ...(linked ? { lookup, userId: customer.id, name: customer.name } : {}) })
     setError('')
@@ -191,15 +209,17 @@ function Registration({ programs, onComplete, onExpired }) {
               onClick={() => run(async () => setCustomer(await send('staff/customer', { lookup })))}>Check account</button>
             {customer && <p role="status">{customer.name}</p>}
             {kind === 'recording' && !customer?.linked && <small>Recordings require an account linked to Google.</small>}
-          </> : <div className="staff-grid">
-            <label>Customer name<input name="name" required maxLength={120} /></label>
-            <label>Email (optional)<input type="email" name="email" maxLength={320} /></label>
+            <div className="staff-grid">
+              {customer?.hasPhone ? <p>Using the registered WhatsApp number.</p>
+                : <label>WhatsApp number<input type="tel" name="phone" required maxLength={22} placeholder="+91…" /></label>}
+              <label>City (optional)<input name="city" maxLength={100} /></label>
+              <label>Country<select name="country" defaultValue="IN">{countries.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
+            </div>
+          </> : <div className="staff-grid staff-guest">
+            <label>Customer name *<input name="name" required maxLength={120} autoComplete="off" /></label>
+            <GuestFields form={guest} setForm={setGuest} disabled={busy} />
           </div>}
           <div className="staff-grid">
-            {linked && customer?.hasPhone ? <p>Using the registered WhatsApp number.</p>
-              : <label>WhatsApp number<input type="tel" name="phone" required maxLength={22} placeholder="+91…" /></label>}
-            <label>City (optional)<input name="city" maxLength={100} /></label>
-            <label>Country<select name="country" defaultValue="IN">{countries.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
             <label>Payment received by<select value={method} onChange={e => setMethod(e.target.value)}>
               <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank transfer</option>
             </select></label>
@@ -212,7 +232,8 @@ function Registration({ programs, onComplete, onExpired }) {
         event.preventDefault()
         if (!busy) run(async () => onComplete(await send('staff/registrations', { ...review, confirmed: true })))
       }}>
-        <p><strong>{review.name}</strong><small>{linked ? lookup : review.phone}</small></p>
+        <p><strong>{review.name}</strong><small>{linked ? lookup : review.phone}</small>
+          {!linked && <small>{review.city} · {getCountryName(review.country, 'en')}</small>}</p>
         <p>{types[kind]} · {review.title} · #{itemId}</p>
         <p className="staff-fee">₹{review.amount} · {method.replace('_', ' ')} {review.reference}</p>
         <label className="staff-check"><input type="checkbox" required />I received the full amount and have the customer’s consent to register them.</label>

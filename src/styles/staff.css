@@ -37,3 +37,8 @@
   padding: 0 14px;
   font-size: 14px;
 }
+
+.staff-guest .guest-contact__phone { margin-bottom: 12px; }
+.staff-guest .guest-contact__phone label { margin: 0; }
+.staff-guest .guest-contact__dial select { height: 100%; }
+.staff-guest .guest-contact__dial span { border-radius: 7px; }

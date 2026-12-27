@@ -1,3 +1,4 @@
+import { guestContact } from '../guestRegistration.js'
 import { sendOtpByBlackSms } from '../blackSms.js'
 import { hasCompletedClassPayment } from './submissions.js'
 import { checkDeekshaAvailability } from '../deekshaPayments.js'
@@ -196,7 +197,12 @@ router.get('/admin/staff/receipts', async (_req, res) => res.json(await receipts
 
 function contact(body, user) {
   const name = text(user?.name || body.name)
-  const email = text(user ? user.email : body.email).toLowerCase()
+  if (!user) {
+    if (!name || name.length > 120) fail('Enter the customer’s name.')
+    const { phone, city, country } = guestContact(body)
+    return { name, phone, city, country, email: '' }
+  }
+  const email = text(user.email).toLowerCase()
   const city = text(user?.city || body.city)
   const country = text(user?.country || body.country).toUpperCase()
   let phone = text(user?.phone || body.phone).replace(/[ ()-]/g, '')
