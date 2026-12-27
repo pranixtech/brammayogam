@@ -95,7 +95,8 @@ body.admin-drawer-open { overflow: hidden; }
   place-items: center;
 }
 .admin-main-tabs__close:hover { background: #f6ede0; }
-.admin-main-tabs > button {
+.admin-category-tabs a, .admin-main-tabs > a { text-decoration: none; }
+.admin-main-tabs > a {
   display: flex;
   width: 100%;
   min-height: 50px;
@@ -106,7 +107,7 @@ body.admin-drawer-open { overflow: hidden; }
 .admin-main-tabs__icon { width: 32px; height: 32px; flex: 0 0 32px; }
 .admin-main-tabs__copy strong { font-size: 11px; line-height: 1.35; white-space: normal; }
 
-.admin-main-tabs button.is-active { background: var(--color-wine); color: white; }
+.admin-main-tabs :is(button, a).is-active { background: var(--color-wine); color: white; }
 
 @media (prefers-reduced-motion: reduce) {
   .admin-main-tabs { transition: none; }

@@ -419,7 +419,7 @@ body:has(.class-benefits-dialog[open]) { overflow: hidden; }
   .registration-payment__proof-actions { grid-template-columns: 1fr; }
   .admin-main-tabs { margin-inline: -20px; padding: 7px 20px; border-right: 0; border-left: 0; border-radius: 0; flex-wrap: nowrap; gap: 5px; scrollbar-width: none; }
   .admin-main-tabs::-webkit-scrollbar { display: none; }
-  .admin-main-tabs button { min-height: 40px; padding: 5px 10px 5px 6px; gap: 7px; }
+  .admin-main-tabs :is(button, a) { min-height: 40px; padding: 5px 10px 5px 6px; gap: 7px; }
   .admin-main-tabs__icon { width: 27px; height: 27px; font-size: 13px; }
   .admin-main-tabs__copy strong { font-size: 8px; }
   .admin-submissions__heading { flex-direction: column; }

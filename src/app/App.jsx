@@ -1,6 +1,6 @@
 import { StaffPage } from '../pages/StaffPage'
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import { Footer } from '../components/layout/Footer'
 import { Header } from '../components/layout/Header'
 import { DivineMusicButton } from '../components/common/DivineMusicButton'
@@ -50,7 +50,7 @@ export default function App() {
   const { hash, pathname } = useLocation()
   const { language, t } = useLanguage()
   const page = pathname.replace(/\/+$/, '') || '/'
-  const isAdminPage = page === '/admin' || page === '/staff'
+  const isAdminPage = Boolean(useMatch('/admin/*')) || page === '/staff'
   const [featured, setFeatured] = useState(null)
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export default function App() {
           <Route path="/terms-and-conditions" element={<LegalPage policy={termsAndConditions} />} />
           <Route path="/refund-and-cancellation-policy" element={<LegalPage policy={refundPolicy} />} />
           <Route path="/staff" element={<StaffPage />} />
-          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/*" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

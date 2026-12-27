@@ -41,6 +41,8 @@ docker compose up --build
 - Site admin: `http://localhost:8080/admin`
 - API health: `http://localhost:8080/api/health`
 
+Admin links use React Router under `/admin/*`. The default is `/admin/photos/guru`. Each menu opens its own address, such as `/admin/classes`, `/admin/registrations`, `/admin/staff` or `/admin/payments?kind=deeksha&activity=completed`. The separate staff portal remains at `/staff`. Opening a protected link while signed out prompts for admin login and keeps the requested address. Serve these browser routes through the SPA fallback in `nginx.conf`.
+
 Always use the Docker website URL above for the admin. Port `4000` is also exposed so the Vite development server can proxy admin requests while running `npm run dev`.
 
 PostgreSQL data, including class registrations and feedback, and uploaded media are stored in named Docker volumes. Gallery JPG, PNG and WebP images are normalized to WebP and limited to 10 MB each. The admin's Upcoming Activities tab accepts JPG, PNG, WebP, MP4 and WebM files up to 100 MB each. The homepage section remains hidden until its first activity is uploaded. Activity images are normalized to WebP, while activity videos are stored as local files. Admin inboxes show 20 submissions per page; public submissions are rate limited.

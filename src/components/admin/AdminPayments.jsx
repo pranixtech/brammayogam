@@ -1,5 +1,6 @@
 import DateInput from './DateInput'
-import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
 import { getCountryName } from '../../data/countries'
 import { request } from '../../services/apiClient'
 import { formatIndiaTime } from '../../utils/indiaTime'
@@ -53,10 +54,17 @@ function PaymentRow({ item, programLabel }) {
 }
 
 export function AdminPayments() {
-  const [kind, setKind] = useState('classes')
+  const [params, setParams] = useSearchParams()
+  const kind = params.get('kind') === 'deeksha' ? 'deeksha' : 'classes'
+  const period = params.get('activity')
+  const activity = Object.hasOwn(activities, period) ? period : 'current'
   const [queries, setQueries] = useState({ classes: initial, deeksha: initial })
   const [results, setResults] = useState({})
-  const query = queries[kind]
+  const saved = queries[kind]
+  const query = useMemo(() => saved.activity === activity ? saved : {
+    ...initial, activity, search: saved.search, dateFrom: saved.dateFrom, dateTo: saved.dateTo,
+    sortBy: saved.sortBy, direction: saved.direction,
+  }, [saved, activity])
   const data = results[kind]
   const loading = data?.query !== query
   const programLabel = kind === 'classes' ? 'Class' : 'Deeksha'
@@ -83,13 +91,17 @@ export function AdminPayments() {
     <section className="admin-payments" aria-label="Payment history">
       <div className="admin-payments__tabs" role="group" aria-label="Payment type">
         {Object.entries(sources).map(([key, title]) => (
-          <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{title}</button>
+          <button type="button" key={key} aria-pressed={kind === key} onClick={() => kind !== key && setParams({ kind: key, activity: queries[key].activity })}>{title}</button>
         ))}
       </div>
       <div className="payment-activities" role="group" aria-label="Activity period">
         {Object.entries(activities).map(([key, title]) => (
           <button type="button" key={key} aria-pressed={query.activity === key}
-            onClick={() => update({ activity: key, program: '', status: '', method: '', country: '', currency: '' })}>
+            onClick={() => {
+              if (key === activity) return
+              update({ activity: key, program: '', status: '', method: '', country: '', currency: '' })
+              setParams({ kind, activity: key })
+            }}>
             {title}
           </button>
         ))}

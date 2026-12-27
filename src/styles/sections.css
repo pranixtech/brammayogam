@@ -1169,18 +1169,18 @@
 .admin-dashboard__intro h1 { margin: 0; color: var(--color-wine); font-family: var(--font-display); font-size: clamp(38px, 5.5vw, 64px); font-weight: 400; line-height: 1.05; }
 
 .admin-main-tabs { display: flex; margin-bottom: 34px; padding: 7px; overflow-x: auto; border: 1px solid rgba(120, 91, 63, 0.18); border-radius: 12px; background: rgba(255, 253, 248, 0.72); flex-wrap: wrap; gap: 6px; box-shadow: 0 12px 36px rgba(73, 42, 24, 0.05); scrollbar-width: thin; }
-.admin-main-tabs button { display: inline-flex; min-height: 42px; padding: 6px 12px 6px 7px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--color-muted); cursor: pointer; align-items: center; flex: 0 0 auto; gap: 8px; text-align: left; transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast); }
-.admin-main-tabs button:hover { border-color: rgba(221, 153, 52, 0.28); background: #fffdf8; color: var(--color-wine); }
-.admin-main-tabs button.is-active { border-color: rgba(221, 153, 52, 0.42); background: #fff7e8; color: var(--color-wine); }
-.admin-main-tabs button:focus-visible { outline: 2px solid var(--color-saffron); outline-offset: 2px; }
+.admin-main-tabs :is(button, a) { display: inline-flex; min-height: 42px; padding: 6px 12px 6px 7px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--color-muted); cursor: pointer; align-items: center; flex: 0 0 auto; gap: 8px; text-align: left; transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast); }
+.admin-main-tabs :is(button, a):hover { border-color: rgba(221, 153, 52, 0.28); background: #fffdf8; color: var(--color-wine); }
+.admin-main-tabs :is(button, a).is-active { border-color: rgba(221, 153, 52, 0.42); background: #fff7e8; color: var(--color-wine); }
+.admin-main-tabs :is(button, a):focus-visible { outline: 2px solid var(--color-saffron); outline-offset: 2px; }
 .admin-main-tabs__icon { display: grid; width: 28px; height: 28px; border-radius: 7px; background: #f6ede0; color: var(--color-wine); font-family: var(--font-serif); font-size: 14px; font-weight: 700; place-items: center; transition: background var(--transition-fast), color var(--transition-fast); }
-.admin-main-tabs button.is-active .admin-main-tabs__icon { border-color: var(--color-saffron); background: var(--color-saffron); color: #fff; }
+.admin-main-tabs :is(button, a).is-active .admin-main-tabs__icon { border-color: var(--color-saffron); background: var(--color-saffron); color: #fff; }
 .admin-main-tabs__copy { display: block; min-width: 0; }
 .admin-main-tabs__copy strong { display: block; color: inherit; font-size: 9px; font-weight: 800; letter-spacing: 0.055em; line-height: 1.2; text-transform: uppercase; white-space: nowrap; }
 
 .admin-category-tabs { display: flex; margin-bottom: 28px; border-bottom: 1px solid var(--color-line); gap: clamp(20px, 4vw, 52px); overflow-x: auto; }
-.admin-category-tabs button { padding: 0 0 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-muted); cursor: pointer; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
-.admin-category-tabs button.is-active { border-bottom-color: var(--color-wine); color: var(--color-wine); }
+.admin-category-tabs a { padding: 0 0 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-muted); cursor: pointer; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
+.admin-category-tabs a.is-active { border-bottom-color: var(--color-wine); color: var(--color-wine); }
 
 .admin-entry-popup__choices { display: grid; margin-bottom: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .admin-entry-popup__choice { position: relative; display: grid; width: 100%; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--color-line); border-radius: 6px; background: #fffdf8; cursor: pointer; font: inherit; text-align: left; grid-template-columns: 118px minmax(0, 1fr); align-items: center; }
