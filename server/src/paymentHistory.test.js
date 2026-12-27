@@ -6,7 +6,7 @@ import { initializeDatabase, pool } from './db.js'
 import { paymentHistory } from './paymentHistory.js'
 
 test('payment history rejects invalid filters before querying', async () => {
-  for (const query of [{ kind: 'users' }, { activity: 'unknown' }, { sortBy: 'constructor' }, { direction: 'bad' }, { search: 'x'.repeat(121) }]) {
+  for (const query of [{ kind: 'users' }, { kind: 'recordings', source: 'other' }, { activity: 'unknown' }, { sortBy: 'constructor' }, { direction: 'bad' }, { search: 'x'.repeat(121) }]) {
     await assert.rejects(paymentHistory({ kind: 'classes', ...query }, 1, '', ''), { statusCode: 400 })
   }
   await assert.rejects(paymentHistory({ kind: 'classes' }, 1, '2026-02-03', '2026-01-01'), { statusCode: 400 })
@@ -62,4 +62,35 @@ test('history filters include archived classes and multiple Deeksha programs, co
   await db.query('UPDATE deeksha_programs SET is_published = false')
   assert.equal(await count('deeksha', 'completed'), 21)
   assert.equal(await count('deeksha', 'current'), 0)
+
+  await db.query(`
+    INSERT INTO user_accounts (full_name,email,country) VALUES ('Viewer','viewer@example.org','IN');
+    INSERT INTO class_recordings (class_id,title,file_name,delete_at) VALUES
+      (1,'Day one','one.mp4',now()+interval '1 day'), (1,'Day two','two.mp4',now()-interval '1 day');
+    INSERT INTO recording_orders (order_id,user_id,class_id,recording_id,recording_title,amount,currency,payment_id,paid_at)
+      VALUES ('order_video',1,1,1,'Day one',19900,'INR','pay_video',now()),
+             ('order_unpaid',1,1,2,'Day two',900,'JPY',NULL,NULL);
+    INSERT INTO recording_orders (order_id,user_id,class_id,legacy_recording_ids,amount,currency,payment_id,paid_at)
+      VALUES ('order_bundle',1,1,ARRAY[1,2],3480,'KWD','pay_bundle',now());
+    INSERT INTO staff_accounts (username,password_hash,salt,created_by) VALUES ('teststaff','x','x','admin');
+    INSERT INTO staff_receipts (staff_id,kind,item_id,title,customer_name,phone,email,amount,method,reference)
+      VALUES (1,'recording',1,'Yoga · Day one','Guest','123','guest@example.org',199,'UPI','receipt_abc'),
+             (1,'class',1,'Yoga','Other','456','',300,'CASH',NULL);
+    INSERT INTO recording_access_grants (recording_id,user_id,granted_by) VALUES (2,1,'admin');
+  `)
+  const recordings = extra => paymentHistory({ kind: 'recordings', ...extra }, 1, '', '')
+  assert.equal((await recordings({})).total, 4)
+  assert.equal(await count('recordings', 'current', { program: '1', status: 'VERIFIED' }), 3)
+  const staff = await recordings({ source: 'Staff', search: 'receipt_abc' })
+  assert.equal(staff.total, 1)
+  assert.equal(staff.items[0].payment_verified_by, 'Staff: teststaff')
+  assert.equal(staff.items[0].fee_amount, 199)
+  const customer = await recordings({ source: 'Customer', sortBy: 'amount', direction: 'asc' })
+  assert.deepEqual(customer.items.map(row => row.fee_amount), [3.48, 199, 900])
+  assert.equal(customer.items[0].programs.length, 2)
+  assert.equal(customer.items[1].razorpay_payment_id, 'pay_video')
+  assert.equal(customer.items[2].status, 'CREATED')
+  await db.query('DELETE FROM class_recordings WHERE id = 1')
+  assert.equal(await count('recordings', 'completed'), 4)
+  assert.equal(await count('recordings', 'completed', { search: 'Day one' }), 2)
 })

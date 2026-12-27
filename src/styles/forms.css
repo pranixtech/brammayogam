@@ -443,9 +443,9 @@ body:has(.class-benefits-dialog[open]) { overflow: hidden; }
 .admin-payments .admin-payments__filters { margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
 .admin-payments__filters label { min-width: 0; }
 .admin-payments__count { margin: 20px 0 12px; color: var(--color-muted); font-size: 13px; }
-@media (max-width: 480px) {
+@media (max-width: 680px) {
   .admin-payments__tabs { width: 100%; }
-  .admin-payments__tabs button { flex-shrink: 1; padding-inline: 8px; }
+  .admin-payments__tabs button { flex: 1 1 0; min-width: 0; padding-inline: 4px; overflow-wrap: anywhere; }
 }
 
 .payment-activities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }

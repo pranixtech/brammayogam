@@ -14,8 +14,9 @@ for (const [digits, codes] of [
 ]) {
   for (const code of codes.split(/\s+/)) supported.set(code, digits)
 }
+export const currencyDivisors = Object.fromEntries(Array.from(supported, ([code, digits]) => [code, 10 ** digits]))
 export const supportsCurrency = code => supported.has(code)
-export const feeFromSubunits = (amount, currency) => amount / 10 ** (supported.get(currency) ?? 2)
+export const feeFromSubunits = (amount, currency) => amount / (currencyDivisors[currency] ?? 100)
 
 const hour = 3600000
 const maxAge = 7 * 24 * hour

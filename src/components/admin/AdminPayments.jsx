@@ -6,18 +6,18 @@ import { request } from '../../services/apiClient'
 import { formatIndiaTime } from '../../utils/indiaTime'
 import { formatPaymentAmount } from '../../utils/paymentAmount'
 
-const initial = { activity: 'current', page: 1, search: '', program: '', status: '', method: '', currency: '', country: '',
+const initial = { source: '', activity: 'current', page: 1, search: '', program: '', status: '', method: '', currency: '', country: '',
   dateFrom: '', dateTo: '', sortBy: 'createdAt', direction: 'desc' }
 const activities = { current: 'Current activities', completed: 'Completed activities', all: 'All activities' }
-const sources = { classes: 'Class registrations', deeksha: 'Deeksha' }
+const sources = { classes: 'Class registrations', deeksha: 'Deeksha', recordings: 'Class Recordings' }
 const labels = { NONE: 'No method', REGISTERED: 'Received', LEGACY: 'Legacy submission', CREATED: 'Order created' }
 const display = value => labels[value] || value
 
 function PaymentRow({ item, programLabel }) {
   return (
     <tr>
-      <td data-label="ID / Date"><div>
-        <strong>{item.submission_id ? '#' + item.submission_id : 'Order only'}</strong>
+      <td data-label={item.source ? 'Source / Date' : 'ID / Date'}><div>
+        <strong>{item.source || (item.submission_id ? '#' + item.submission_id : 'Order only')}</strong>
         {formatIndiaTime(item.created_at)}
       </div></td>
       <td data-label="Name / Contact"><div>
@@ -25,7 +25,7 @@ function PaymentRow({ item, programLabel }) {
         {item.user_id && <small>Account #{item.user_id}</small>}
         {item.payer_name && item.payer_name !== item.full_name && <small>Paid by {item.payer_name}</small>}
         {item.email && <a href={'mailto:' + item.email}>{item.email}</a>}
-        <a href={'tel:' + item.phone.replace(/[^\d+]/g, '')}>{item.phone}</a>
+        {item.phone && <a href={'tel:' + item.phone.replace(/[^\d+]/g, '')}>{item.phone}</a>}
         {item.attendee_phone && item.attendee_phone !== item.phone && <small>Attendee {item.attendee_phone}</small>}
         <small>{[item.city, getCountryName(item.country)].filter(Boolean).join(', ')}</small>
       </div></td>
@@ -55,19 +55,20 @@ function PaymentRow({ item, programLabel }) {
 
 export function AdminPayments() {
   const [params, setParams] = useSearchParams()
-  const kind = params.get('kind') === 'deeksha' ? 'deeksha' : 'classes'
+  const kind = Object.hasOwn(sources, params.get('kind')) ? params.get('kind') : 'classes'
+  const recordings = kind === 'recordings'
   const period = params.get('activity')
-  const activity = Object.hasOwn(activities, period) ? period : 'current'
-  const [queries, setQueries] = useState({ classes: initial, deeksha: initial })
+  const activity = Object.hasOwn(activities, period) ? period : recordings ? 'all' : 'current'
+  const [queries, setQueries] = useState({ classes: initial, deeksha: initial, recordings: { ...initial, activity: 'all' } })
   const [results, setResults] = useState({})
   const saved = queries[kind]
   const query = useMemo(() => saved.activity === activity ? saved : {
-    ...initial, activity, search: saved.search, dateFrom: saved.dateFrom, dateTo: saved.dateTo,
+    ...initial, activity, source: saved.source, search: saved.search, dateFrom: saved.dateFrom, dateTo: saved.dateTo,
     sortBy: saved.sortBy, direction: saved.direction,
   }, [saved, activity])
   const data = results[kind]
   const loading = data?.query !== query
-  const programLabel = kind === 'classes' ? 'Class' : 'Deeksha'
+  const programLabel = { classes: 'Class', deeksha: 'Deeksha', recordings: 'Recording' }[kind]
   const pages = data ? Math.ceil(data.total / data.pageSize) : 0
 
   useEffect(() => {
@@ -107,7 +108,9 @@ export function AdminPayments() {
         ))}
       </div>
       <p className="payment-activities__hint">
-        {kind === 'classes'
+        {recordings
+          ? 'Includes customer orders and staff receipts. Expired or deleted recordings appear under Completed activities.'
+          : kind === 'classes'
           ? 'Upcoming classes are current. Removed classes are completed. All activities also includes general enquiries.'
           : 'Payments stay current while any selected Deeksha is published. Hidden or removed programs count as completed.'}
       </p>
@@ -117,11 +120,12 @@ export function AdminPayments() {
         </label>
         <label>{programLabel}
           <select value={query.program} onChange={e => update({ program: e.target.value })}>
-            <option value="">All {kind === 'classes' ? 'classes' : 'programs'}</option>
+            <option value="">All {recordings ? 'recordings' : kind === 'classes' ? 'classes' : 'programs'}</option>
             {data?.programs?.map(p => <option key={p.id} value={p.id}>{p.title}{p.id !== 'general' && ' (#' + p.id + ')'}</option>)}
           </select>
         </label>
         {[
+          ...(recordings ? [['source', 'Payment source', ['Staff', 'Customer']]] : []),
           ['status', 'Status', data?.statuses], ['method', 'Payment method', data?.methods],
           ['currency', 'Currency', data?.currencies], ['country', 'Country', data?.countries],
         ].map(([field, title, options]) => (
@@ -151,11 +155,11 @@ export function AdminPayments() {
         <p role="alert" className="admin-message admin-message--error">{data.error} <button type="button" onClick={() => update(query)}>Retry</button></p>
       ) : (
         <>
-          <p className="admin-payments__count" role="status">{data.total} records · Includes unpaid orders and registrations</p>
+          <p className="admin-payments__count" role="status">{data.total} records · {recordings ? 'Includes unpaid orders marked Order created' : 'Includes unpaid orders and registrations'}</p>
           {data.items.length ? (
             <div className="admin-deeksha-table-wrap">
               <table className="admin-deeksha-table" aria-label={sources[kind] + ' payment history'}>
-                <thead><tr><th>ID / Date (IST)</th><th>Name / Contact</th><th>{programLabel}</th><th>Amount</th><th>Status</th><th>Transaction</th></tr></thead>
+                <thead><tr><th>{recordings ? 'Source' : 'ID'} / Date (IST)</th><th>Name / Contact</th><th>{programLabel}</th><th>Amount</th><th>Status</th><th>Transaction</th></tr></thead>
                 <tbody>{data.items.map(item => <PaymentRow key={item.submission_id || item.razorpay_order_id} item={item} programLabel={programLabel} />)}</tbody>
               </table>
             </div>

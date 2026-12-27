@@ -1,3 +1,5 @@
+import { activeRecording } from './recordingPayments.js'
+import { currencyDivisors } from './registrationCurrency.js'
 import { pool } from './db.js'
 
 const pageSize = 20
@@ -28,10 +30,42 @@ function historySql(classes) {
     )`
 }
 
+// Orders and receipts survive video deletion. Access grants alone are not payments.
+// Aggregate legacy bundles inside the order so each charge appears only once.
+function recordingHistorySql(bind) {
+  return `
+    SELECT NULL::text AS submission_id, p.user_id, u.full_name, u.email, u.phone, u.city, u.country,
+      p.amount::numeric / COALESCE((${bind(JSON.stringify(currencyDivisors))}::jsonb ->> p.currency)::numeric, 100) AS fee_amount,
+      p.currency, p.order_id AS razorpay_order_id, p.payment_id AS razorpay_payment_id,
+      p.created_at, '' AS payer_name, '' AS attendee_phone,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object('id', ids.id::text, 'title', c.title || ' · ' ||
+          COALESCE(NULLIF(p.recording_title, ''), NULLIF(v.title, ''), 'Video #' || ids.id)) ORDER BY ids.id)
+        FROM unnest(CASE WHEN p.recording_id IS NULL THEN p.legacy_recording_ids ELSE ARRAY[p.recording_id] END) AS ids(id)
+        LEFT JOIN class_recordings v ON v.id = ids.id
+      ), jsonb_build_array(jsonb_build_object('id', 'legacy-' || p.class_id, 'title', c.title || ' · Legacy bundle'))) AS programs,
+      CASE WHEN p.paid_at IS NULL THEN 'CREATED' ELSE 'VERIFIED' END AS status,
+      'RAZORPAY' AS method, NULL::text AS payment_verified_by, p.paid_at AS payment_verified_at,
+      NULL::bigint AS staff_receipt_id, NULL::text AS staff_reference, 'Customer' AS source
+    FROM recording_orders p
+    JOIN user_accounts u ON u.id = p.user_id
+    JOIN upcoming_classes c ON c.id = p.class_id
+    UNION ALL
+    SELECT r.id::text, r.user_id, r.customer_name, r.email, r.phone, u.city, u.country,
+      r.amount, 'INR', NULL, NULL, r.created_at, '', '',
+      jsonb_build_array(jsonb_build_object('id', r.item_id::text, 'title', r.title)),
+      'VERIFIED', r.method, 'Staff: ' || s.username, r.created_at, r.id, r.reference, 'Staff'
+    FROM staff_receipts r
+    JOIN staff_accounts s ON s.id = r.staff_id
+    LEFT JOIN user_accounts u ON u.id = r.user_id
+    WHERE r.kind = 'recording'`
+}
+
 export async function paymentHistory(query, page, dateFrom, dateTo) {
-  const { kind, activity = 'all', search = '', program = '', status = '', method = '', currency = '', country = '',
+  const { kind, source = '', activity = 'all', search = '', program = '', status = '', method = '', currency = '', country = '',
     sortBy = 'createdAt', direction = 'desc' } = query
-  if (!['current', 'completed', 'all'].includes(activity) || !['classes', 'deeksha'].includes(kind) || !page || dateFrom === null || dateTo === null ||
+  if (!['current', 'completed', 'all'].includes(activity) || !['classes', 'deeksha', 'recordings'].includes(kind) ||
+      (source !== '' && (kind !== 'recordings' || !['Staff', 'Customer'].includes(source))) || !page || dateFrom === null || dateTo === null ||
       (dateFrom && dateTo && dateFrom > dateTo) || !Object.hasOwn(sorts, sortBy) ||
       !['asc', 'desc'].includes(direction) ||
       [search, program, status, method, currency, country, sortBy].some(v => typeof v !== 'string' || v.length > 120)) {
@@ -43,6 +77,7 @@ export async function paymentHistory(query, page, dateFrom, dateTo) {
   for (const [column, value] of Object.entries({ status, method, currency, country })) {
     if (value) filters.push(column + ' = ' + bind(value))
   }
+  if (source) filters.push('source = ' + bind(source))
   if (program) filters.push(`EXISTS (SELECT 1 FROM jsonb_array_elements(programs) p WHERE p->>'id' = ${bind(program)})`)
   if (dateFrom) filters.push(`created_at >= (${bind(dateFrom)}::date::timestamp AT TIME ZONE 'Asia/Kolkata')`)
   if (dateTo) filters.push(`created_at < ((${bind(dateTo)}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')`)
@@ -51,11 +86,14 @@ export async function paymentHistory(query, page, dateFrom, dateTo) {
     city, country, programs::text, method, status, payment_verified_by, staff_reference, razorpay_order_id, razorpay_payment_id) ILIKE ${bind('%' + search + '%')}`)
 
   // Classify the whole transaction once, even when it covers several programs.
-  const activePrograms = kind === 'classes'
-    ? 'SELECT id::text AS id FROM upcoming_classes WHERE deleted_at IS NULL'
-    : 'SELECT id::text AS id FROM deeksha_programs WHERE is_published'
+  const activePrograms = {
+    classes: 'SELECT id::text AS id FROM upcoming_classes WHERE deleted_at IS NULL',
+    deeksha: 'SELECT id::text AS id FROM deeksha_programs WHERE is_published',
+    recordings: `SELECT v.id::text AS id FROM class_recordings v WHERE ${activeRecording}`,
+  }[kind]
+  const records = kind === 'recordings' ? recordingHistorySql(bind) : historySql(kind === 'classes')
   const { rows: [result] } = await pool.query(`
-    WITH records AS (${historySql(kind === 'classes')}),
+    WITH records AS (${records}),
     active_programs AS (${activePrograms}),
     classified AS (
       SELECT records.*, CASE
