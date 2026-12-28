@@ -100,13 +100,16 @@ test('admin INR prices convert to the registered country and persist on both rec
   const origin = 'http://127.0.0.1:' + server.address().port + '/api'
   const client = globalThis.fetch
   const orders = new Map()
+  let gatewayStatus = 'paid'
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url.startsWith('https://api.frankfurter.dev/')) return rates()
     const endpoint = 'https://api.razorpay.com/v1/orders'
     if (url.startsWith(endpoint + '/')) {
-      const order = orders.get(url.slice(endpoint.length + 1))
+      const [id, resource] = url.slice(endpoint.length + 1).split('/')
+      const order = orders.get(id)
       assert.ok(order, 'Unknown mocked Razorpay order')
-      return Response.json({ ...order, status: 'paid' })
+      if (resource === 'payments') return Response.json({ items: order.payments || [] })
+      return Response.json({ status: gatewayStatus, ...order })
     }
     assert.equal(url, endpoint)
     const order = { ...JSON.parse(options.body), id: 'order_' + (orders.size + 1) }
@@ -263,5 +266,49 @@ test('admin INR prices convert to the registered country and persist on both rec
     assert.equal((await post('/registrations/payment-status', reference, { cookie: '' })).status, 404)
     const result = await post('/registrations/payment-status', { ...reference, email: order.prefill.email }, { cookie: '' })
     assert.equal((await result.json()).status, 'VERIFIED')
+  })
+
+  gatewayStatus = 'created'
+  await t.test('concurrent checkouts share one order and keep separate family attendees', async () => {
+    const headers = { 'X-Forwarded-For': '192.0.2.35' }
+    const otherClass = await upload('upcoming-classes', 'upcomingClass')
+    const body = { ...base, classId: otherClass, expectedAmount: 5000 }
+    const before = orders.size
+    const checkout = fields => post(endpoint, { ...body, ...fields }, headers)
+    const pair = await Promise.all([checkout(), checkout()])
+    assert.deepEqual(pair.map(r => r.status).sort(), [200, 201])
+    const [first, second] = await Promise.all(pair.map(r => r.json()))
+    assert.equal(first.orderId, second.orderId)
+    assert.equal(first.pendingRegistrationId, second.pendingRegistrationId)
+    assert.equal(orders.size, before + 1)
+    const family = { attendeeRelation: 'CHILD', attendeeName: 'Anu' }
+    const child = await (await checkout(family)).json()
+    assert.notEqual(child.orderId, first.orderId)
+    const again = await checkout({ ...family, attendeeName: ' ANU ' })
+    assert.equal((await again.json()).orderId, child.orderId)
+    assert.equal((await checkout({ ...family, attendeeName: 'Bala' })).status, 201)
+    const gateway = orders.get(first.orderId)
+    gateway.status = 'attempted'
+    gateway.payments = [{ order_id: first.orderId, status: 'authorized' }]
+    assert.equal((await checkout()).status, 409)
+    gateway.payments[0].status = 'failed'
+    assert.equal((await (await checkout()).json()).orderId, first.orderId)
+    gateway.status = 'paid'
+    gateway.payments = [{ id: 'pay_recovery', order_id: first.orderId, status: 'captured',
+      amount: first.amount, currency: first.currency }]
+    assert.equal((await (await checkout()).json()).status, 'VERIFIED')
+    await paidWebhook(first, 'pay_recovery')
+    assert.equal((await checkout()).status, 409)
+    assert.equal(orders.size, before + 3)
+    assert.equal((await db.query('SELECT id FROM class_registrations WHERE class_id=$1', [otherClass])).rowCount, 1)
+  })
+
+  await t.test('guest reuse requires both private references and matching contact', async () => {
+    const headers = { cookie: '', 'X-Forwarded-For': '192.0.2.36' }
+    const body = { ...guest, phone: '+60123456783', classId }
+    const first = await (await post(endpoint, body, headers)).json()
+    const retry = { ...body, pendingRegistrationId: first.pendingRegistrationId, razorpayOrderId: first.orderId }
+    assert.equal((await (await post(endpoint, retry, headers)).json()).orderId, first.orderId)
+    assert.notEqual((await (await post(endpoint, { ...retry, razorpayOrderId: 'order_wrong' }, headers)).json()).orderId, first.orderId)
   })
 })

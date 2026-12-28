@@ -10,7 +10,7 @@ import { ClassBenefitsButton } from '../components/ClassBenefit'
 import { useRegistrationAccess } from '../hooks/useRegistrationAccess'
 import { GuestFields } from '../components/common/GuestFields'
 import { RegistrationAccess } from '../components/common/RegistrationAccess'
-import { guestDetails, sameGuest } from '../utils/guestCheckout'
+import { guestDetails } from '../utils/guestCheckout'
 import { getUpcomingClasses, subscribeToUpcomingClasses } from '../services/classesApi'
 import { useLanguage } from '../i18n/useLanguage'
 import { localizedValue } from '../i18n/localizedContent'
@@ -83,7 +83,7 @@ export function RegistrationPage() {
     if (result.status === 'VERIFIED') {
       paymentComplete(pendingPayment)
     } else {
-      setStatus({ type: 'info', text: result.gatewayStatus === 'paid' ? 'Razorpay received the payment. Please check again shortly before making another payment.' : 'No completed payment was found. You can continue with the same payment order.' })
+      setStatus({ type: 'info', text: 'No completed payment was found. You can continue with the same payment order.' })
     }
     return result
   }
@@ -218,26 +218,21 @@ export function RegistrationPage() {
       const details = guest ? guestDetails(form, t('access.invalid')) : form
       setPaymentStep('opening')
       await loadRazorpayCheckout()
-      let order
-      const matchingGuest = guest && pendingPayment && sameGuest(pendingPayment, details)
-      if (pendingPayment && (!guest || (matchingGuest && String(pendingPayment.classId) === String(form.classId)))) {
-        const result = await checkLastPayment()
-        if (result.status === 'VERIFIED' || result.gatewayStatus === 'paid') return
-      }
       const attendeeName = form.attendeeRelation === 'SELF' ? form.fullName : form.attendeeName.trim()
       const email = form.email.trim().toLowerCase()
-      const sameAttendee = pendingPayment && (guest ? matchingGuest :
-        pendingPayment.email === email && (pendingPayment.attendeeRelation || 'SELF') === form.attendeeRelation &&
-        (pendingPayment.attendeeName || form.fullName) === attendeeName)
-      if (sameAttendee && String(pendingPayment.classId) === String(form.classId) && price.matches(pendingPayment)) {
-        order = pendingPayment.order
-      } else {
-        order = await createRegistrationPaymentOrder({ ...details, classId: form.classId, ...price.orderFields })
-        access.saveAttempt({
-          order, classId: form.classId, country: form.country, city: form.city.trim(), inrPaise: price.inrPaise,
-          email, attendeeRelation: form.attendeeRelation, attendeeName,
-        })
-      }
+      // Let the server check for registration or payment from another tab or device.
+      const order = await createRegistrationPaymentOrder({
+        ...details, classId: form.classId, ...price.orderFields,
+        ...(guest && pendingPayment && {
+          pendingRegistrationId: pendingPayment.order.pendingRegistrationId,
+          razorpayOrderId: pendingPayment.order.orderId,
+        }),
+      })
+      const attempt = { classId: form.classId, attendeeRelation: form.attendeeRelation, attendeeName }
+      if (order.status === 'VERIFIED') return paymentComplete(attempt)
+      access.saveAttempt({
+        ...attempt, order, country: form.country, city: form.city.trim(), inrPaise: price.inrPaise, email,
+      })
       const payment = await openRazorpayCheckout(order, localizedValue(selectedClass, 'title', language) || order.classTitle)
       setPaymentStep('verifying')
       await confirmRegistrationPayment({
@@ -247,9 +242,14 @@ export function RegistrationPage() {
         razorpayPaymentId: payment.razorpay_payment_id,
         razorpaySignature: payment.razorpay_signature,
       })
-      paymentComplete({ classId: form.classId, attendeeRelation: form.attendeeRelation, attendeeName })
+      paymentComplete(attempt)
     } catch (error) {
-      setStatus({ type: 'error', text: error.message })
+      const registered = error.code === 'ALREADY_REGISTERED'
+      if (registered && !guest && form.attendeeRelation === 'SELF') {
+        setPaidClassIds(current => new Set([...current, String(form.classId)]))
+        setForm(current => ({ ...current, classId: '' }))
+      }
+      setStatus({ type: 'error', text: registered ? t('forms.alreadyPaidClassError') : error.message })
     } finally {
       setPaymentStep('')
       setIsSubmitting(false)

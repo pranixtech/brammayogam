@@ -423,46 +423,129 @@ router.get('/registration-currency', async (request, response) => {
   response.json(await registrationQuote(country))
 })
 
+async function newClassOrder(client, values) {
+  const pendingId = crypto.randomUUID()
+  const order = await createRazorpayOrder({
+    amount: values.amountPaise,
+    currency: values.currency,
+    receipt: `class_${pendingId.replaceAll('-', '').slice(0, 24)}`,
+    notes: {
+      pending_registration_id: pendingId,
+      class_id: String(values.classId),
+      user_id: values.userId ? String(values.userId) : 'guest',
+    },
+  })
+  if (!order?.id || order.amount !== values.amountPaise || order.currency !== values.currency) {
+    throw requestError('Razorpay returned an invalid order. Please try again.', 502)
+  }
+
+  await client.query(
+    `INSERT INTO class_registration_payment_orders
+      (id, user_id, full_name, email, phone, city, country, message, class_id,
+       class_title, fee_amount, non_refundable, amount_paise, currency, razorpay_order_id,
+       payer_name, attendee_relation, attendee_phone)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+    [
+      pendingId, values.userId, values.fullName, values.email, values.phone,
+      values.city, values.country, values.message, values.classId, values.classTitle,
+      values.feeAmount, values.nonRefundable, values.amountPaise, values.currency, order.id,
+      values.payerName, values.attendeeRelation, values.attendeePhone,
+    ],
+  )
+  return { pendingId, orderId: order.id, created: true }
+}
+
+async function pendingClassOrder(client, values, body) {
+  const { userId, classId, attendeeRelation, fullName, phone } = values
+  // A guest's phone alone is never proof of ownership of an earlier checkout.
+  const guest = !userId && body.guest === true
+  if (!userId && (!guest || !body.pendingRegistrationId || !body.razorpayOrderId)) return
+  const identity = userId
+    ? `user_id = $2 AND attendee_relation = $3
+       AND ($3 = 'SELF' OR lower(btrim(full_name)) = lower(btrim($4)))`
+    : `user_id IS NULL AND email = '' AND phone = $2 AND id::text = $3 AND razorpay_order_id = $4`
+  const { rows } = await client.query(
+    `SELECT id, user_id, razorpay_order_id, amount_paise, currency FROM class_registration_payment_orders
+     WHERE class_id = $1 AND status = 'CREATED' AND ${identity}
+     ORDER BY created_at DESC, id DESC LIMIT 1 FOR UPDATE`,
+    userId ? [classId, userId, attendeeRelation, fullName] : [classId, phone, body.pendingRegistrationId, body.razorpayOrderId],
+  )
+  return rows[0]
+}
+
+async function checkGatewayOrder(pending) {
+  const order = await getRazorpayOrder(pending.razorpay_order_id)
+  const matches = item => item.amount === pending.amount_paise && item.currency === pending.currency
+  if (order.id !== pending.razorpay_order_id || !matches(order)) throw requestError('Payment order details do not match.', 409)
+  if (order.status === 'created') return { gatewayStatus: order.status }
+  const payments = await getRazorpayOrderPayments(order.id)
+  if (!Array.isArray(payments.items)) throw requestError('Unable to check your last payment. Please try again.', 502)
+  const attempts = payments.items.filter(item => item.order_id === order.id)
+  const captured = attempts.find(item => item.status === 'captured' && item.id && matches(item))
+  if (order.status === 'paid' && captured) return { gatewayStatus: 'paid', paymentId: captured.id }
+  if (order.status === 'attempted' && attempts.length && attempts.every(item => item.status === 'failed')) {
+    return { gatewayStatus: 'attempted' }
+  }
+  throw requestError('Your previous payment is being confirmed. Please check its status before paying again.', 409)
+}
+
+async function prepareClassCheckout(values, body) {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    // Serialize retries across tabs, devices and API workers, including the first order.
+    if (values.userId) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [`class-checkout:${values.classId}:${values.userId}`])
+    }
+    const pending = await pendingClassOrder(client, values, body)
+    if (await hasCompletedClassPayment(values, client)) {
+      throw Object.assign(requestError('This attendee is already registered for the selected class.', 409), { code: 'ALREADY_REGISTERED' })
+    }
+    let checkout
+    if (pending) {
+      const { paymentId } = await checkGatewayOrder(pending)
+      if (paymentId) {
+        checkout = { pendingId: pending.id, orderId: pending.razorpay_order_id, paymentId }
+      } else if (pending.amount_paise === values.amountPaise && pending.currency === values.currency) {
+        // Keep the checkout reference but use the latest validated attendee details.
+        await client.query(
+          `UPDATE class_registration_payment_orders SET full_name=$2, email=$3, phone=$4, city=$5,
+            country=$6, message=$7, class_title=$8, non_refundable=$9, payer_name=$10, attendee_phone=$11
+           WHERE id=$1`,
+          [pending.id, values.fullName, values.email, values.phone, values.city, values.country, values.message,
+            values.classTitle, values.nonRefundable, values.payerName, values.attendeePhone],
+        )
+        checkout = { pendingId: pending.id, orderId: pending.razorpay_order_id, created: false }
+      }
+    }
+    checkout ??= await newClassOrder(client, values)
+    await client.query('COMMIT')
+    return checkout
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined)
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
 router.post('/registrations/payment-order', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
   try {
     if (!razorpayIsConfigured()) throw requestError('Razorpay payment is not configured. Please contact the administrator.', 503)
     const values = await registrationPaymentFields(request)
-    if (await hasCompletedClassPayment(values)) {
-      throw requestError('This attendee is already registered for the selected class.', 409)
-    }
-    const pendingId = crypto.randomUUID()
-    const order = await createRazorpayOrder({
-      amount: values.amountPaise,
-      currency: values.currency,
-      receipt: `class_${pendingId.replaceAll('-', '').slice(0, 24)}`,
-      notes: {
-        pending_registration_id: pendingId,
-        class_id: String(values.classId),
-        user_id: values.userId ? String(values.userId) : 'guest',
-      },
-    })
-    if (!order?.id || order.amount !== values.amountPaise || order.currency !== values.currency) {
-      throw requestError('Razorpay returned an invalid order. Please try again.', 502)
-    }
-
-    await pool.query(
-      `INSERT INTO class_registration_payment_orders
-        (id, user_id, full_name, email, phone, city, country, message, class_id,
-         class_title, fee_amount, non_refundable, amount_paise, currency, razorpay_order_id,
-         payer_name, attendee_relation, attendee_phone)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
-      [
-        pendingId, values.userId, values.fullName, values.email, values.phone,
-        values.city, values.country, values.message, values.classId, values.classTitle,
-        values.feeAmount, values.nonRefundable, values.amountPaise, values.currency, order.id,
-        values.payerName, values.attendeeRelation, values.attendeePhone,
-      ],
-    )
+    const checkout = await prepareClassCheckout(values, request.body)
     response.set('Cache-Control', 'private, no-store')
-    return response.status(201).json({
-      pendingRegistrationId: pendingId,
+    if (checkout.paymentId) {
+      const result = await finalizeRazorpayRegistration({
+        ...checkout, expectedUserId: values.userId, verifiedBy: 'Razorpay recovery',
+      })
+      return response.json({ status: 'VERIFIED', registrationId: result.registrationId })
+    }
+    return response.status(checkout.created ? 201 : 200).json({
+      pendingRegistrationId: checkout.pendingId,
       keyId: config.razorpayKeyId,
-      orderId: order.id,
+      orderId: checkout.orderId,
       amount: values.amountPaise,
       currency: values.currency,
       organizationName: 'Brahmam Foundation',
@@ -470,6 +553,7 @@ router.post('/registrations/payment-order', optionallyAuthenticateUser, submissi
       prefill: values.email ? { name: values.payerName, email: values.email, contact: values.phone } : { contact: values.phone },
     })
   } catch (error) {
+    if (error.code === 'ALREADY_REGISTERED') return response.status(409).json({ code: error.code, message: error.message })
     return next(error)
   }
 })
@@ -494,16 +578,14 @@ router.post('/registrations/payment-status', optionallyAuthenticateUser, submiss
       return response.status(404).json({ message: 'Payment reference not found.' })
     }
     if (pending.status === 'VERIFIED') return response.json({ status: 'VERIFIED', registrationId: String(pending.registration_id) })
-    const order = await getRazorpayOrder(pending.razorpay_order_id)
-    if (order.status === 'paid' && order.amount === pending.amount_paise && order.currency === pending.currency) {
-      const payments = await getRazorpayOrderPayments(order.id)
-      const captured = payments.items?.find((item) => item.status === 'captured' && item.order_id === order.id && item.amount === pending.amount_paise && item.currency === pending.currency)
-      if (captured) {
-        const result = await finalizeRazorpayRegistration({ pendingId, orderId: order.id, paymentId: captured.id, verifiedBy: 'Razorpay recovery', expectedUserId: pending.user_id })
-        return response.json({ status: 'VERIFIED', registrationId: result.registrationId })
-      }
+    const { gatewayStatus, paymentId } = await checkGatewayOrder(pending)
+    if (paymentId) {
+      const result = await finalizeRazorpayRegistration({
+        pendingId, orderId: pending.razorpay_order_id, paymentId, verifiedBy: 'Razorpay recovery', expectedUserId: pending.user_id,
+      })
+      return response.json({ status: 'VERIFIED', registrationId: result.registrationId })
     }
-    return response.json({ status: 'PENDING', gatewayStatus: order.status })
+    return response.json({ status: 'PENDING', gatewayStatus })
   } catch (error) { return next(error) }
 })
 
