@@ -166,9 +166,9 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     await db.query("UPDATE user_accounts SET email = 'one@example.com' WHERE id = 1")
     const search = '/admin/class-recordings/viewers'
     assert.equal((await request(search, first, { search: 'one' })).status, 401)
-    for (const term of ['On', 'ONE@exa']) {
+    for (const term of ['On', 'ONE@exa', 'by0001']) {
       const response = await request(search, admin, { search: term })
-      assert.deepEqual((await response.json()).viewers, [{ id: '1', name: 'One', email: 'one@example.com' }])
+      assert.deepEqual((await response.json()).viewers, [{ id: '1', name: 'One', registrationCode: 'BY0001', email: 'one@example.com' }])
     }
     const grant = course + '/sessions/1/grant'
     const body = { email: ' One@Example.com ', userId: '1' }

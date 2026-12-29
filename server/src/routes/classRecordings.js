@@ -286,7 +286,7 @@ router.get(classPath, async (req, res) => {
      FROM recording_offers WHERE class_id = $1`, params,
   )
   const { rows: orders } = await pool.query(
-    `SELECT ${orderFields}, u.full_name AS name, u.email, u.phone, u.id AS "userId"
+    `SELECT ${orderFields}, u.full_name AS name, u.registration_code AS "registrationCode", u.email, u.phone, u.id AS "userId"
      FROM recording_orders p JOIN user_accounts u ON u.id = p.user_id
      WHERE p.class_id = $1 ORDER BY p.created_at DESC`, params,
   )
@@ -301,9 +301,9 @@ router.post('/admin/class-recordings/viewers', async (req, res) => {
   const search = typeof req.body?.search === 'string' ? req.body.search.trim() : ''
   if (!search || search.length > 320) return res.json({ viewers: [] })
   const { rows } = await pool.query(
-    `SELECT id::text AS id, full_name AS name, email FROM user_accounts
+    `SELECT id::text AS id, full_name AS name, registration_code AS "registrationCode", email FROM user_accounts
      WHERE NOT is_blocked AND NULLIF(firebase_uid, '') IS NOT NULL AND NULLIF(email, '') IS NOT NULL
-       AND (strpos(lower(full_name), lower($1)) > 0 OR strpos(lower(email), lower($1)) > 0)
+       AND (strpos(lower(registration_code), lower($1)) > 0 OR strpos(lower(full_name), lower($1)) > 0 OR strpos(lower(email), lower($1)) > 0)
      ORDER BY lower(email) = lower($1) DESC, lower(full_name) = lower($1) DESC,
        starts_with(lower(email), lower($1)) DESC, lower(full_name), id LIMIT 8`,
     [search],
@@ -321,7 +321,7 @@ async function recordingGrant(req, res) {
     return res.status(400).json({ message: 'Choose a recording and enter the registered email.' })
   }
   const { rows: [account] } = await pool.query(
-    `SELECT id, full_name AS name, email, is_blocked, firebase_uid IS NOT NULL AS linked
+    `SELECT id, full_name AS name, registration_code AS "registrationCode", email, is_blocked, firebase_uid IS NOT NULL AS linked
      FROM user_accounts WHERE lower(email) = lower($1)`, [email.trim()],
   )
   if (!account) return res.status(404).json({ message: 'No account found. Ask the viewer to sign in with Google first.' })
@@ -336,7 +336,7 @@ async function recordingGrant(req, res) {
      WHERE v.class_id = $2 AND v.id = $3 AND ${activeRecording}`, params,
   )
   if (!session) return res.status(404).json({ message: 'Recording not found or expired.' })
-  const viewer = { id: String(account.id), name: account.name, email: account.email }
+  const viewer = { id: String(account.id), name: account.name, registrationCode: account.registrationCode, email: account.email }
   if (!confirm || session.allowed) return res.json({ viewer, alreadyAllowed: session.allowed })
 
   const result = await pool.query(

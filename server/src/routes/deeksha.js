@@ -496,12 +496,12 @@ router.get('/admin/deeksha-submissions', authenticateAdmin, async (request, resp
   let whereClause = ''
   if (search) {
     values.push(`%${search}%`)
-    whereClause = `WHERE full_name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1 OR selected_programs::text ILIKE $1
+    whereClause = `WHERE (SELECT registration_code FROM user_accounts WHERE id=deeksha_submissions.user_id) ILIKE $1 OR full_name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1 OR selected_programs::text ILIKE $1
       OR id::text ILIKE $1 OR razorpay_order_id ILIKE $1 OR razorpay_payment_id ILIKE $1`
   }
   try {
     const { rows } = await pool.query(
-      `SELECT id, staff_receipt_id AS "staffReceiptId", user_id AS "userId", full_name AS "fullName", email, phone, city, country, message,
+      `SELECT id, staff_receipt_id AS "staffReceiptId", user_id AS "userId", (SELECT registration_code FROM user_accounts WHERE id=deeksha_submissions.user_id) AS "registrationCode", full_name AS "fullName", email, phone, city, country, message,
         selected_programs AS "selectedPrograms", fee_amount::double precision AS "feeAmount",
         non_refundable AS "nonRefundable", amount_paise AS "amountPaise", currency,
         payment_method AS "paymentMethod", payment_status AS "paymentStatus",

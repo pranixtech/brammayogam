@@ -82,7 +82,7 @@ export async function paymentHistory(query, page, dateFrom, dateTo) {
   if (dateFrom) filters.push(`created_at >= (${bind(dateFrom)}::date::timestamp AT TIME ZONE 'Asia/Kolkata')`)
   if (dateTo) filters.push(`created_at < ((${bind(dateTo)}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')`)
   if (/^#\d+$/.test(search)) filters.push('submission_id = ' + bind(search.slice(1)))
-  else if (search) filters.push(`concat_ws(' ', submission_id, full_name, payer_name, attendee_phone, email, phone,
+  else if (search) filters.push(`concat_ws(' ', submission_id, "registrationCode", full_name, payer_name, attendee_phone, email, phone,
     city, country, programs::text, method, status, payment_verified_by, staff_reference, razorpay_order_id, razorpay_payment_id) ILIKE ${bind('%' + search + '%')}`)
 
   // Classify the whole transaction once, even when it covers several programs.
@@ -96,13 +96,13 @@ export async function paymentHistory(query, page, dateFrom, dateTo) {
     WITH records AS (${records}),
     active_programs AS (${activePrograms}),
     classified AS (
-      SELECT records.*, CASE
+      SELECT records.*, u.registration_code AS "registrationCode", CASE
         WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(programs) p
                      JOIN active_programs a ON a.id = p->>'id') THEN 'current'
         WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(programs) p
                      WHERE p->>'id' <> 'general') THEN 'completed'
         ELSE 'unassigned'
-      END AS activity FROM records
+      END AS activity FROM records LEFT JOIN user_accounts u ON u.id=records.user_id
     ),
     history AS (SELECT * FROM classified ${activity === 'all' ? '' : 'WHERE activity = ' + bind(activity)}),
     filtered AS (SELECT * FROM history ${filters.length ? 'WHERE ' + filters.join(' AND ') : ''}),

@@ -182,7 +182,7 @@ async function customer(db, lookup) {
   const key = text(lookup)
   if (!key || key.length > 320) fail('Enter the registered email or customer ID.')
   const { rows: [user] } = await db.query(
-    `SELECT id, full_name AS name, email, COALESCE(whatsapp_number, phone) AS phone, city, country,
+    `SELECT id, registration_code AS "registrationCode", full_name AS name, email, COALESCE(whatsapp_number, phone) AS phone, city, country,
       firebase_uid IS NOT NULL AS linked FROM user_accounts
       WHERE NOT is_blocked AND (lower(email)=lower($1) OR registration_code=upper($1))`, [key])
   if (!user) fail('No active account found. Check the email or customer ID.', 404)
@@ -190,16 +190,17 @@ async function customer(db, lookup) {
 }
 
 router.post('/staff/customer', async (req, res) => {
-  const { id, name, linked, phone } = await customer(pool, req.body.lookup)
-  res.json({ id: String(id), name, linked, hasPhone: Boolean(phone) })
+  const { id, name, registrationCode, linked, phone } = await customer(pool, req.body.lookup)
+  res.json({ id: String(id), name, registrationCode, linked, hasPhone: Boolean(phone) })
 })
 
 async function receipts(staffId) {
   const { rows } = await pool.query(
-    `SELECT r.id, r.kind, r.title, r.customer_name AS name, r.phone,
+    `SELECT r.id, r.kind, r.title, r.customer_name AS name, r.phone, a.registration_code AS "registrationCode",
             ${staffId == null ? 'r.amount, r.method, r.reference,' : ''}
             r.created_at AS "createdAt", s.username
      FROM staff_receipts r JOIN staff_accounts s ON s.id=r.staff_id
+     LEFT JOIN user_accounts a ON a.id=r.user_id
      WHERE ($1::bigint IS NULL OR r.staff_id=$1) ORDER BY r.id DESC LIMIT 100`, [staffId])
   return rows
 }
@@ -279,7 +280,7 @@ async function register(db, staff, body) {
     await db.query('INSERT INTO recording_access_grants (user_id,recording_id,granted_by,staff_receipt_id) VALUES ($1,$2,$3,$4)',
       [uid, itemId, actor, receipt.id])
   }
-  return { id: receipt.id, name, title: item.title, meetingUrl: cleanMeetingUrl(item.meeting_url) }
+  return { id: receipt.id, name, registrationCode: user?.registrationCode, title: item.title, meetingUrl: cleanMeetingUrl(item.meeting_url) }
 }
 
 router.post('/staff/registrations', async (req, res) => {

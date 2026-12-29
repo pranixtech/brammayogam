@@ -1,3 +1,4 @@
+import UserId from '../common/UserId'
 import DateInput from './DateInput'
 import { useSearchParams } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
@@ -22,7 +23,7 @@ function PaymentRow({ item, programLabel }) {
       </div></td>
       <td data-label="Name / Contact"><div>
         <strong>{item.full_name}</strong>
-        {item.user_id && <small>Account #{item.user_id}</small>}
+        <UserId code={item.registrationCode} payer={item.attendee_relation && item.attendee_relation !== 'SELF'} />
         {item.payer_name && item.payer_name !== item.full_name && <small>Paid by {item.payer_name}</small>}
         {item.email && <a href={'mailto:' + item.email}>{item.email}</a>}
         {item.phone && <a href={'tel:' + item.phone.replace(/[^\d+]/g, '')}>{item.phone}</a>}

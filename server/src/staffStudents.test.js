@@ -75,4 +75,32 @@ test('staff can invite confirmed students across accounts without reading fees',
   const [receipt] = await (await call('admin/staff/receipts', undefined, 'admin')).json()
   assert.equal(Number(receipt.amount), 100)
   assert.equal(receipt.reference, 'TEST987')
+
+  assert.equal(receipt.registrationCode, null)
+  await db.query(`
+    INSERT INTO user_accounts(full_name,email,phone,country) VALUES ('Member','member@example.com','919123456780','IN');
+    UPDATE deeksha_submissions SET user_id=1, full_name='Member' WHERE id=1;`)
+  const member = { ...registration, userId: '1', lookup: 'BY0001', reference: 'TEST988' }
+  assert.equal((await (await call('staff/registrations', member)).json()).registrationCode, 'BY0001')
+  const donation = { donorName: 'Member', phone: '919123456780', email: 'member@example.com',
+    amount: 100, paymentMethod: 'UPI', utrNumber: 'TEST1234', consent: true }
+  assert.equal((await call('donations', donation, 'user')).status, 201)
+  for (const [url, field] of [
+    ['staff/students?kind=class&search=by0001', 'students'],
+    ['staff/students?kind=deeksha&search=by0001', 'students'],
+    ['admin/registrations?search=by0001', 'registrations'],
+    ['admin/deeksha-submissions?search=by0001', 'submissions'],
+    ['admin/payments?kind=classes&search=by0001', 'items'],
+    ['admin/payments?kind=deeksha&search=by0001', 'items'],
+    ['admin/donations?search=by0001', 'donations'],
+    ['admin/staff/receipts'], ['staff/receipts'],
+  ]) {
+    const response = await call(url, undefined, url.split('/')[0])
+    assert.equal(response.status, 200, url)
+    const data = await response.json()
+    const rows = field ? data[field] : data
+    assert.ok(rows.length > 0, url)
+    assert.equal(rows[0].registrationCode, 'BY0001', url)
+    if (field) assert.ok(rows.every(row => row.registrationCode === 'BY0001'), url)
+  }
 })

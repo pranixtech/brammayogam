@@ -1,3 +1,4 @@
+import UserId from './common/UserId'
 import { useEffect, useState } from 'react'
 import { request } from '../services/apiClient'
 import { getCountryName } from '../data/countries'
@@ -49,7 +50,7 @@ export default function StaffStudents({ kind, onInvite, onExpired }) {
           </select>
         </label>
         <label>Search students
-          <input type="search" maxLength={100} placeholder="Name, phone, email or city" value={search}
+          <input type="search" maxLength={100} placeholder="User ID, name, phone, email or city" value={search}
             onChange={e => { setSearch(e.target.value); setPage(1) }} />
         </label>
       </div>
@@ -63,6 +64,7 @@ export default function StaffStudents({ kind, onInvite, onExpired }) {
         <article key={student.id + '-' + student.programId} className="staff-row">
           <div>
             <strong>{student.name}</strong>
+            <UserId code={student.registrationCode} payer={student.family} />
             <small>{student.title} · #{student.id}</small>
             <small>{[student.phone && '+' + student.phone, student.email].filter(Boolean).join(' · ')}</small>
             <small>{[student.city, getCountryName(student.country, 'en'), formatIndiaTime(student.createdAt)].filter(Boolean).join(' · ')}</small>

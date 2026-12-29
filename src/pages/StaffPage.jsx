@@ -1,3 +1,4 @@
+import UserId from '../components/common/UserId'
 import StaffStudents from '../components/StaffStudents'
 import { ClassLinkDialog } from '../components/admin/ClassLinkDialog'
 import { useCallback, useEffect, useId, useState } from 'react'
@@ -46,7 +47,7 @@ function Receipts({ admin = false, refresh }) {
       {error && <p role="alert">{error}</p>}
       {!rows.length && !error && <p>No receipts yet.</p>}
       {rows.map(row => <div className="staff-row" key={row.id}>
-        <div><strong>#{row.id} · {row.name}</strong><small>{row.phone} · {types[row.kind]} · {row.title}</small>
+        <div><strong>#{row.id} · {row.name}</strong><UserId code={row.registrationCode} /><small>{row.phone} · {types[row.kind]} · {row.title}</small>
           <small>Added by {row.username} · {formatIndiaTime(row.createdAt)}</small></div>
         {admin && <div><strong>₹{row.amount}</strong><small>{row.method.replace('_', ' ')} {row.reference}</small></div>}
       </div>)}
@@ -115,7 +116,7 @@ export function StaffManager() {
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {accounts.map(account => <div key={account.id} className="staff-row">
-          <div><strong>{account.username}</strong><small>{account.enabled ? 'Active' : 'Disabled'}</small></div>
+          <div><strong>{account.username}</strong><small>Staff #{account.id}</small><small>{account.enabled ? 'Active' : 'Disabled'}</small></div>
           <details><summary>Reset password</summary>
             <form onSubmit={event => submit(event, account.id)}>
               <PasswordField label="New password · 8+ characters" />
@@ -209,7 +210,7 @@ function Registration({ programs, onComplete, onExpired }) {
             </label>
             <button type="button" className="staff-secondary" disabled={!lookup.trim()}
               onClick={() => run(async () => setCustomer(await send('staff/customer', { lookup })))}>Check account</button>
-            {customer && <p role="status">{customer.name}</p>}
+            {customer && <p role="status">{customer.name}<UserId code={customer.registrationCode} /></p>}
             {kind === 'recording' && !customer?.linked && <small>Recordings require an account linked to Google.</small>}
             <div className="staff-grid">
               {customer?.hasPhone ? <p>Using the registered WhatsApp number.</p>
@@ -234,7 +235,7 @@ function Registration({ programs, onComplete, onExpired }) {
         event.preventDefault()
         if (!busy) run(async () => onComplete(await send('staff/registrations', { ...review, confirmed: true })))
       }}>
-        <p><strong>{review.name}</strong><small>{linked ? lookup : review.phone}</small>
+        <p><strong>{review.name}</strong><UserId code={customer?.registrationCode} /><small>{linked ? lookup : review.phone}</small>
           {!linked && <small>{review.city} · {getCountryName(review.country, 'en')}</small>}</p>
         <p>{types[kind]} · {review.title} · #{itemId}</p>
         <label className="staff-check"><input type="checkbox" required />I received the full amount and have the customer’s consent to register them.</label>
@@ -314,7 +315,7 @@ export function StaffPage() {
         <div hidden={tab !== 'register'} className="staff-register">
         {receipt ? <section className="staff-box" role="status">
           <h2>Registration complete · #{receipt.id}</h2>
-          <p>{receipt.name} · {receipt.title}</p>
+          <p>{receipt.name} · {receipt.title}<UserId code={receipt.registrationCode} /></p>
           {receipt.meetingUrl && <p>Share this meeting link with the customer <a href={receipt.meetingUrl} target="_blank" rel="noreferrer">{receipt.meetingUrl}</a></p>}
           <button onClick={() => setReceipt(null)}>Register another customer</button>
         </section> : programs && <Registration programs={programs} onComplete={setReceipt} onExpired={clear} />}

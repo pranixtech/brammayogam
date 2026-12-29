@@ -1,3 +1,4 @@
+import UserId from '../common/UserId'
 import DateInput from './DateInput'
 import { useEffect, useRef, useState } from 'react'
 import { getClassLinkBatch, getClassLinkDefaults, previewClassLinks, saveClassLinkDefaults, sendClassLinks } from '../../services/submissionsApi'
@@ -73,7 +74,7 @@ function SendProgress({ batch, recipients, staff }) {
       {error && <p role="alert">{error}</p>}
       <ul>{recipients.map(person => {
         const result = byId.get(person.id)
-        return <li key={person.id}><span>{person.name} · +{person.phone}</span><b>{labels[result?.status || 'QUEUED']}</b>{result?.error && <small>{result.error}</small>}</li>
+        return <li key={person.id}><span>{person.name} · <UserId code={person.registrationCode} /> · +{person.phone}</span><b>{labels[result?.status || 'QUEUED']}</b>{result?.error && <small>{result.error}</small>}</li>
       })}</ul>
       <p>Closing this window keeps the queue running. Refresh registrations for the latest delivery status.</p>
     </div>
@@ -165,7 +166,7 @@ export function ClassLinkDialog({ scope, onClose }) {
               <summary>{single ? first.name : `${ready.length} of ${data.recipients.length} registrations · All matching pages`}</summary>
               <ul>{data.recipients.map(person => (
                 <li key={person.id}>
-                  <span>#{person.id} · {person.name} {person.phone && ` · +${person.phone}`}</span>
+                  <span>#{person.id} · {person.name} · <UserId code={person.registrationCode} /> {person.phone && ` · +${person.phone}`}</span>
                   <b>{person.reason || (person.previous ? labels[person.previous] : 'New')}</b>
                 </li>
               ))}</ul>

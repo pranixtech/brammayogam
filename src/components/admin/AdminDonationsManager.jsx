@@ -1,3 +1,4 @@
+import UserId from '../common/UserId'
 import { useEffect, useState } from 'react'
 import {
   getAdminDonations,
@@ -73,7 +74,7 @@ export function AdminDonationsManager() {
               <tbody>{donations.map((donation) => (
                 <tr key={donation.id}>
                   <td><strong>#{donation.id}</strong><small>{formatIndiaTime(donation.createdAt)}</small></td>
-                  <td><strong>{donation.donorName}</strong><small>{donation.email}</small><small>{donation.phone}</small>{donation.message && <small className="is-message">{donation.message}</small>}</td>
+                  <td><strong>{donation.donorName}</strong><UserId code={donation.registrationCode} /><small>{donation.email}</small><small>{donation.phone}</small>{donation.message && <small className="is-message">{donation.message}</small>}</td>
                   <td><strong>{formatMoney(donation.amount)}</strong><small>{donation.paymentMethod === 'BANK_TRANSFER' ? 'Bank Transfer' : 'UPI'}</small></td>
                   <td><code>{donation.utrNumber}</code></td>
                   <td><span className={`donation-status is-${donation.status.toLowerCase()}`}>{donation.status}</span><small>By: {donation.verifiedBy || '—'}</small><small>At: {formatIndiaTime(donation.verifiedAt)}</small></td>

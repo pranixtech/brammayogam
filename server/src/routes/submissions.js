@@ -756,7 +756,7 @@ function registrationFilters(query) {
       values.push(`%${search}%`)
       const parameter = `$${values.length}`
       filters.push(`(
-        full_name ILIKE ${parameter} OR payer_name ILIKE ${parameter} OR attendee_phone ILIKE ${parameter}
+        (SELECT registration_code FROM user_accounts WHERE id=class_registrations.user_id) ILIKE ${parameter} OR full_name ILIKE ${parameter} OR payer_name ILIKE ${parameter} OR attendee_phone ILIKE ${parameter}
         OR email ILIKE ${parameter} OR phone ILIKE ${parameter}
         OR class_title ILIKE ${parameter} OR payment_method ILIKE ${parameter}
         OR payment_status ILIKE ${parameter} OR razorpay_order_id ILIKE ${parameter}
@@ -812,7 +812,7 @@ router.get('/admin/registrations', authenticateAdmin, async (request, response, 
     const offsetParameter = values.length + 2
     const [items, count, classes] = await Promise.all([
       pool.query(
-        `SELECT id, staff_receipt_id AS "staffReceiptId", user_id AS "userId", full_name AS "fullName", payer_name AS "payerName",
+        `SELECT id, staff_receipt_id AS "staffReceiptId", user_id AS "userId", (SELECT registration_code FROM user_accounts WHERE id=class_registrations.user_id) AS "registrationCode", full_name AS "fullName", payer_name AS "payerName",
           attendee_relation AS "attendeeRelation", attendee_phone AS "attendeePhone", email, phone, city, country, message,
           class_id AS "classId", class_title AS "classTitle", fee_amount AS "feeAmount", currency,
           non_refundable AS "nonRefundable", payment_method AS "paymentMethod",

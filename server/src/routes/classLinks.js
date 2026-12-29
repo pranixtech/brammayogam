@@ -52,7 +52,7 @@ async function preview(client, filters, registrationId, details) {
     settings = { title: program.title, defaults: { date: '', time: '', link: cleanMeetingUrl(program.meeting_url) || '' } }
   } else settings = await classSettings(client, classId)
 
-  const source = filters.sql || `SELECT id, full_name, phone, country, attendee_relation, attendee_phone, payment_status,
+  const source = filters.sql || `SELECT id, (SELECT registration_code FROM user_accounts WHERE id=class_registrations.user_id) AS registration_code, full_name, phone, country, attendee_relation, attendee_phone, payment_status,
     (SELECT whatsapp_number FROM user_accounts a WHERE a.id=class_registrations.user_id) AS whatsapp_number
     FROM class_registrations ${whereClause}`
   if (registrationId) values.push(registrationId)
@@ -76,7 +76,7 @@ async function preview(client, filters, registrationId, details) {
       if (row.last_status === 'UNKNOWN') reason = 'Check previous attempt'
       else if (details && row.class_date === details.date && row.class_time === details.time && row.meeting_url === details.link) reason = 'Already submitted'
     }
-    return { id: row.id, name: row.full_name, phone, reason, previous: row.last_status, attempt: row.last_id }
+    return { id: row.id, name: row.full_name, registrationCode: row.registration_code, phone, reason, previous: row.last_status, attempt: row.last_id }
   })
   const snapshot = { kind: filters.kind, classId, ...settings, recipients, details }
   return {

@@ -1,3 +1,4 @@
+import UserId from '../common/UserId'
 import { useEffect, useRef, useState } from 'react'
 import { getCountryName } from '../../data/countries'
 import { getAdminUsers, setAdminUserAccess } from '../../services/adminUsersApi'
@@ -88,7 +89,7 @@ export function AdminUsersManager() {
           {users.map((user) => (
             <article className="admin-users__card" key={user.id}>
               <header>
-                <div><h3>{user.fullName}</h3><span>{user.registrationCode}</span></div>
+                <div><h3>{user.fullName}</h3><UserId code={user.registrationCode} /></div>
                 <strong className={`admin-users__status${user.isBlocked ? ' is-blocked' : ''}`}>{user.isBlocked ? 'Blocked' : 'Active'}</strong>
               </header>
               <dl>

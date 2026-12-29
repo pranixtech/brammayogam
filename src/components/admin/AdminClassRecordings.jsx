@@ -1,3 +1,4 @@
+import UserId from '../common/UserId'
 import DateInput from './DateInput'
 import { uploadRecording } from '../../services/recordingUpload'
 import { useEffect, useRef, useState } from 'react'
@@ -113,7 +114,7 @@ function AccessSettings({ offer, now, busy, update, onCopy }) {
 function PaymentRecords({ orders, refresh, busy }) {
   const [search, setSearch] = useState('')
   const results = orders.filter((item) =>
-    [item.name, item.email, item.phone, item.recordingTitle, item.orderId, item.paymentId].join(' ').toLowerCase().includes(search.toLowerCase().trim()),
+    [item.registrationCode, item.name, item.email, item.phone, item.recordingTitle, item.orderId, item.paymentId].join(' ').toLowerCase().includes(search.toLowerCase().trim()),
   )
   return (
     <section className="recordings-panel recording-orders">
@@ -125,7 +126,7 @@ function PaymentRecords({ orders, refresh, busy }) {
       {!results.length && <p>{orders.length ? 'No matching payments.' : 'No orders for this class yet.'}</p>}
       {results.map((order) => (
         <div key={order.orderId} className="recording-order">
-          <div><strong>{order.name} · #{order.userId}</strong><small>{order.email} {order.phone}</small>
+          <div><strong>{order.name}</strong><UserId code={order.registrationCode} /><small>{order.email} {order.phone}</small>
             <small>{order.recordingTitle || (order.recordingId ? 'Session #' + order.recordingId : 'Legacy class purchase')}</small></div>
           <div><strong className={order.paidAt ? 'recordings-success' : ''}>{order.paidAt ? 'Paid' : 'Pending'} · {formatPaymentAmount(order.feeAmount ?? order.amount / 100, order.currency)}</strong>
             <small>{formatIndiaTime(order.paidAt || order.createdAt)}</small></div>
@@ -224,7 +225,7 @@ function ViewerSearch({ busy, onSelect }) {
   return (
     <div className="recording-viewers">
       <label className="recordings-field">Registered viewer
-        <input type="search" placeholder="Search by name or email" maxLength={320} autoComplete="off"
+        <input type="search" placeholder="Search by user ID, name or email" maxLength={320} autoComplete="off"
           disabled={busy} value={query} onChange={event => setQuery(event.target.value)}
           onKeyDown={event => {
             if (event.key === 'Enter') event.preventDefault()
@@ -251,7 +252,7 @@ function ViewerSearch({ busy, onSelect }) {
                   else (button.previousElementSibling || button.closest('.recording-viewers').querySelector('input')).focus()
                 }
               }}>
-              <strong>{account.name}</strong>
+              <strong>{account.name}</strong> <UserId code={account.registrationCode} />
               <span>{account.email}</span>
             </button>
           ))}
@@ -306,7 +307,7 @@ function RecordingGrantDialog({ course, video, path, onClose }) {
       </div>
       <form onSubmit={event => { event.preventDefault(); if (viewer) checkOrGrant(viewer) }}>
         {viewer ? (
-          <div><strong>{viewer.name}</strong><br />{viewer.email}</div>
+          <div><strong>{viewer.name}</strong> <UserId code={viewer.registrationCode} /><br />{viewer.email}</div>
         ) : (
           <ViewerSearch busy={busy} onSelect={checkOrGrant} />
         )}

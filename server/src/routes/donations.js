@@ -1,3 +1,4 @@
+import { optionallyAuthenticateUser } from '../middleware/authenticateUser.js'
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -76,6 +77,7 @@ function toDonation(row) {
   return {
     id: String(row.id),
     donorName: row.donor_name,
+    registrationCode: row.registration_code,
     email: row.email,
     phone: row.phone,
     amount: Number(row.amount),
@@ -103,7 +105,7 @@ router.get('/donation-settings', async (_request, response, next) => {
   }
 })
 
-router.post('/donations', submissionLimiter, async (request, response, next) => {
+router.post('/donations', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
   const donorName = cleanText(request.body?.donorName, 100)
   const email = cleanEmail(request.body?.email)
   const phone = cleanPhone(request.body?.phone)
@@ -124,11 +126,11 @@ router.post('/donations', submissionLimiter, async (request, response, next) => 
   try {
     const { rows } = await pool.query(
       `INSERT INTO donations
-       (donor_name, email, phone, amount, payment_method, utr_number, message, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING')
+       (donor_name, email, phone, amount, payment_method, utr_number, message, status, user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING', $8)
        RETURNING id, donor_name, email, phone, amount, payment_method, utr_number, message,
                  status, verified_by, verified_at, created_at, updated_at`,
-      [donorName, email, phone, amount, paymentMethod, utrNumber, message],
+      [donorName, email, phone, amount, paymentMethod, utrNumber, message, request.user?.id ?? null],
     )
     return response.status(201).json({ donation: toDonation(rows[0]) })
   } catch (error) {
@@ -237,12 +239,12 @@ router.get('/admin/donations', authenticateAdmin, async (request, response, next
   if (search) {
     values.push(`%${search}%`)
     const index = values.length
-    clauses.push(`(donor_name ILIKE $${index} OR email ILIKE $${index} OR phone ILIKE $${index} OR utr_number ILIKE $${index} OR id::text ILIKE $${index})`)
+    clauses.push(`((SELECT registration_code FROM user_accounts WHERE id=donations.user_id) ILIKE $${index} OR donor_name ILIKE $${index} OR email ILIKE $${index} OR phone ILIKE $${index} OR utr_number ILIKE $${index} OR id::text ILIKE $${index})`)
   }
 
   try {
     const { rows } = await pool.query(
-      `SELECT id, donor_name, email, phone, amount, payment_method, utr_number, message,
+      `SELECT id, (SELECT registration_code FROM user_accounts WHERE id=donations.user_id) AS registration_code, donor_name, email, phone, amount, payment_method, utr_number, message,
               status, verified_by, verified_at, created_at, updated_at
        FROM donations
        ${clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''}
@@ -264,7 +266,7 @@ router.patch('/admin/donations/:id/status', authenticateAdmin, async (request, r
       `UPDATE donations
        SET status = $2, verified_by = $3, verified_at = NOW(), updated_at = NOW()
        WHERE id = $1 AND status = 'PENDING'
-       RETURNING id, donor_name, email, phone, amount, payment_method, utr_number, message,
+       RETURNING id, (SELECT registration_code FROM user_accounts WHERE id=donations.user_id) AS registration_code, donor_name, email, phone, amount, payment_method, utr_number, message,
                  status, verified_by, verified_at, created_at, updated_at`,
       [request.params.id, status, request.admin.username],
     )

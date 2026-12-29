@@ -407,6 +407,7 @@ export async function initializeDatabase() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
+    ALTER TABLE donations ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS attended_at TIMESTAMPTZ;
     CREATE INDEX IF NOT EXISTS class_attendance_idx ON class_registrations (user_id, class_id)

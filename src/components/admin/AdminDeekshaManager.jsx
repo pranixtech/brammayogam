@@ -1,3 +1,4 @@
+import UserId from '../common/UserId'
 import { useEffect, useMemo, useState } from 'react'
 import { editableValue } from '../../i18n/localizedContent'
 import { getCountryName } from '../../data/countries'
@@ -230,7 +231,7 @@ export function AdminDeekshaManager() {
               <tbody>{submissions.map((submission) => (
                 <tr key={submission.id}>
                   <td data-label="ID / Date"><div><strong>#{submission.id}</strong><small>{formatIndiaTime(submission.createdAt)}</small></div></td>
-                  <td data-label="Name"><div><strong>{submission.fullName}</strong>{submission.staffReceiptId && <small>Added by {submission.paymentVerifiedBy} · Receipt #{submission.staffReceiptId}</small>}{submission.userId && <small>Account #{submission.userId}</small>}</div></td>
+                  <td data-label="Name"><div><strong>{submission.fullName}</strong>{submission.staffReceiptId && <small>Added by {submission.paymentVerifiedBy} · Receipt #{submission.staffReceiptId}</small>}<UserId code={submission.registrationCode} /></div></td>
                   <td data-label="Contact"><div>{submission.email && <a href={`mailto:${submission.email}`}>{submission.email}</a>}<a href={`tel:${submission.phone.replace(/[^\d+]/g, '')}`}>{submission.phone}</a></div></td>
                   <td data-label="Location"><div>{submission.city || '—'}<small>{getCountryName(submission.country)}</small></div></td>
                   <td data-label="Selected Deeksha"><div><ul>{submission.selectedPrograms.map((program) => <li key={`${submission.id}-${program.id}`}>{program.title}</li>)}</ul></div></td>
