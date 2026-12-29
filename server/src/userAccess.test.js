@@ -169,7 +169,7 @@ test('user search and block actions require admin access and validate the reason
     assert.equal(calls.length, 0)
     const found = await invoke(adminUsersRouter, 'GET', '/admin/users', { cookies: { brahmam_admin: adminToken }, query: { search: '+91 98765', page: '1' } })
     assert.equal(found.status, 200)
-    assert.deepEqual(calls[0].params, ['+91 98765', '9198765', [], 26, 0])
+    assert.deepEqual(calls[0].params, ['+91 98765', '9198765', [], 25, 0])
     await invoke(adminUsersRouter, 'GET', '/admin/users', { cookies: { brahmam_admin: adminToken }, query: { search: 'India', page: '1' } })
     assert.ok(calls[1].params[2].includes('IN'))
     const blocked = await invoke(adminUsersRouter, 'PATCH', '/admin/users/17/access', { cookies: { brahmam_admin: adminToken }, body: { blocked: true, reason: 'Repeated misuse' } })

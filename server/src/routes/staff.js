@@ -1,3 +1,4 @@
+import { listUsers } from '../userDirectory.js'
 import { listStudents, studentScope } from './staffStudents.js'
 import { registerInviteRoutes } from './classLinks.js'
 import { guestContact } from '../guestRegistration.js'
@@ -152,6 +153,7 @@ router.use('/staff', async (req, res, next) => {
 })
 router.get('/staff/session', (req, res) => res.json({ username: req.staff.username }))
 
+router.get('/staff/users', listUsers)
 router.get('/staff/students', listStudents)
 registerInviteRoutes(router, '/staff/class-links', studentScope)
 

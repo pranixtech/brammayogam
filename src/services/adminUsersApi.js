@@ -1,8 +1,8 @@
 import { request } from './apiClient'
 
-export function getAdminUsers(search = '', page = 1, signal) {
-  const query = new URLSearchParams({ search, page: String(page) })
-  return request(`/api/admin/users?${query}`, { signal, cache: 'no-store' })
+export function getUsers({ search, page, type, staff, signal }) {
+  const query = new URLSearchParams({ search, type, page: String(page) })
+  return request(`/api/${staff ? 'staff' : 'admin'}/users?${query}`, { signal, cache: 'no-store' })
 }
 
 export function setAdminUserAccess(id, blocked, reason = '') {

@@ -1,3 +1,4 @@
+import { AdminUsersManager } from '../components/admin/AdminUsersManager'
 import UserId from '../components/common/UserId'
 import StaffStudents from '../components/StaffStudents'
 import { ClassLinkDialog } from '../components/admin/ClassLinkDialog'
@@ -401,10 +402,11 @@ export function StaffPage() {
         <button disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
       </form> : <>
         <nav className="staff-tabs" aria-label="Staff desk">
-          {Object.entries({ register: 'Register', class: 'Class students', deeksha: 'Deeksha students' }).map(([id, label]) =>
+          {Object.entries({ register: 'Register', class: 'Class students', deeksha: 'Deeksha students', users: 'Users' }).map(([id, label]) =>
             <button key={id} aria-pressed={tab === id} className={tab === id ? '' : 'staff-secondary'} onClick={() => setTab(id)}>{label}</button>)}
         </nav>
-        {tab !== 'register' && <StaffStudents key={tab} kind={tab} onInvite={setInvite} onExpired={clear} />}
+        {tab === 'users' && <AdminUsersManager staff onExpired={clear} />}
+        {['class', 'deeksha'].includes(tab) && <StaffStudents key={tab} kind={tab} onInvite={setInvite} onExpired={clear} />}
         <div hidden={tab !== 'register'} className="staff-register">
         {receipt ? <section className="staff-box" role="status">
           <h2>Registration complete · #{receipt.id}{receipt.deeksha && ' + #' + receipt.deeksha.id}</h2>

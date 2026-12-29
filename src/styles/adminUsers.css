@@ -36,3 +36,16 @@
   .admin-users__card h3 { font-size: 18px; }
   .admin-users__pagination { flex-wrap: wrap; }
 }
+
+.admin-users__filters { margin-bottom: 20px; flex-wrap: wrap; }
+.admin-users .admin-users__filters button[aria-pressed="true"] { background: #713f14; border-color: #713f14; color: white; }
+.admin-users__count { color: var(--color-muted); margin-bottom: 12px; }
+.admin-users__activity { margin-top: 16px; font-size: 14px; }
+.admin-users__activity summary { cursor: pointer; color: #784514; font-weight: 600; padding: 10px 0; }
+.admin-users__activity ul { padding: 0; list-style: none; }
+.admin-users__activity li { padding: 12px 0; border-top: 1px solid var(--color-line); }
+.admin-users__activity small { display: block; margin-top: 4px; color: var(--color-muted); }
+.staff-ui .admin-users__list { grid-template-columns: 1fr; }
+@media (max-width: 540px) {
+  .staff-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

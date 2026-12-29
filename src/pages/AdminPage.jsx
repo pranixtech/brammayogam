@@ -109,7 +109,7 @@ const ADMIN_ROUTES = [
   { id: 'class-recordings', label: 'Class Recordings', icon: '▶', element: <AdminClassRecordings /> },
   { id: 'registrations', label: 'Registrations', icon: '✓', element: <RegistrationsRoute /> },
   { id: 'staff', label: 'Staff', icon: '♧', element: <StaffManager /> },
-  { id: 'users', label: 'User', icon: '♙', element: <AdminUsersManager /> },
+  { id: 'users', label: 'Users', icon: '♙', element: <AdminUsersManager /> },
   { id: 'deeksha', label: 'Deeksha', icon: 'ॐ', element: <AdminDeekshaManager /> },
   { id: 'feedback', label: 'Feedback', icon: '♬', element: <AdminFeedbackManager /> },
 ]

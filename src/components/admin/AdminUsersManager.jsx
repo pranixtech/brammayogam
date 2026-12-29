@@ -1,14 +1,16 @@
 import UserId from '../common/UserId'
 import { useEffect, useRef, useState } from 'react'
 import { getCountryName } from '../../data/countries'
-import { getAdminUsers, setAdminUserAccess } from '../../services/adminUsersApi'
+import { getUsers, setAdminUserAccess } from '../../services/adminUsersApi'
 import { formatIndiaTime } from '../../utils/indiaTime'
 
 function formatPhone(value) {
-  return value ? `+${value}` : '—'
+  return value ? `+${value.replace(/^\+/, '')}` : '—'
 }
 
-export function AdminUsersManager() {
+export function AdminUsersManager({ staff = false, onExpired }) {
+  const [type, setType] = useState('all')
+  const [total, setTotal] = useState(0)
   const [searchInput, setSearchInput] = useState('')
   const [page, setPage] = useState(1)
   const [users, setUsers] = useState([])
@@ -24,15 +26,18 @@ export function AdminUsersManager() {
     const controller = new AbortController()
     activeRequest.current = controller
     const timer = window.setTimeout(() => {
-      getAdminUsers(searchInput.trim(), page, controller.signal)
+      getUsers({ search: searchInput.trim(), page, type, staff, signal: controller.signal })
         .then((payload) => {
           if (controller.signal.aborted) return
+          setTotal(payload.total)
           setUsers(payload.users)
           setHasMore(payload.hasMore)
           setMessage({ type: '', text: '' })
         })
         .catch((error) => {
           if (controller.signal.aborted || error.name === 'AbortError') return
+          if (error.status === 401 && onExpired) return onExpired()
+          setTotal(0)
           setUsers([])
           setHasMore(false)
           setMessage({ type: 'error', text: error.message })
@@ -44,7 +49,7 @@ export function AdminUsersManager() {
       controller.abort()
       if (activeRequest.current === controller) activeRequest.current = null
     }
-  }, [searchInput, page])
+  }, [searchInput, page, type, staff, onExpired])
 
   const changeSearch = (value) => {
     activeRequest.current?.abort()
@@ -59,7 +64,7 @@ export function AdminUsersManager() {
     setMessage({ type: '', text: '' })
     try {
       const payload = await setAdminUserAccess(user.id, blocked, blocked ? reason : '')
-      setUsers((current) => current.map((item) => item.id === user.id ? payload.user : item))
+      setUsers((current) => current.map((item) => item.id === user.id ? { ...item, ...payload.user } : item))
       setEditingId('')
       setReason('')
       setMessage({ type: 'success', text: blocked ? `${user.fullName} was blocked.` : `${user.fullName} can sign in again.` })
@@ -71,34 +76,54 @@ export function AdminUsersManager() {
   return (
     <section className="admin-users" aria-labelledby="admin-users-title">
       <div className="admin-upload__heading">
-        <div><p className="section-kicker">Accounts</p><h2 id="admin-users-title">Registered users</h2></div>
-        <p>Search accounts and manage sign-in access. A blocked user sees the reason when they try to sign in.</p>
+        <h2 id="admin-users-title">Users</h2>
+        <p>Search registered accounts and guest contacts. {staff ? 'Open a profile’s activity to see its history.' : 'Only registered accounts can be blocked.'}</p>
       </div>
 
       <div className="admin-users__search" role="search">
-        <label htmlFor="admin-users-search">Filter users</label>
+        <div className="admin-users__filters" role="group" aria-label="User type">
+          {Object.entries({ all: 'All', registered: 'Registered', guests: 'Guests' }).map(([key, label]) => (
+            <button type="button" key={key} aria-pressed={type === key} onClick={() => {
+              if (key !== type) { changeSearch(searchInput); setType(key) }
+            }}>{label}</button>
+          ))}
+        </div>
+        <label htmlFor="admin-users-search">Search users</label>
         <div>
-          <input id="admin-users-search" type="search" value={searchInput} maxLength={100} placeholder="Name, phone, WhatsApp, email, city, country or registration ID" onChange={(event) => changeSearch(event.target.value)} />
+          <input id="admin-users-search" type="search" value={searchInput} maxLength={100} placeholder="Name, phone, email, city, country or BY ID" onChange={(event) => changeSearch(event.target.value)} />
           {searchInput && <button type="button" onClick={() => changeSearch('')}>Clear</button>}
         </div>
       </div>
 
+      {!isLoading && <p className="admin-users__count">{total} {total === 1 ? 'result' : 'results'}</p>}
       {message.text && <p className={`admin-message admin-message--${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
       {isLoading ? <p className="admin-empty-state" role="status">Loading users…</p> : users.length ? (
         <div className="admin-users__list">
           {users.map((user) => (
-            <article className="admin-users__card" key={user.id}>
+            <article className="admin-users__card" key={user.guest ? JSON.stringify([user.fullName, user.phone, user.email]) : user.id}>
               <header>
                 <div><h3>{user.fullName}</h3><UserId code={user.registrationCode} /></div>
-                <strong className={`admin-users__status${user.isBlocked ? ' is-blocked' : ''}`}>{user.isBlocked ? 'Blocked' : 'Active'}</strong>
+                {!user.guest && <strong className={`admin-users__status${user.isBlocked ? ' is-blocked' : ''}`}>{user.isBlocked ? 'Blocked' : 'Active'}</strong>}
               </header>
               <dl>
                 <div><dt>Mobile</dt><dd>{formatPhone(user.phone)}</dd></div>
                 <div><dt>WhatsApp</dt><dd>{formatPhone(user.whatsappNumber)}</dd></div>
                 <div><dt>Email</dt><dd>{user.email || '—'}</dd></div>
-                <div><dt>Location</dt><dd>{[user.city, user.country && (getCountryName(user.country) || user.country)].filter(Boolean).join(', ') || '—'}</dd></div>
-                <div><dt>Registered</dt><dd>{formatIndiaTime(user.createdAt)}</dd></div>
+                <div><dt>Location</dt><dd>{[user.city, user.country && (getCountryName(user.country, 'en') || user.country)].filter(Boolean).join(', ') || '—'}</dd></div>
+                <div><dt>{user.guest ? 'First seen' : 'Registered'}</dt><dd>{formatIndiaTime(user.createdAt)}</dd></div>
               </dl>
+              {user.activities.length > 0 && <details className="admin-users__activity">
+                <summary>Activity ({user.activities.length})</summary>
+                <ul>{user.activities.map((entry, index) => (
+                  <li key={index}>
+                    <strong>{entry.kind}</strong>{entry.title && ' · ' + entry.title}
+                    {entry.name && entry.name !== user.fullName && <small>{entry.name}</small>}
+                    <small>{formatIndiaTime(entry.date)} · {entry.confirmed ? 'Confirmed' : 'Unconfirmed'}</small>
+                    {entry.staff && <small>Added by {entry.staff}</small>}
+                  </li>
+                ))}</ul>
+              </details>}
+              {!staff && !user.guest && <>
               {user.isBlocked && <p className="admin-users__reason"><strong>Block reason:</strong> {user.blockedReason}<small>Blocked {formatIndiaTime(user.blockedAt)}{user.blockedBy ? ` by ${user.blockedBy}` : ''}</small></p>}
               <div className="admin-users__actions">
                 {user.isBlocked ? <button type="button" disabled={busyId === user.id} onClick={() => updateUser(user, false)}>{busyId === user.id ? 'Updating…' : 'Unblock user'}</button>
@@ -114,10 +139,11 @@ export function AdminUsersManager() {
                   </div>
                 </form>
               )}
+              </>}
             </article>
           ))}
         </div>
-      ) : <p className="admin-empty-state">No registered users found.</p>}
+      ) : <p className="admin-empty-state">No matching users found.</p>}
 
       {!isLoading && (page > 1 || hasMore) && <nav className="admin-users__pagination" aria-label="User pages">
         <button type="button" disabled={page === 1} onClick={() => { setPage((current) => current - 1); setIsLoading(true) }}>Previous</button>
