@@ -23,7 +23,7 @@ function readTranslation(language, key) {
 
 export function LanguageProvider({ children }) {
   const [preferredLanguage, setLanguageState] = useState(getInitialLanguage)
-  const language = useMatch('/staff') ? 'en' : preferredLanguage
+  const language = useMatch('/staff/*') ? 'en' : preferredLanguage
 
   const setLanguage = useCallback((nextLanguage) => {
     if (nextLanguage !== 'en' && nextLanguage !== 'ta') return

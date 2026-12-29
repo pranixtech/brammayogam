@@ -46,6 +46,3 @@
 .admin-users__activity li { padding: 12px 0; border-top: 1px solid var(--color-line); }
 .admin-users__activity small { display: block; margin-top: 4px; color: var(--color-muted); }
 .staff-ui .admin-users__list { grid-template-columns: 1fr; }
-@media (max-width: 540px) {
-  .staff-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}

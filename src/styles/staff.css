@@ -42,9 +42,9 @@
 .staff-guest .guest-contact__phone label { margin: 0; }
 .staff-guest .guest-contact__dial select { height: 100%; }
 .staff-guest .guest-contact__dial span { border-radius: 7px; }
+.staff-workspace { max-width: 790px; margin-inline: auto; grid-template-columns: minmax(0, 1fr); }
+.staff-register[hidden] { display: none; }
 .staff-register:not([hidden]) { display: grid; gap: 22px; }
-.staff-tabs { display: flex; gap: 6px; }
-.staff-tabs button { flex: 1; padding: 8px 6px; font-size: 14px; }
 .staff-heading { margin: 0; padding: 0; border: 0; }
 .staff-heading h2 { margin: 0; }
 .staff-ui .staff-invite { display: inline-flex; align-items: center; gap: 7px; background: #11634f; border-color: #11634f; }

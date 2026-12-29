@@ -1,3 +1,6 @@
+import { createPortal } from 'react-dom'
+import { Navigate, Route, Routes, useMatch, useNavigate } from 'react-router-dom'
+import { DashboardLayout } from '../components/common/DashboardLayout'
 import { AdminUsersManager } from '../components/admin/AdminUsersManager'
 import UserId from '../components/common/UserId'
 import StaffStudents from '../components/StaffStudents'
@@ -343,20 +346,39 @@ function Registration({ programs, onComplete, onExpired }) {
   )
 }
 
-export function StaffPage() {
-  const [tab, setTab] = useState('register')
+const staffRoutes = [
+  { id: 'register', label: 'Register', icon: '+' },
+  { id: 'class-students', label: 'Class students', icon: '▤' },
+  { id: 'deeksha-students', label: 'Deeksha students', icon: '◆' },
+  { id: 'users', label: 'Users', icon: '◎' },
+  { id: 'receipts', label: 'My receipts', icon: '▧' },
+]
+
+function StudentPage({ kind, onExpired }) {
   const [invite, setInvite] = useState(null)
+  return (
+    <>
+      <StaffStudents kind={kind} onInvite={setInvite} onExpired={onExpired} />
+      {invite && createPortal(<ClassLinkDialog scope={invite} onClose={() => setInvite(null)} />, document.body)}
+    </>
+  )
+}
+
+export function StaffPage() {
+  const navigate = useNavigate()
+  const registering = useMatch('/staff/register')
+  const [checking, setChecking] = useState(true)
   const [staff, setStaff] = useState(null)
   const [programs, setPrograms] = useState(null)
   const [receipt, setReceipt] = useState(null)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(true)
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
     request('/api/staff/session', { signal: controller.signal }).then(setStaff)
       .catch(err => { if (err.status !== 401 && !controller.signal.aborted) setError(err.message) })
-      .finally(() => { if (!controller.signal.aborted) setBusy(false) })
+      .finally(() => { if (!controller.signal.aborted) setChecking(false) })
     return () => controller.abort()
   }, [])
 
@@ -369,8 +391,6 @@ export function StaffPage() {
   }, [staff])
 
   const clear = useCallback(() => {
-    setTab('register')
-    setInvite(null)
     setStaff(null)
     setPrograms(null)
     setReceipt(null)
@@ -385,42 +405,57 @@ export function StaffPage() {
       if (staff) {
         await send('staff/logout', {})
         clear()
+        navigate('/staff', { replace: true })
       } else setStaff(await send('staff/login', Object.fromEntries(new FormData(event.currentTarget))))
     } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
 
-  return (
-    <><div className="staff-page staff-ui">
-      <header>
-        <div><small>Brahmam Foundation</small><h1>Staff {staff ? 'desk' : 'login'}</h1></div>
-        {staff && <div><strong>{staff.username}</strong> <button disabled={busy} onClick={authenticate}>Sign out</button></div>}
-      </header>
+  if (checking) return <p className="staff-page" role="status">Checking staff session…</p>
+  if (!staff) return (
+    <div className="staff-page staff-ui">
+      <header><div><small>Brahmam Foundation</small><h1>Staff login</h1></div></header>
       {error && <p role="alert">{error}</p>}
-      {!staff ? <form className="staff-box staff-login" onSubmit={authenticate}>
+      <form className="staff-box staff-login" onSubmit={authenticate}>
         <label>Mobile number or existing username<input name="username" required autoComplete="username" autoCapitalize="none" /></label>
         <PasswordField label="Password" login />
         <button disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
-      </form> : <>
-        <nav className="staff-tabs" aria-label="Staff desk">
-          {Object.entries({ register: 'Register', class: 'Class students', deeksha: 'Deeksha students', users: 'Users' }).map(([id, label]) =>
-            <button key={id} aria-pressed={tab === id} className={tab === id ? '' : 'staff-secondary'} onClick={() => setTab(id)}>{label}</button>)}
-        </nav>
-        {tab === 'users' && <AdminUsersManager staff onExpired={clear} />}
-        {['class', 'deeksha'].includes(tab) && <StaffStudents key={tab} kind={tab} onInvite={setInvite} onExpired={clear} />}
-        <div hidden={tab !== 'register'} className="staff-register">
-        {receipt ? <section className="staff-box" role="status">
-          <h2>Registration complete · #{receipt.id}{receipt.deeksha && ' + #' + receipt.deeksha.id}</h2>
-          <p>{receipt.name} · {receipt.title}<UserId code={receipt.registrationCode} /></p>
-          {receipt.meetingUrl && <p>Meeting link <a href={receipt.meetingUrl} target="_blank" rel="noreferrer">{receipt.meetingUrl}</a></p>}
-          {receipt.deeksha && <p>Deeksha · {receipt.deeksha.title}
-            {receipt.deeksha.meetingUrl && <> · <a href={receipt.deeksha.meetingUrl} target="_blank" rel="noreferrer">Deeksha meeting link</a></>}</p>}
-          <button onClick={() => setReceipt(null)}>Register another customer</button>
-        </section> : programs && <Registration programs={programs} onComplete={setReceipt} onExpired={clear} />}
-        <Receipts refresh={receipt?.id} />
-        </div>
-      </>}
+      </form>
     </div>
-    {staff && invite && <ClassLinkDialog scope={invite} onClose={() => setInvite(null)} />}
-    </>
+  )
+
+  return (
+    <DashboardLayout
+      area="staff"
+      title="Staff desk"
+      menuTitle="Staff desk"
+      items={staffRoutes}
+      account={<>
+        <strong>{staff.username}</strong>
+        <button className="admin-button admin-button--quiet" disabled={busy} onClick={authenticate}>Sign out</button>
+      </>}
+    >
+      <div className="staff-workspace staff-ui">
+        {error && <p role="alert">{error}</p>}
+        {/* Keep the registration draft mounted while staff look up a customer. */}
+        <div hidden={!registering} className="staff-register">
+          {receipt ? <section className="staff-box" role="status">
+            <h2>Registration complete · #{receipt.id}{receipt.deeksha && ' + #' + receipt.deeksha.id}</h2>
+            <p>{receipt.name} · {receipt.title}<UserId code={receipt.registrationCode} /></p>
+            {receipt.meetingUrl && <p>Meeting link <a href={receipt.meetingUrl} target="_blank" rel="noreferrer">{receipt.meetingUrl}</a></p>}
+            {receipt.deeksha && <p>Deeksha · {receipt.deeksha.title}
+              {receipt.deeksha.meetingUrl && <> · <a href={receipt.deeksha.meetingUrl} target="_blank" rel="noreferrer">Deeksha meeting link</a></>}</p>}
+            <button onClick={() => setReceipt(null)}>Register another customer</button>
+          </section> : programs && <Registration programs={programs} onComplete={setReceipt} onExpired={clear} />}
+        </div>
+        <Routes>
+          <Route path="register" element={null} />
+          <Route path="class-students" element={<StudentPage key="class" kind="class" onExpired={clear} />} />
+          <Route path="deeksha-students" element={<StudentPage key="deeksha" kind="deeksha" onExpired={clear} />} />
+          <Route path="users" element={<AdminUsersManager staff onExpired={clear} />} />
+          <Route path="receipts" element={<Receipts refresh={receipt?.id} />} />
+          <Route path="*" element={<Navigate to="/staff/register" replace />} />
+        </Routes>
+      </div>
+    </DashboardLayout>
   )
 }

@@ -50,7 +50,8 @@ export default function App() {
   const { hash, pathname } = useLocation()
   const { language, t } = useLanguage()
   const page = pathname.replace(/\/+$/, '') || '/'
-  const isAdminPage = Boolean(useMatch('/admin/*')) || page === '/staff'
+  const staffMatch = useMatch('/staff/*')
+  const isAdminPage = Boolean(useMatch('/admin/*')) || Boolean(staffMatch)
   const [featured, setFeatured] = useState(null)
 
   useEffect(() => {
@@ -109,7 +110,7 @@ export default function App() {
           <Route path="/privacy-policy" element={<LegalPage policy={privacyPolicy} />} />
           <Route path="/terms-and-conditions" element={<LegalPage policy={termsAndConditions} />} />
           <Route path="/refund-and-cancellation-policy" element={<LegalPage policy={refundPolicy} />} />
-          <Route path="/staff" element={<StaffPage />} />
+          <Route path="/staff/*" element={<StaffPage />} />
           <Route path="/admin/*" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
