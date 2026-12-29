@@ -1,4 +1,6 @@
-import { useEffect, useId, useState } from 'react'
+import StaffStudents from '../components/StaffStudents'
+import { ClassLinkDialog } from '../components/admin/ClassLinkDialog'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { request } from '../services/apiClient'
 import { GuestFields } from '../components/common/GuestFields'
 import { guestDetails } from '../utils/guestCheckout'
@@ -40,13 +42,13 @@ function Receipts({ admin = false, refresh }) {
   return (
     <section className="staff-box">
       <h2>{admin ? 'Staff receipts' : 'My receipts'}</h2>
-      <small>Latest 100 payments · INR</small>
+      <small>{admin ? 'Latest 100 payments · INR' : 'Latest 100 registrations'}</small>
       {error && <p role="alert">{error}</p>}
       {!rows.length && !error && <p>No receipts yet.</p>}
       {rows.map(row => <div className="staff-row" key={row.id}>
         <div><strong>#{row.id} · {row.name}</strong><small>{row.phone} · {types[row.kind]} · {row.title}</small>
           <small>Added by {row.username} · {formatIndiaTime(row.createdAt)}</small></div>
-        <div><strong>₹{row.amount}</strong><small>{row.method.replace('_', ' ')} {row.reference}</small></div>
+        {admin && <div><strong>₹{row.amount}</strong><small>{row.method.replace('_', ' ')} {row.reference}</small></div>}
       </div>)}
     </section>
   )
@@ -172,7 +174,7 @@ function Registration({ programs, onComplete, onExpired }) {
         return
       }
     }
-    setReview({ ...values, kind, itemId, title: item.title, amount: item.amount, method,
+    setReview({ ...values, kind, itemId, title: item.title, selection: item.selection, method,
       ...(linked ? { lookup, userId: customer.id, name: customer.name } : {}) })
     setError('')
   }
@@ -190,12 +192,12 @@ function Registration({ programs, onComplete, onExpired }) {
             </label>
             <label>{types[kind]}
               <select required value={itemId} onChange={e => setItemId(e.target.value)}>
-                <option value="">{programs[kind].length ? 'Select…' : 'No priced items available'}</option>
-                {programs[kind].map(row => <option key={row.id} value={row.id}>{row.title} · ₹{row.amount} · #{row.id}</option>)}
+                <option value="">{programs[kind].length ? 'Select…' : 'No items available'}</option>
+                {programs[kind].map(row => <option key={row.id} value={row.id}>{row.title} · #{row.id}</option>)}
               </select>
             </label>
           </div>
-          {item && <p className="staff-fee">Amount due · ₹{item.amount} {item.deleteAt && <small>Viewing ends {formatIndiaTime(item.deleteAt)}</small>}</p>}
+          {item?.deleteAt && <small>Viewing ends {formatIndiaTime(item.deleteAt)}</small>}
           {kind !== 'recording' && <label>Customer type
             <select value={member ? 'member' : 'guest'} onChange={e => { setMember(e.target.value === 'member'); setCustomer(null) }}>
               <option value="guest">Guest · no account</option><option value="member">Registered customer</option>
@@ -235,7 +237,6 @@ function Registration({ programs, onComplete, onExpired }) {
         <p><strong>{review.name}</strong><small>{linked ? lookup : review.phone}</small>
           {!linked && <small>{review.city} · {getCountryName(review.country, 'en')}</small>}</p>
         <p>{types[kind]} · {review.title} · #{itemId}</p>
-        <p className="staff-fee">₹{review.amount} · {method.replace('_', ' ')} {review.reference}</p>
         <label className="staff-check"><input type="checkbox" required />I received the full amount and have the customer’s consent to register them.</label>
         <div className="staff-row">
           <button type="button" disabled={busy} className="staff-secondary" onClick={() => { setReview(null); setError('') }}>Edit</button>
@@ -248,6 +249,8 @@ function Registration({ programs, onComplete, onExpired }) {
 }
 
 export function StaffPage() {
+  const [tab, setTab] = useState('register')
+  const [invite, setInvite] = useState(null)
   const [staff, setStaff] = useState(null)
   const [programs, setPrograms] = useState(null)
   const [receipt, setReceipt] = useState(null)
@@ -270,12 +273,14 @@ export function StaffPage() {
     return () => controller.abort()
   }, [staff])
 
-  function clear() {
+  const clear = useCallback(() => {
+    setTab('register')
+    setInvite(null)
     setStaff(null)
     setPrograms(null)
     setReceipt(null)
     setError('')
-  }
+  }, [])
 
   async function authenticate(event) {
     event.preventDefault()
@@ -290,7 +295,7 @@ export function StaffPage() {
   }
 
   return (
-    <div className="staff-page staff-ui">
+    <><div className="staff-page staff-ui">
       <header>
         <div><small>Brahmam Foundation</small><h1>Staff {staff ? 'desk' : 'login'}</h1></div>
         {staff && <div><strong>{staff.username}</strong> <button disabled={busy} onClick={authenticate}>Sign out</button></div>}
@@ -301,6 +306,12 @@ export function StaffPage() {
         <PasswordField label="Password" login />
         <button disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
       </form> : <>
+        <nav className="staff-tabs" aria-label="Staff desk">
+          {Object.entries({ register: 'Register', class: 'Class students', deeksha: 'Deeksha students' }).map(([id, label]) =>
+            <button key={id} aria-pressed={tab === id} className={tab === id ? '' : 'staff-secondary'} onClick={() => setTab(id)}>{label}</button>)}
+        </nav>
+        {tab !== 'register' && <StaffStudents key={tab} kind={tab} onInvite={setInvite} onExpired={clear} />}
+        <div hidden={tab !== 'register'} className="staff-register">
         {receipt ? <section className="staff-box" role="status">
           <h2>Registration complete · #{receipt.id}</h2>
           <p>{receipt.name} · {receipt.title}</p>
@@ -308,7 +319,10 @@ export function StaffPage() {
           <button onClick={() => setReceipt(null)}>Register another customer</button>
         </section> : programs && <Registration programs={programs} onComplete={setReceipt} onExpired={clear} />}
         <Receipts refresh={receipt?.id} />
+        </div>
       </>}
     </div>
+    {staff && invite && <ClassLinkDialog scope={invite} onClose={() => setInvite(null)} />}
+    </>
   )
 }

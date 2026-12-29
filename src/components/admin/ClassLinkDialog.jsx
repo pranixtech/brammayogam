@@ -41,7 +41,7 @@ export function ClassLinkAction({ item, onOpen }) {
   )
 }
 
-function SendProgress({ batch, recipients }) {
+function SendProgress({ batch, recipients, staff }) {
   const [messages, setMessages] = useState([])
   const [error, setError] = useState('')
   useEffect(() => {
@@ -49,7 +49,7 @@ function SendProgress({ batch, recipients }) {
     let timer
     async function poll() {
       try {
-        const data = await getClassLinkBatch(batch.batchId, controller.signal)
+        const data = await getClassLinkBatch(batch.batchId, controller.signal, staff)
         setMessages(data.messages)
         setError('')
         if (!data.messages.some(m => ['QUEUED', 'SENDING'].includes(m.status))) return
@@ -60,7 +60,7 @@ function SendProgress({ batch, recipients }) {
     }
     poll()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [batch])
+  }, [batch, staff])
   const byId = new Map(messages.map(m => [m.id, m]))
   const finished = messages.filter(m => !['QUEUED', 'SENDING'].includes(m.status))
   const failed = finished.filter(m => m.status === 'FAILED').length
@@ -154,11 +154,11 @@ export function ClassLinkDialog({ scope, onClose }) {
     <dialog ref={dialog} className="class-link-dialog" aria-labelledby="class-link-title" onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
       <header>
         <span><WhatsAppIcon /></span>
-        <div><small>WhatsApp · {setup ? 'Invite settings' : single ? 'Individual' : 'Filtered class'}</small><h2 id="class-link-title">{data?.title || 'Class details'}</h2></div>
+        <div><small>WhatsApp · {setup ? 'Invite settings' : single ? 'Individual' : scope.filters.kind === 'deeksha' ? 'Filtered Deeksha' : 'Filtered class'}</small><h2 id="class-link-title">{data?.title || 'Class details'}</h2></div>
         <button type="button" aria-label="Close" onClick={onClose} disabled={busy}>×</button>
       </header>
       {!data && !error && <p role="status">Loading class details…</p>}
-      {batch ? <SendProgress batch={batch} recipients={ready} /> : data && (
+      {batch ? <SendProgress batch={batch} recipients={ready} staff={scope.staff} /> : data && (
         <form id="class-link-form" onSubmit={submit}>
           {!setup && <>
             <details className="class-link-people" open={single || !ready.length}>
@@ -197,7 +197,7 @@ export function ClassLinkDialog({ scope, onClose }) {
               </article>
             </div>
           ) : <p>No new messages to send. Check the skipped registrations above.</p>}
-          {!review && <>
+          {!scope.staff && !review && <>
             <small>Save these details for individual and group WhatsApp invites to this class only. Saving sends no messages and leaves Upcoming Classes unchanged.</small>
             {!setup && <button type="button" className="class-link-send class-link-setup" disabled={busy || saved} onClick={save}>
               Save for this class

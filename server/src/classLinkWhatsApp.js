@@ -77,8 +77,15 @@ async function processNext() {
       ORDER BY created_at, registration_id LIMIT 1 FOR UPDATE SKIP LOCKED)
     RETURNING *`)
   if (!message) return false
-  const { rows: [current] } = await pool.query(`
+  const { rows: [current] } = message.deeksha_submission_id ? await pool.query(`
+    SELECT r.phone, r.country, a.whatsapp_number FROM deeksha_submissions r
+    LEFT JOIN user_accounts a ON a.id=r.user_id
+    JOIN deeksha_programs d ON d.id=$2 AND d.is_published
+    WHERE r.id=$1 AND r.payment_status='VERIFIED'
+      AND EXISTS (SELECT 1 FROM jsonb_array_elements(r.selected_programs) p WHERE p->>'id'=d.id::text)`,
+  [message.deeksha_submission_id, message.deeksha_program_id]) : await pool.query(`
     SELECT r.*, a.whatsapp_number FROM class_registrations r
+    JOIN upcoming_classes c ON c.id=r.class_id AND c.deleted_at IS NULL
     LEFT JOIN user_accounts a ON a.id = r.user_id
     WHERE r.id = $1 AND r.class_id = $2 AND r.payment_status IN ('VERIFIED','APPROVED')`,
   [message.registration_id, message.class_id])

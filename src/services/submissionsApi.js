@@ -112,18 +112,20 @@ export function saveClassLinkDefaults(classId, details) {
   })
 }
 
+const invitePath = staff => staff ? '/api/staff/class-links' : classLinksPath
+
 export function previewClassLinks(scope, signal) {
-  return request(`${classLinksPath}/preview`, {
+  return request(`${invitePath(scope.staff)}/preview`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(scope), signal,
   })
 }
 
 export function sendClassLinks(payload) {
-  return request(classLinksPath, {
+  return request(invitePath(payload.staff), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
   })
 }
 
-export function getClassLinkBatch(batchId, signal) {
-  return request(`${classLinksPath}/${encodeURIComponent(batchId)}`, { signal, cache: 'no-store' })
+export function getClassLinkBatch(batchId, signal, staff) {
+  return request(`${invitePath(staff)}/${encodeURIComponent(batchId)}`, { signal, cache: 'no-store' })
 }

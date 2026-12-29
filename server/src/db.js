@@ -627,6 +627,21 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    -- An invite targets either a class registration or one program in a Deeksha submission.
+    ALTER TABLE class_link_messages ADD COLUMN IF NOT EXISTS deeksha_submission_id BIGINT REFERENCES deeksha_submissions(id) ON DELETE CASCADE;
+    ALTER TABLE class_link_messages ADD COLUMN IF NOT EXISTS deeksha_program_id BIGINT;
+    ALTER TABLE class_link_messages ALTER COLUMN registration_id DROP NOT NULL, ALTER COLUMN class_id DROP NOT NULL;
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='class_link_messages'::regclass AND conname='invite_target') THEN
+        ALTER TABLE class_link_messages ADD CONSTRAINT invite_target CHECK (
+          (registration_id IS NOT NULL AND class_id IS NOT NULL AND deeksha_submission_id IS NULL AND deeksha_program_id IS NULL)
+          OR (registration_id IS NULL AND class_id IS NULL AND deeksha_submission_id IS NOT NULL AND deeksha_program_id IS NOT NULL));
+      END IF;
+    END $$;
+    CREATE UNIQUE INDEX IF NOT EXISTS deeksha_link_active_idx ON class_link_messages (deeksha_submission_id,deeksha_program_id)
+      WHERE status IN ('QUEUED','SENDING') AND deeksha_submission_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS deeksha_link_latest_idx ON class_link_messages (deeksha_submission_id,deeksha_program_id,created_at DESC)
+      WHERE deeksha_submission_id IS NOT NULL;
     ALTER TABLE class_link_messages ADD COLUMN IF NOT EXISTS join_token UUID;
     ALTER TABLE class_link_messages ADD COLUMN IF NOT EXISTS use_invite_url BOOLEAN NOT NULL DEFAULT FALSE;
     CREATE UNIQUE INDEX IF NOT EXISTS class_link_join_token_idx ON class_link_messages (join_token)

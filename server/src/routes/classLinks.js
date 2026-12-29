@@ -43,16 +43,28 @@ async function preview(client, filters, registrationId, details) {
   const { classId, whereClause, values } = filters
   if (!classId || classId === 'general') invalid('Select a class before sending.')
   if (registrationId !== undefined && (typeof registrationId !== 'string' || !/^[1-9]\d{0,17}$/.test(registrationId))) invalid('Choose a valid registration.')
-  const settings = await classSettings(client, classId)
+  const deeksha = filters.kind === 'deeksha'
+  let settings
+  if (deeksha) {
+    const { rows: [program] } = await client.query(
+      'SELECT title, meeting_url FROM deeksha_programs WHERE id=$1 AND is_published', [classId])
+    if (!program) invalid('This program is no longer available.', 404)
+    settings = { title: program.title, defaults: { date: '', time: '', link: cleanMeetingUrl(program.meeting_url) || '' } }
+  } else settings = await classSettings(client, classId)
+
+  const source = filters.sql || `SELECT id, full_name, phone, country, attendee_relation, attendee_phone, payment_status,
+    (SELECT whatsapp_number FROM user_accounts a WHERE a.id=class_registrations.user_id) AS whatsapp_number
+    FROM class_registrations ${whereClause}`
   if (registrationId) values.push(registrationId)
   const { rows } = await client.query(`
-    SELECT r.*, a.whatsapp_number, m.id AS last_id, m.status AS last_status, m.recipient AS last_phone,
+    SELECT r.*, m.id AS last_id, m.status AS last_status, m.recipient AS last_phone,
       m.class_date, m.class_time, m.meeting_url
-    FROM (SELECT id, user_id, full_name, phone, country, attendee_relation, attendee_phone, payment_status
-      FROM class_registrations ${whereClause} ${registrationId ? `AND id = $${values.length}` : ''}) r
-    LEFT JOIN user_accounts a ON a.id = r.user_id
-    LEFT JOIN LATERAL (SELECT * FROM class_link_messages WHERE registration_id = r.id
-      ORDER BY created_at DESC LIMIT 1) m ON true ORDER BY r.id`, values)
+    FROM (${source}) r
+    LEFT JOIN LATERAL (SELECT * FROM class_link_messages WHERE ${deeksha
+      ? 'deeksha_submission_id=r.id AND deeksha_program_id::text=r.program_id'
+      : 'registration_id=r.id'}
+      ORDER BY created_at DESC LIMIT 1) m ON true
+    ${registrationId ? `WHERE r.id = $${values.length}` : ''} ORDER BY r.id`, values)
   if (!rows.length) invalid('No matching registrations. Refresh the list.', 409)
   const recipients = rows.map(row => {
     const phone = recipientFor(row)
@@ -66,7 +78,7 @@ async function preview(client, filters, registrationId, details) {
     }
     return { id: row.id, name: row.full_name, phone, reason, previous: row.last_status, attempt: row.last_id }
   })
-  const snapshot = { classId, ...settings, recipients, details }
+  const snapshot = { kind: filters.kind, classId, ...settings, recipients, details }
   return {
     ...snapshot,
     fingerprint: crypto.createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
@@ -115,48 +127,7 @@ export function registerClassLinkRoutes(router, registrationFilters) {
     res.set('Cache-Control', 'no-store').json({ defaults, hasDefaults: true })
   })
 
-  router.post(path + '/preview', authenticateAdmin, async (req, res) => {
-    const { filters, registrationId, details } = req.body || {}
-    const result = await preview(pool, registrationFilters(filters || {}), registrationId, details && schedule(details))
-    res.set('Cache-Control', 'no-store').json(result)
-  })
-
-  router.post(path, authenticateAdmin, async (req, res) => {
-    const { filters, registrationId, details, fingerprint } = req.body || {}
-    if (!classMessagingReady()) invalid('WhatsApp Cloud API is not configured.', 503)
-    const scope = registrationFilters(filters || {})
-    if (!scope.classId || scope.classId === 'general') invalid('Select a class before sending.')
-    const checked = schedule(details || {})
-    const client = await pool.connect()
-    try {
-      await client.query('BEGIN')
-      await client.query('SELECT id FROM upcoming_classes WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [scope.classId])
-      const result = await preview(client, scope, registrationId, checked)
-      if (fingerprint !== result.fingerprint) invalid('Recipients or message details changed. Preview again.', 409)
-      const ready = result.recipients.filter(person => !person.reason)
-      if (!ready.length) invalid('No eligible registrations to send.', 409)
-      const batchId = crypto.randomUUID()
-      await client.query(`INSERT INTO class_link_messages
-        (batch_id, registration_id, class_id, recipient, attendee, title, class_date, class_time, meeting_url, requested_by)
-        SELECT $1, id, $2, phone, name, $3, $4, $5, $6, $7
-        FROM jsonb_to_recordset($8::jsonb) AS selected(id bigint, phone text, name text)`,
-      [batchId, scope.classId, result.title, checked.date, checked.time, checked.link, req.admin.username, JSON.stringify(ready)])
-      await client.query('COMMIT')
-      res.status(202).json({ batchId, count: ready.length })
-    } catch (error) {
-      await client.query('ROLLBACK')
-      throw error
-    } finally {
-      client.release()
-    }
-  })
-  router.get(path + '/:batchId', authenticateAdmin, async (req, res) => {
-    if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(req.params.batchId)) invalid('Invalid send reference.')
-    const { rows } = await pool.query(`SELECT registration_id AS id, status, error, recipient,
-      updated_at AS "updatedAt", class_date AS date, class_time AS time
-      FROM class_link_messages WHERE batch_id = $1 ORDER BY registration_id`, [req.params.batchId])
-    res.set('Cache-Control', 'no-store').json({ messages: rows })
-  })
+  registerInviteRoutes(router, path, registrationFilters, authenticateAdmin)
 
   router.get('/whatsapp/webhook', (req, res) => {
     if (!config.whatsappWebhookVerifyToken || req.query['hub.mode'] !== 'subscribe'
@@ -167,5 +138,55 @@ export function registerClassLinkRoutes(router, registrationFilters) {
     if (!validMetaSignature(req.rawBody, req.get('x-hub-signature-256'), config.whatsappAppSecret)) return res.sendStatus(403)
     await recordStatuses(req.body)
     res.sendStatus(200)
+  })
+}
+
+// Staff mounts this after its session middleware and supplies its own restricted filters.
+export function registerInviteRoutes(router, path, registrationFilters, auth = []) {
+  router.post(path + '/preview', auth, async (req, res) => {
+    const { filters, registrationId, details } = req.body || {}
+    const result = await preview(pool, registrationFilters(filters || {}), registrationId, details && schedule(details))
+    res.set('Cache-Control', 'no-store').json(result)
+  })
+
+  router.post(path, auth, async (req, res) => {
+    const { filters, registrationId, details, fingerprint } = req.body || {}
+    if (!classMessagingReady()) invalid('WhatsApp Cloud API is not configured.', 503)
+    const scope = registrationFilters(filters || {})
+    if (!scope.classId || scope.classId === 'general') invalid('Select a class before sending.')
+    const checked = schedule(details || {})
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      const deeksha = scope.kind === 'deeksha'
+      await client.query(deeksha
+        ? 'SELECT id FROM deeksha_programs WHERE id=$1 AND is_published FOR UPDATE'
+        : 'SELECT id FROM upcoming_classes WHERE id=$1 AND deleted_at IS NULL FOR UPDATE', [scope.classId])
+      const result = await preview(client, scope, registrationId, checked)
+      if (fingerprint !== result.fingerprint) invalid('Recipients or message details changed. Preview again.', 409)
+      const ready = result.recipients.filter(person => !person.reason)
+      if (!ready.length) invalid('No eligible registrations to send.', 409)
+      const batchId = crypto.randomUUID()
+      await client.query(`INSERT INTO class_link_messages
+        (batch_id, ${deeksha ? 'deeksha_submission_id, deeksha_program_id' : 'registration_id, class_id'}, recipient, attendee, title, class_date, class_time, meeting_url, requested_by)
+        SELECT $1, id, $2, phone, name, $3, $4, $5, $6, $7
+        FROM jsonb_to_recordset($8::jsonb) AS selected(id bigint, phone text, name text)`,
+      [batchId, scope.classId, result.title, checked.date, checked.time, checked.link, req.staff ? `Staff #${req.staff.id}` : req.admin.username, JSON.stringify(ready)])
+      await client.query('COMMIT')
+      res.status(202).json({ batchId, count: ready.length })
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
+  })
+  router.get(path + '/:batchId', auth, async (req, res) => {
+    if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(req.params.batchId)) invalid('Invalid send reference.')
+    const { rows } = await pool.query(`SELECT COALESCE(registration_id,deeksha_submission_id) AS id, status, error, recipient,
+      updated_at AS "updatedAt", class_date AS date, class_time AS time
+      FROM class_link_messages WHERE batch_id = $1 AND ($2::text IS NULL OR requested_by=$2) ORDER BY 1`,
+    [req.params.batchId, req.staff ? `Staff #${req.staff.id}` : null])
+    res.set('Cache-Control', 'no-store').json({ messages: rows })
   })
 }

@@ -1,3 +1,5 @@
+import { listStudents, studentScope } from './staffStudents.js'
+import { registerInviteRoutes } from './classLinks.js'
 import { guestContact } from '../guestRegistration.js'
 import { sendOtpByBlackSms } from '../blackSms.js'
 import { hasCompletedClassPayment } from './submissions.js'
@@ -150,6 +152,14 @@ router.use('/staff', async (req, res, next) => {
 })
 router.get('/staff/session', (req, res) => res.json({ username: req.staff.username }))
 
+router.get('/staff/students', listStudents)
+registerInviteRoutes(router, '/staff/class-links', studentScope)
+
+function selectionToken(kind, item) {
+  return createHmac('sha256', config.jwtSecret)
+    .update(JSON.stringify(['staff-selection', kind, String(item.id), item.title, Number(item.amount)])).digest('hex')
+}
+
 const products = {
   class: `SELECT id, title, fee_amount AS amount, non_refundable, meeting_url
           FROM upcoming_classes WHERE deleted_at IS NULL AND fee_amount > 0`,
@@ -163,7 +173,7 @@ router.get('/staff/programs', async (_req, res) => {
   const items = {}
   for (const [kind, sql] of Object.entries(products)) {
     const { rows } = await pool.query(sql + ' ORDER BY 1 DESC')
-    items[kind] = rows.map(item => ({ id: String(item.id), title: item.title, amount: Number(item.amount), deleteAt: item.delete_at }))
+    items[kind] = rows.map(item => ({ id: String(item.id), title: item.title, selection: selectionToken(kind, item), deleteAt: item.delete_at }))
   }
   res.json(items)
 })
@@ -186,7 +196,8 @@ router.post('/staff/customer', async (req, res) => {
 
 async function receipts(staffId) {
   const { rows } = await pool.query(
-    `SELECT r.id, r.kind, r.title, r.customer_name AS name, r.phone, r.amount, r.method, r.reference,
+    `SELECT r.id, r.kind, r.title, r.customer_name AS name, r.phone,
+            ${staffId == null ? 'r.amount, r.method, r.reference,' : ''}
             r.created_at AS "createdAt", s.username
      FROM staff_receipts r JOIN staff_accounts s ON s.id=r.staff_id
      WHERE ($1::bigint IS NULL OR r.staff_id=$1) ORDER BY r.id DESC LIMIT 100`, [staffId])
@@ -230,7 +241,7 @@ async function register(db, staff, body) {
   const { name, phone, email, city, country } = contact(body, user)
   const uid = user?.id ?? null
   const { rows: [item] } = await db.query(products[kind] + (kind === 'recording' ? ' AND v.id=$1 FOR UPDATE OF v' : ' AND id=$1 FOR UPDATE'), [itemId])
-  if (!item || Number(item.amount) !== body.amount || item.title !== body.title) fail('Selection or price changed. Refresh and check again.', 409)
+  if (!item || selectionToken(kind, item) !== body.selection || item.title !== body.title) fail('Selection or price changed. Refresh and check again.', 409)
   if (kind === 'class' && await hasCompletedClassPayment({ userId: uid, email, phone, classId: itemId, fullName: name, attendeeRelation: 'SELF' }, db)) {
     fail('Customer already registered for this class.', 409)
   }
@@ -257,12 +268,12 @@ async function register(db, staff, body) {
        payment_verified_at,payment_status_updated_by,payment_status_updated_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$1,'VERIFIED',NOW(),$10,NOW())`, [...fields, itemId, item.title])
   } else if (kind === 'deeksha') {
-    const snapshot = [{ id: itemId, title: item.title, feeAmount: body.amount, nonRefundable: item.non_refundable }]
+    const snapshot = [{ id: itemId, title: item.title, feeAmount: Number(item.amount), nonRefundable: item.non_refundable }]
     const { rows: [submission] } = await db.query(
       `INSERT INTO deeksha_submissions (full_name,email,phone,city,country,user_id,fee_amount,non_refundable,
        payment_method,payment_verified_by,staff_receipt_id,selected_programs,amount_paise,payment_status,payment_verified_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'VERIFIED',NOW()) RETURNING id`,
-      [...fields, JSON.stringify(snapshot), Math.round(body.amount * 100)])
+      [...fields, JSON.stringify(snapshot), Math.round(Number(item.amount) * 100)])
     if (uid) await db.query('INSERT INTO deeksha_enrollments (user_id,program_id,submission_id) VALUES ($1,$2,$3)', [uid, itemId, submission.id])
   } else {
     await db.query('INSERT INTO recording_access_grants (user_id,recording_id,granted_by,staff_receipt_id) VALUES ($1,$2,$3,$4)',
