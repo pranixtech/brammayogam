@@ -25,6 +25,14 @@ body:has(.bf-invoice[open]) { overflow: hidden; }
 .bf-invoice .total { margin-top: 16px; font-size: 19px; }
 .bf-invoice footer { justify-content: flex-end; padding: 0 5% 5%; }
 .bf-invoice footer button:last-child { background: #754415; color: white; }
+.bf-invoice__contact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 10px 0 0;
+}
+.bf-invoice__contact dt { color: #795536; }
+.bf-invoice__contact dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 @media print {
   body:has(.bf-invoice[open]) > :not(.bf-invoice), .bf-invoice header button, .bf-invoice footer { display: none !important; }
   body:has(.bf-invoice[open]) { overflow: visible; }

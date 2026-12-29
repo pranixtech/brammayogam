@@ -184,6 +184,11 @@ test('admin INR prices convert to the registered country and persist on both rec
     const mine = await (await client(url, { headers: { cookie: cookie('user') } })).json()
     assert.deepEqual(mine.map(row => row.invoice_id).sort(), ['inv_1', 'inv_2'])
     assert.ok(mine.every(row => row.status === 'VERIFIED' && row.razorpay_payment_id))
+    for (const invoice of mine) {
+      assert.equal(invoice.registrationCode, 'BY0001')
+      assert.equal(invoice.billing_phone, '+60123456789')
+      assert.equal(invoice.billing_email, 'test@example.com')
+    }
     assert.equal(orders.size, 2)
     await db.query("INSERT INTO user_accounts(full_name) VALUES ('Other')")
     const other = 'brahmam_user=' + jwt.sign({ id: '2' }, config.jwtSecret, {

@@ -68,7 +68,11 @@ function invoiceRecords(kind, bind) {
   const recordings = kind === 'recordings'
   const records = recordings ? recordingHistorySql(bind) : historySql(kind === 'classes')
   const orders = recordings ? 'recording_orders' : kind === 'classes' ? 'class_registration_payment_orders' : 'deeksha_payment_orders'
-  return `SELECT h.*, o.invoice_id FROM (${records}) h
+  return `SELECT h.*, o.invoice_id, u.registration_code AS "registrationCode",
+      COALESCE(NULLIF(h.phone, ''), u.whatsapp_number, u.phone) AS billing_phone,
+      COALESCE(NULLIF(h.email, ''), u.email) AS billing_email
+    FROM (${records}) h
+    LEFT JOIN user_accounts u ON u.id=h.user_id
     LEFT JOIN ${orders} o ON o.${recordings ? 'order_id' : 'razorpay_order_id'}=h.razorpay_order_id`
 }
 
@@ -78,7 +82,7 @@ export async function accountInvoices(userId) {
   const sources = ['classes', 'deeksha', 'recordings'].map(kind => `
     SELECT '${kind}' AS kind, submission_id, full_name, payer_name, method, status,
       fee_amount, currency, created_at, payment_verified_at, invoice_id, razorpay_payment_id,
-      razorpay_order_id, staff_receipt_id,
+      razorpay_order_id, staff_receipt_id, "registrationCode", billing_phone, billing_email,
       (SELECT json_agg(json_build_object('title', p->>'title')) FROM jsonb_array_elements(programs) p) AS programs
     FROM (${invoiceRecords(kind, bind)}) invoices
     WHERE user_id=$1 AND fee_amount>0 AND
@@ -122,13 +126,13 @@ export async function paymentHistory(query, page, dateFrom, dateTo) {
     WITH records AS (${records}),
     active_programs AS (${activePrograms}),
     classified AS (
-      SELECT records.*, u.registration_code AS "registrationCode", CASE
+      SELECT records.*, CASE
         WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(programs) p
                      JOIN active_programs a ON a.id = p->>'id') THEN 'current'
         WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(programs) p
                      WHERE p->>'id' <> 'general') THEN 'completed'
         ELSE 'unassigned'
-      END AS activity FROM records LEFT JOIN user_accounts u ON u.id=records.user_id
+      END AS activity FROM records
     ),
     history AS (SELECT * FROM classified ${activity === 'all' ? '' : 'WHERE activity = ' + bind(activity)}),
     filtered AS (SELECT * FROM history ${filters.length ? 'WHERE ' + filters.join(' AND ') : ''}),

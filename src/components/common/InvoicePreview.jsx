@@ -38,6 +38,14 @@ function Document({ item, kind, tamil, close }) {
         <section>
           <small>{tamil ? 'பெறுநர்' : 'Billed to'}</small>
           <h3>{name}</h3>
+          <dl className="bf-invoice__contact">
+            <dt>{tamil ? 'பயனர் எண்' : 'User ID'}</dt>
+            <dd>{item.registrationCode || (tamil ? 'விருந்தினர்' : 'Guest')}</dd>
+            <dt>{tamil ? 'தொலைபேசி' : 'Phone'}</dt>
+            <dd>{item.billing_phone || '—'}</dd>
+            <dt>{tamil ? 'மின்னஞ்சல்' : 'Email'}</dt>
+            <dd>{item.billing_email || '—'}</dd>
+          </dl>
           {name !== item.full_name && <p>{tamil ? 'மாணவர்' : 'Attendee'} · {item.full_name}</p>}
         </section>
         <section>
