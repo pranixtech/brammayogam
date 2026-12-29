@@ -49,3 +49,4 @@
 .staff-heading h2 { margin: 0; }
 .staff-ui .staff-invite { display: inline-flex; align-items: center; gap: 7px; background: #11634f; border-color: #11634f; }
 .staff-invite svg { width: 20px; height: 20px; }
+.staff-link { flex: 1 0 100%; min-width: 0; border-top: 1px solid #ebdfd1; padding-top: 16px; }

@@ -31,25 +31,104 @@ function PasswordField({ label, login = false }) {
   )
 }
 
+function LinkReceipt({ row, onSaved, onCancel }) {
+  const kind = row.kind === 'class' ? 'deeksha' : 'class'
+  const [options, setOptions] = useState([])
+  const [id, setId] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const item = options.find(option => option.id === id)
+  useEffect(() => {
+    const controller = new AbortController()
+    request('/api/admin/staff/link-options/' + kind, { signal: controller.signal })
+      .then(setOptions).catch(err => { if (!controller.signal.aborted) setError(err.message) })
+    return () => controller.abort()
+  }, [kind])
+
+  async function link(event) {
+    event.preventDefault()
+    if (busy || !item) return
+    setBusy(true)
+    setError('')
+    const total = new FormData(event.currentTarget).get('total')
+    try {
+      const saved = await send('admin/staff/receipts/' + row.id + '/link', {
+        itemId: id, title: item.title, selection: item.selection, reference: row.reference, total, confirmed: true,
+      })
+      onSaved('Receipt #' + saved.id + ' linked to #' + row.id + ' for ' + row.name + '.')
+    } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <form className="staff-link" onSubmit={link}>
+      <strong>Use transfer {row.reference} for {row.name}</strong>
+      <label>Add {types[kind]}
+        <select required value={id} onChange={e => setId(e.target.value)}>
+          <option value="">Select…</option>
+          {options.map(option => <option key={option.id} value={option.id}>{option.title} · ₹{option.amount} · #{option.id}</option>)}
+        </select>
+      </label>
+      {item && <p>Combined fees · ₹{(Number(row.amount) + Number(item.amount)).toFixed(2)}</p>}
+      <label>Total received in the original bank transaction (₹)
+        <input name="total" type="number" step="0.01" min="0.01" required />
+      </label>
+      <label className="staff-check"><input type="checkbox" required />I checked the transfer and confirm it covers both registrations for this customer. Grant access now.</label>
+      {error && <p role="alert">{error}</p>}
+      <div className="staff-row">
+        <button type="button" className="staff-secondary" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button disabled={busy || !item}>Link & register</button>
+      </div>
+    </form>
+  )
+}
+
 function Receipts({ admin = false, refresh }) {
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [linkId, setLinkId] = useState(null)
+  const [notice, setNotice] = useState('')
+  const [revision, setRevision] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    request(admin ? '/api/admin/staff/receipts' : '/api/staff/receipts', { signal: controller.signal })
-      .then(setRows).catch(err => { if (!controller.signal.aborted) setError(err.message) })
+    request(admin ? '/api/admin/staff/receipts?search=' + encodeURIComponent(search) : '/api/staff/receipts', { signal: controller.signal })
+      .then(data => { setRows(data); setError('') }).catch(err => { if (!controller.signal.aborted) setError(err.message) })
     return () => controller.abort()
-  }, [admin, refresh])
+  }, [admin, refresh, search, revision])
   return (
     <section className="staff-box">
       <h2>{admin ? 'Staff receipts' : 'My receipts'}</h2>
-      <small>{admin ? 'Latest 100 payments · INR' : 'Latest 100 registrations'}</small>
+      <small>{admin ? 'Latest 100 registrations · INR' : 'Latest 100 registrations'}</small>
+      {admin && <form onSubmit={event => {
+        event.preventDefault()
+        setSearch(new FormData(event.currentTarget).get('search').trim())
+        setNotice('')
+        setLinkId(null)
+        setRevision(n => n + 1)
+      }}>
+        <label>Transaction reference or receipt number<input type="search" name="search" maxLength={80} /></label>
+        <button className="staff-secondary">Search receipts</button>
+      </form>}
       {error && <p role="alert">{error}</p>}
-      {!rows.length && !error && <p>No receipts yet.</p>}
+      {notice && <p role="status">{notice}</p>}
+      {!rows.length && !error && <p>No receipts found.</p>}
       {rows.map(row => <div className="staff-row" key={row.id}>
         <div><strong>#{row.id} · {row.name}</strong><UserId code={row.registrationCode} /><small>{row.phone} · {types[row.kind]} · {row.title}</small>
-          <small>Added by {row.username} · {formatIndiaTime(row.createdAt)}</small></div>
-        {admin && <div><strong>₹{row.amount}</strong><small>{row.method.replace('_', ' ')} {row.reference}</small></div>}
+          <small>{row.linkedByAdmin ? 'Linked by admin ' + row.linkedByAdmin : 'Added by ' + row.username} · {formatIndiaTime(row.createdAt)}</small>
+          {row.pairedId && <small>Same payment as receipt #{row.pairedId}</small>}</div>
+        {admin && <>
+          <div><strong>₹{row.amount}</strong><small>{row.method.replace('_', ' ')} {row.reference}</small>
+            {row.combinedTotal && <small>Combined total · ₹{row.combinedTotal}</small>}</div>
+          {!row.pairedId && row.reference && row.kind !== 'recording' && (linkId === row.id
+            ? <LinkReceipt row={row} onCancel={() => setLinkId(null)} onSaved={message => {
+              setLinkId(null)
+              setNotice(message)
+              setRevision(n => n + 1)
+            }} />
+            : <button className="staff-secondary" onClick={() => setLinkId(row.id)}>
+              Link {row.kind === 'class' ? 'Deeksha' : 'Class'}
+            </button>)}
+        </>}
       </div>)}
     </section>
   )
@@ -135,6 +214,7 @@ export function StaffManager() {
 
 function Registration({ programs, onComplete, onExpired }) {
   const [kind, setKind] = useState('class')
+  const [deekshaId, setDeekshaId] = useState('')
   const [itemId, setItemId] = useState('')
   const [guest, setGuest] = useState({ city: '', country: 'IN', phone: '' })
   const [member, setMember] = useState(false)
@@ -144,7 +224,10 @@ function Registration({ programs, onComplete, onExpired }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [review, setReview] = useState(null)
-  const item = programs[kind].find(entry => entry.id === itemId)
+  const combined = kind === 'combined'
+  const primary = combined ? 'class' : kind
+  const deeksha = combined && programs.deeksha.find(entry => entry.id === deekshaId)
+  const item = programs[primary].find(entry => entry.id === itemId)
   const linked = member || kind === 'recording'
 
   async function run(action) {
@@ -158,7 +241,7 @@ function Registration({ programs, onComplete, onExpired }) {
 
   function prepare(event) {
     event.preventDefault()
-    if (!item || (linked && !customer) || busy) return
+    if (!item || (combined && !deeksha) || (linked && !customer) || busy) return
     const values = Object.fromEntries(new FormData(event.currentTarget))
     if (!linked) {
       values.name = values.name.trim()
@@ -175,7 +258,8 @@ function Registration({ programs, onComplete, onExpired }) {
         return
       }
     }
-    setReview({ ...values, kind, itemId, title: item.title, selection: item.selection, method,
+    setReview({ ...values, kind: primary, itemId,
+      ...(deeksha ? { deeksha: { itemId: deeksha.id, title: deeksha.title, selection: deeksha.selection } } : {}), title: item.title, selection: item.selection, method,
       ...(linked ? { lookup, userId: customer.id, name: customer.name } : {}) })
     setError('')
   }
@@ -187,17 +271,25 @@ function Registration({ programs, onComplete, onExpired }) {
         <fieldset disabled={busy}>
           <div className="staff-grid">
             <label>Registration type
-              <select value={kind} onChange={e => { setKind(e.target.value); setItemId(''); setError('') }}>
+              <select value={kind} onChange={e => { setKind(e.target.value); setItemId(''); setDeekshaId(''); setError('') }}>
+                <option value="combined">Class + Deeksha · one payment</option>
                 {Object.entries(types).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
             </label>
-            <label>{types[kind]}
+            <label>{types[primary]}
               <select required value={itemId} onChange={e => setItemId(e.target.value)}>
-                <option value="">{programs[kind].length ? 'Select…' : 'No items available'}</option>
-                {programs[kind].map(row => <option key={row.id} value={row.id}>{row.title} · #{row.id}</option>)}
+                <option value="">{programs[primary].length ? 'Select…' : 'No items available'}</option>
+                {programs[primary].map(row => <option key={row.id} value={row.id}>{row.title} · #{row.id}</option>)}
               </select>
             </label>
           </div>
+          {combined && <label>Deeksha
+            <select required value={deekshaId} onChange={e => setDeekshaId(e.target.value)}>
+              <option value="">Select…</option>
+              {programs.deeksha.map(row => <option key={row.id} value={row.id}>{row.title} · #{row.id}</option>)}
+            </select>
+            <small>Enter the customer and payment once. Both registrations will be confirmed together.</small>
+          </label>}
           {item?.deleteAt && <small>Viewing ends {formatIndiaTime(item.deleteAt)}</small>}
           {kind !== 'recording' && <label>Customer type
             <select value={member ? 'member' : 'guest'} onChange={e => { setMember(e.target.value === 'member'); setCustomer(null) }}>
@@ -228,7 +320,7 @@ function Registration({ programs, onComplete, onExpired }) {
             </select></label>
             {method !== 'CASH' && <label>Transaction reference<input name="reference" required minLength={4} maxLength={80} /></label>}
           </div>
-          <button disabled={!item || (linked && !customer) || (kind === 'recording' && !customer?.linked)}>Review registration</button>
+          <button disabled={!item || (combined && !deeksha) || (linked && !customer) || (kind === 'recording' && !customer?.linked)}>Review registration</button>
         </fieldset>
       </form>
       {review && <form onSubmit={event => {
@@ -237,8 +329,9 @@ function Registration({ programs, onComplete, onExpired }) {
       }}>
         <p><strong>{review.name}</strong><UserId code={customer?.registrationCode} /><small>{linked ? lookup : review.phone}</small>
           {!linked && <small>{review.city} · {getCountryName(review.country, 'en')}</small>}</p>
-        <p>{types[kind]} · {review.title} · #{itemId}</p>
-        <label className="staff-check"><input type="checkbox" required />I received the full amount and have the customer’s consent to register them.</label>
+        <p>{types[primary]} · {review.title} · #{itemId}</p>
+        {review.deeksha && <p>Deeksha · {review.deeksha.title} · #{review.deeksha.itemId}</p>}
+        <label className="staff-check"><input type="checkbox" required />I received the full amount{combined ? ' for both programs in one payment' : ''} and have the customer’s consent to register them.</label>
         <div className="staff-row">
           <button type="button" disabled={busy} className="staff-secondary" onClick={() => { setReview(null); setError('') }}>Edit</button>
           <button disabled={busy}>{busy ? 'Saving…' : 'Confirm & register'}</button>
@@ -314,9 +407,11 @@ export function StaffPage() {
         {tab !== 'register' && <StaffStudents key={tab} kind={tab} onInvite={setInvite} onExpired={clear} />}
         <div hidden={tab !== 'register'} className="staff-register">
         {receipt ? <section className="staff-box" role="status">
-          <h2>Registration complete · #{receipt.id}</h2>
+          <h2>Registration complete · #{receipt.id}{receipt.deeksha && ' + #' + receipt.deeksha.id}</h2>
           <p>{receipt.name} · {receipt.title}<UserId code={receipt.registrationCode} /></p>
-          {receipt.meetingUrl && <p>Share this meeting link with the customer <a href={receipt.meetingUrl} target="_blank" rel="noreferrer">{receipt.meetingUrl}</a></p>}
+          {receipt.meetingUrl && <p>Meeting link <a href={receipt.meetingUrl} target="_blank" rel="noreferrer">{receipt.meetingUrl}</a></p>}
+          {receipt.deeksha && <p>Deeksha · {receipt.deeksha.title}
+            {receipt.deeksha.meetingUrl && <> · <a href={receipt.deeksha.meetingUrl} target="_blank" rel="noreferrer">Deeksha meeting link</a></>}</p>}
           <button onClick={() => setReceipt(null)}>Register another customer</button>
         </section> : programs && <Registration programs={programs} onComplete={setReceipt} onExpired={clear} />}
         <Receipts refresh={receipt?.id} />

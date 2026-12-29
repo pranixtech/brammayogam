@@ -194,18 +194,24 @@ router.post('/staff/customer', async (req, res) => {
   res.json({ id: String(id), name, registrationCode, linked, hasPhone: Boolean(phone) })
 })
 
-async function receipts(staffId) {
+async function receipts(staffId, search = '') {
   const { rows } = await pool.query(
     `SELECT r.id, r.kind, r.title, r.customer_name AS name, r.phone, a.registration_code AS "registrationCode",
-            ${staffId == null ? 'r.amount, r.method, r.reference,' : ''}
+            ${staffId == null ? `r.amount, r.method, COALESCE(r.reference, parent.reference) AS reference,
+              r.amount + child.amount AS "combinedTotal", r.linked_by_admin AS "linkedByAdmin",` : ''}
+            COALESCE(r.shared_receipt_id, child.id) AS "pairedId",
             r.created_at AS "createdAt", s.username
      FROM staff_receipts r JOIN staff_accounts s ON s.id=r.staff_id
      LEFT JOIN user_accounts a ON a.id=r.user_id
-     WHERE ($1::bigint IS NULL OR r.staff_id=$1) ORDER BY r.id DESC LIMIT 100`, [staffId])
+     LEFT JOIN staff_receipts parent ON parent.id=r.shared_receipt_id
+     LEFT JOIN staff_receipts child ON child.shared_receipt_id=r.id
+     WHERE ($1::bigint IS NULL OR r.staff_id=$1)
+       AND ($2='' OR r.id::text=$2 OR COALESCE(r.reference,parent.reference)=$2)
+     ORDER BY r.id DESC LIMIT 100`, [staffId, search])
   return rows
 }
 router.get('/staff/receipts', async (req, res) => res.json(await receipts(req.staff.id)))
-router.get('/admin/staff/receipts', async (_req, res) => res.json(await receipts(null)))
+router.get('/admin/staff/receipts', async (req, res) => res.json(await receipts(null, text(req.query.search).slice(0,80).toUpperCase())))
 
 function contact(body, user) {
   const name = text(user?.name || body.name)
@@ -229,9 +235,9 @@ function contact(body, user) {
 }
 
 async function register(db, staff, body) {
-  const { kind, itemId, method, userId } = body
+  const { kind, method, userId } = body
   const reference = method === 'CASH' ? null : text(body.reference).toUpperCase()
-  if (typeof kind !== 'string' || !Object.hasOwn(products, kind) || !/^[1-9]\d{0,17}$/.test(text(itemId))) fail('Choose a valid program.')
+  if (body.deeksha !== undefined && (kind !== 'class' || !body.deeksha)) fail('Choose one class and one Deeksha.')
   if (!['CASH', 'UPI', 'BANK_TRANSFER'].includes(method) || (method !== 'CASH' && !/^[A-Z0-9._/-]{4,80}$/.test(reference))) fail('Check the payment method and reference.')
   if (body.confirmed !== true) fail('Confirm customer consent and payment first.')
   const auth = await db.query('SELECT id FROM staff_accounts WHERE id=$1 AND enabled AND version=$2 FOR SHARE', [staff.id, staff.version])
@@ -239,10 +245,25 @@ async function register(db, staff, body) {
   const user = userId ? await customer(db, body.lookup) : null
   if (user && String(user.id) !== userId) fail('Account changed. Check customer again.', 409)
   if (kind === 'recording' && !user?.linked) fail('A Google-linked customer account is required to watch recordings.')
-  const { name, phone, email, city, country } = contact(body, user)
-  const uid = user?.id ?? null
+  const person = { ...contact(body, user), uid: user?.id ?? null, registrationCode: user?.registrationCode }
+  const payment = { staffId: staff.id, method, reference, actor: 'Staff: ' + staff.username }
+  const result = await enroll(db, person, payment, kind, body)
+  if (body.deeksha) {
+    result.deeksha = await enroll(db, person, { ...payment, sharedId: result.id }, 'deeksha', body.deeksha)
+  }
+  return result
+}
+
+async function enroll(db, person, payment, kind, body) {
+  const { name, phone, email, city, country, uid } = person
+  const { staffId, method, reference, actor, sharedId, admin } = payment
+  const { itemId } = body
+  if (typeof kind !== 'string' || !Object.hasOwn(products, kind) || !/^[1-9]\d{0,17}$/.test(text(itemId))) fail('Choose a valid program.')
   const { rows: [item] } = await db.query(products[kind] + (kind === 'recording' ? ' AND v.id=$1 FOR UPDATE OF v' : ' AND id=$1 FOR UPDATE'), [itemId])
   if (!item || selectionToken(kind, item) !== body.selection || item.title !== body.title) fail('Selection or price changed. Refresh and check again.', 409)
+  if (admin && Math.round(Number(payment.total) * 100) !== Math.round(Number(payment.original) * 100) + Math.round(Number(item.amount) * 100)) {
+    fail('The transfer must cover both fees exactly. Check the bank transaction.')
+  }
   if (kind === 'class' && await hasCompletedClassPayment({ userId: uid, email, phone, classId: itemId, fullName: name, attendeeRelation: 'SELF' }, db)) {
     fail('Customer already registered for this class.', 409)
   }
@@ -257,10 +278,9 @@ async function register(db, staff, body) {
     if (prior.rows.length) fail('Viewer already has access.', 409)
   }
   const { rows: [receipt] } = await db.query(
-    `INSERT INTO staff_receipts (staff_id, kind, item_id, title, customer_name, phone, email, user_id, amount, method, reference)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [staff.id, kind, itemId, item.title, name, phone, email, uid, item.amount, method, reference])
-  const actor = 'Staff: ' + staff.username
+    `INSERT INTO staff_receipts (staff_id, kind, item_id, title, customer_name, phone, email, user_id, amount, method, reference, shared_receipt_id, linked_by_admin)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+    [staffId, kind, itemId, item.title, name, phone, email, uid, item.amount, method, sharedId ? null : reference, sharedId, admin])
   const fields = [name, email, phone, city, country, uid, item.amount, item.non_refundable, method, actor, receipt.id]
   if (kind === 'class') {
     await db.query(
@@ -280,14 +300,49 @@ async function register(db, staff, body) {
     await db.query('INSERT INTO recording_access_grants (user_id,recording_id,granted_by,staff_receipt_id) VALUES ($1,$2,$3,$4)',
       [uid, itemId, actor, receipt.id])
   }
-  return { id: receipt.id, name, registrationCode: user?.registrationCode, title: item.title, meetingUrl: cleanMeetingUrl(item.meeting_url) }
+  return { id: receipt.id, name, registrationCode: person.registrationCode, title: item.title, meetingUrl: cleanMeetingUrl(item.meeting_url) }
 }
 
-router.post('/staff/registrations', async (req, res) => {
+router.get('/admin/staff/link-options/:kind', async (req, res) => {
+  const { kind } = req.params
+  if (!['class', 'deeksha'].includes(kind)) fail('Select a class or Deeksha.')
+  const { rows } = await pool.query(products[kind] + ' ORDER BY id DESC')
+  res.json(rows.map(item => ({ id: String(item.id), title: item.title, amount: item.amount, selection: selectionToken(kind, item) })))
+})
+
+async function linkReceipt(db, req) {
+  const { id } = req.params
+  const body = req.body || {}
+  if (!/^[1-9]\d{0,17}$/.test(id) || !/^\d{1,9}(\.\d{1,2})?$/.test(text(body.total)) || body.confirmed !== true) {
+    fail('Check the receipt and confirm the total received.')
+  }
+  const { rows: [receipt] } = await db.query(`SELECT * FROM staff_receipts
+    WHERE id=$1 AND shared_receipt_id IS NULL AND kind IN ('class','deeksha')
+    AND method IN ('UPI','BANK_TRANSFER') AND reference IS NOT NULL FOR UPDATE`, [id])
+  if (!receipt || receipt.reference !== body.reference) fail('Check the original transaction reference.', 409)
+  const isClass = receipt.kind === 'class'
+  const { rows: [source] } = await db.query(`SELECT city, country FROM ${isClass ? 'class_registrations' : 'deeksha_submissions'}
+    WHERE staff_receipt_id=$1 AND payment_status='VERIFIED' AND user_id IS NOT DISTINCT FROM $2::bigint
+    AND NOT EXISTS (SELECT 1 FROM staff_receipts WHERE shared_receipt_id=$1) FOR SHARE`, [id, receipt.user_id])
+  if (!source) fail('This receipt is already linked or no longer confirmed.', 409)
+  if (receipt.user_id) {
+    const active = await db.query('SELECT id FROM user_accounts WHERE id=$1 AND NOT is_blocked FOR SHARE', [receipt.user_id])
+    if (!active.rowCount) fail('This account is unavailable.', 409)
+  }
+  const admin = req.admin.username || 'admin:' + req.admin.id
+  const person = { ...source, name: receipt.customer_name, email: receipt.email, phone: receipt.phone, uid: receipt.user_id }
+  return enroll(db, person, { staffId: receipt.staff_id, method: receipt.method, sharedId: receipt.id,
+    actor: 'Admin: ' + admin, admin, original: receipt.amount, total: body.total }, isClass ? 'deeksha' : 'class', body)
+}
+
+router.post('/admin/staff/receipts/:id/link', (req, res) => saveEnrollment(res, db => linkReceipt(db, req)))
+router.post('/staff/registrations', (req, res) => saveEnrollment(res, db => register(db, req.staff, req.body)))
+
+async function saveEnrollment(res, action) {
   const db = await pool.connect()
   try {
     await db.query('BEGIN')
-    const result = await register(db, req.staff, req.body)
+    const result = await action(db)
     await db.query('COMMIT')
     res.status(201).json(result)
   } catch (error) {
@@ -297,4 +352,4 @@ router.post('/staff/registrations', async (req, res) => {
   } finally {
     db.release()
   }
-})
+}

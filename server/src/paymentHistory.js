@@ -20,7 +20,8 @@ function historySql(classes) {
     SELECT id::text AS submission_id, ${columns}, COALESCE(NULLIF(payment_status, ''), 'LEGACY') AS status,
       COALESCE(NULLIF(payment_method, ''), 'NONE') AS method, payment_verified_by, payment_verified_at,
       whatsapp_confirmation_status, whatsapp_confirmation_error, staff_receipt_id,
-      (SELECT r.reference FROM staff_receipts r WHERE r.id = staff_receipt_id) AS staff_reference,
+      (SELECT COALESCE(r.reference, parent.reference) FROM staff_receipts r
+       LEFT JOIN staff_receipts parent ON parent.id=r.shared_receipt_id WHERE r.id = staff_receipt_id) AS staff_reference,
       ${classes ? "payment_screenshot_file_name <> ''" : 'false'} AS has_proof
     FROM ${submissions}
     UNION ALL

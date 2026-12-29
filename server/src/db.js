@@ -463,6 +463,12 @@ export async function initializeDatabase() {
       reference TEXT UNIQUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    -- Store the unique bank reference once. Only one complementary receipt can share it.
+    ALTER TABLE staff_receipts ADD COLUMN IF NOT EXISTS shared_receipt_id BIGINT REFERENCES staff_receipts(id)
+      CHECK (shared_receipt_id IS NULL OR (shared_receipt_id <> id AND reference IS NULL AND kind IN ('class','deeksha')));
+    ALTER TABLE staff_receipts ADD COLUMN IF NOT EXISTS linked_by_admin TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS staff_shared_receipt_idx ON staff_receipts(shared_receipt_id)
+      WHERE shared_receipt_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS staff_receipts_recent_idx ON staff_receipts(staff_id, id DESC);
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS staff_receipt_id BIGINT REFERENCES staff_receipts(id);
     ALTER TABLE deeksha_submissions ADD COLUMN IF NOT EXISTS staff_receipt_id BIGINT REFERENCES staff_receipts(id);

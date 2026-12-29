@@ -33,7 +33,7 @@ test('staff can invite confirmed students across accounts without reading fees',
     INSERT INTO class_registrations(full_name,email,phone,country,class_id,payment_status)
       VALUES ('Guest','','919123456789','IN',1,'VERIFIED'),('Other','','919123456788','IN',1,'APPROVED'),
         ('Pending','','919123456787','IN',1,'PENDING');
-    UPDATE deeksha_programs SET is_published=true;
+    UPDATE deeksha_programs SET is_published=true, fee_amount=200;
     INSERT INTO deeksha_submissions(full_name,phone,selected_programs,payment_status)
       VALUES ('Guest','919123456789','[{"id":"1","feeAmount":200},{"id":"2","feeAmount":200}]','VERIFIED'),
         ('Pending','919123456787','[{"id":"1"}]','PENDING');`)
@@ -103,4 +103,45 @@ test('staff can invite confirmed students across accounts without reading fees',
     assert.equal(rows[0].registrationCode, 'BY0001', url)
     if (field) assert.ok(rows.every(row => row.registrationCode === 'BY0001'), url)
   }
+  const combo = {
+    ...registration, name: 'Combined', phone: '+919123456790', reference: 'BOTH123',
+    deeksha: { itemId: programs.deeksha[0].id, ...programs.deeksha[0] },
+  }
+  const failed = await call('staff/registrations', { ...combo, deeksha: { ...combo.deeksha, selection: 'stale' } })
+  assert.equal(failed.status, 409)
+  assert.equal((await db.query("SELECT id FROM staff_receipts WHERE reference='BOTH123'")).rowCount, 0)
+  const response = await call('staff/registrations', combo)
+  assert.equal(response.status, 201)
+  const result = await response.json()
+  assert.ok(result.deeksha.id && result.id !== result.deeksha.id)
+  assert.doesNotMatch(JSON.stringify(result), /amount|fee|reference|method/i)
+  const duplicate = await call('staff/registrations', { ...registration, phone: '+919123456791', reference: 'both123' })
+  assert.equal(duplicate.status, 409)
+  for (const kind of ['classes', 'deeksha']) {
+    const history = await (await call('admin/payments?kind=' + kind + '&search=BOTH123', undefined, 'admin')).json()
+    assert.equal(history.items.length, 1)
+    assert.equal(history.items[0].staff_reference, 'BOTH123')
+    assert.equal(history.items[0].full_name, 'Combined')
+  }
+  const link = 'admin/staff/receipts/' + receipt.id + '/link'
+  const detail = { ...combo.deeksha, total: '300', reference: receipt.reference, confirmed: true }
+  assert.equal((await call(link, detail)).status, 401)
+  assert.equal((await call(link, { ...detail, total: '100' }, 'admin')).status, 400)
+  const linked = await call(link, { ...detail, name: 'Ignore me', userId: '1' }, 'admin')
+  assert.equal(linked.status, 201)
+  assert.equal((await linked.json()).name, 'Offline')
+  assert.equal((await call(link, detail, 'admin')).status, 409)
+  const find = async reference => (await call('admin/staff/receipts?search=' + reference, undefined, 'admin')).json()
+  const pair = await find('TEST987')
+  assert.equal(pair.length, 2)
+  assert.equal(pair[0].linkedByAdmin, 'tester')
+  assert.equal(pair[0].pairedId, pair[1].id)
+  assert.equal(Number(pair[1].combinedTotal), 300)
+  const reverse = await call('staff/registrations', { ...registration, ...detail, kind: 'deeksha',
+    name: 'Reverse', phone: '+919123456792', reference: 'REVERSE1' })
+  const reverseId = (await reverse.json()).id
+  const addClass = { ...registration, total: '300.00', reference: 'REVERSE1' }
+  assert.equal((await call('admin/staff/receipts/' + reverseId + '/link', addClass, 'admin')).status, 201)
+  assert.equal((await find('REVERSE1')).length, 2)
+  assert.doesNotMatch(await (await call('staff/receipts')).text(), /amount|method|reference|combinedTotal|TEST987/i)
 })
