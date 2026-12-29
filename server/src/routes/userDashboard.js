@@ -1,3 +1,4 @@
+import { accountInvoices } from '../paymentHistory.js'
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { authenticateUser } from '../middleware/authenticateUser.js'
@@ -10,6 +11,10 @@ function normalizePhone(value) {
   if (digits.length === 10) digits = `91${digits}`
   return digits.length >= 8 && digits.length <= 15 ? digits : null
 }
+
+router.get('/account/invoices', authenticateUser, async (request, response) => {
+  response.set('Cache-Control', 'private, no-store').json(await accountInvoices(request.user.id))
+})
 
 router.get('/account/dashboard', authenticateUser, async (request, response, next) => {
   try {

@@ -101,9 +101,11 @@ test('code, order, purchase, recovery and expiry work together', { skip: !testUr
     if (url === 'https://api.frankfurter.dev/v2/rates?base=INR') {
       return Response.json([{ base: 'INR', quote: 'USD', rate: 1 / 18, date: new Date().toISOString() }])
     }
-    assert.ok(url.startsWith('https://api.razorpay.com/v1/orders'))
     if (url.endsWith('/payments')) return Response.json({ items })
-    return Response.json({ ...JSON.parse(options.body), id: 'order_' + ++count })
+    assert.equal(url, 'https://api.razorpay.com/v1/invoices')
+    const { line_items, currency } = JSON.parse(options.body)
+    const amount = line_items[0].amount
+    return Response.json({ id: 'inv_' + ++count, order_id: 'order_' + count, status: 'issued', currency, amount, amount_due: amount })
   })
   function cookie(role, id) {
     return 'brahmam_' + role + '=' + jwt.sign({ id, role }, config.jwtSecret, {

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { config } from './config.js'
-import { supportsCurrency } from './registrationCurrency.js'
+import { supportsCurrency, currencyDivisors } from './registrationCurrency.js'
 
 const API_BASE_URL = 'https://api.razorpay.com/v1'
 
@@ -32,7 +32,10 @@ async function razorpayRequest(path, options = {}) {
     const payload = await response.json().catch(() => ({}))
     if (!response.ok) {
       const message = payload?.error?.description || 'Razorpay could not complete the request.'
-      throw Object.assign(new Error(message), { statusCode: response.status >= 500 ? 502 : 400 })
+      throw Object.assign(new Error(message), {
+        statusCode: response.status >= 500 ? 502 : 400,
+        rejected: response.status === 400 && payload?.error?.code === 'BAD_REQUEST_ERROR',
+      })
     }
     return payload
   } catch (error) {
@@ -45,12 +48,44 @@ async function razorpayRequest(path, options = {}) {
   }
 }
 
-export function createRazorpayOrder({ amount, currency = 'INR', receipt, notes }) {
+// An issued invoice owns the order used by Standard Checkout. Never create a
+// second payable order on timeout or expose a hosted payment link on a receipt.
+export async function createInvoiceOrder({ amount, currency, receipt, notes, customer, title, programs }) {
   if (!supportsCurrency(currency)) throw new Error('Unsupported payment currency.')
-  return razorpayRequest('/orders', {
+  const line = (name, value) => ({ name: name.trim().slice(0, 100), amount: value, quantity: 1, currency })
+  let items = programs?.map(p => line(p.title, Math.round(p.feeAmount * currencyDivisors[currency])))
+  if (!items?.length || items.some(item => item.amount <= 0) || items.reduce((sum, item) => sum + item.amount, 0) !== amount) {
+    items = [line(title, amount)]
+  }
+  const phone = String(customer.phone || '').replace(/[^0-9]/g, '')
+  const unavailable = Symbol('unavailable')
+  const invoice = await razorpayRequest('/invoices', {
     method: 'POST',
-    body: JSON.stringify({ amount, currency, receipt, notes }),
+    body: JSON.stringify({
+      type: 'invoice', draft: 0, currency, receipt, notes, line_items: items,
+      customer: {
+        name: String(customer.name || 'Customer').trim().slice(0, 50),
+        ...(customer.email && { email: customer.email }),
+        ...(phone && { contact: '+' + phone }),
+      },
+      sms_notify: 0, email_notify: 0, partial_payment: false,
+    }),
+  }).catch(error => {
+    // Preserve checkout for accounts/currencies for which Razorpay explicitly
+    // refuses invoices. Never fall back after a timeout or ambiguous response.
+    if (!error.rejected || !/not (enabled|supported|available|activated)|unsupported currency/i.test(error.message)) throw error
+    console.warn('Razorpay invoices unavailable for this checkout. Using standard order.')
+    return unavailable
   })
+  if (invoice === unavailable) {
+    return razorpayRequest('/orders', { method: 'POST', body: JSON.stringify({ amount, currency, receipt, notes }) })
+  }
+  if (!/^inv_[a-zA-Z0-9]+$/.test(invoice?.id) || !/^order_[a-zA-Z0-9]+$/.test(invoice.order_id)
+      || invoice.status !== 'issued' || invoice.amount !== amount || invoice.currency !== currency
+      || invoice.amount_due !== amount) {
+    throw Object.assign(new Error('Razorpay invoice details do not match checkout.'), { statusCode: 502 })
+  }
+  return { id: invoice.order_id, invoiceId: invoice.id, amount, currency }
 }
 
 export function getRazorpayOrder(orderId) {

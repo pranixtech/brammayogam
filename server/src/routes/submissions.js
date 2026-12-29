@@ -17,7 +17,7 @@ import { cleanTranslations, legacyValue } from '../localizedContent.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser, optionallyAuthenticateUser } from '../middleware/authenticateUser.js'
 import {
-  createRazorpayOrder,
+  createInvoiceOrder,
   getRazorpayOrder,
   getRazorpayOrderPayments,
   razorpayIsConfigured,
@@ -425,9 +425,11 @@ router.get('/registration-currency', async (request, response) => {
 
 async function newClassOrder(client, values) {
   const pendingId = crypto.randomUUID()
-  const order = await createRazorpayOrder({
+  const order = await createInvoiceOrder({
     amount: values.amountPaise,
     currency: values.currency,
+    title: values.classTitle,
+    customer: { name: values.payerName || values.fullName, email: values.email, phone: values.phone },
     receipt: `class_${pendingId.replaceAll('-', '').slice(0, 24)}`,
     notes: {
       pending_registration_id: pendingId,
@@ -443,13 +445,13 @@ async function newClassOrder(client, values) {
     `INSERT INTO class_registration_payment_orders
       (id, user_id, full_name, email, phone, city, country, message, class_id,
        class_title, fee_amount, non_refundable, amount_paise, currency, razorpay_order_id,
-       payer_name, attendee_relation, attendee_phone)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+       payer_name, attendee_relation, attendee_phone, invoice_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
     [
       pendingId, values.userId, values.fullName, values.email, values.phone,
       values.city, values.country, values.message, values.classId, values.classTitle,
       values.feeAmount, values.nonRefundable, values.amountPaise, values.currency, order.id,
-      values.payerName, values.attendeeRelation, values.attendeePhone,
+      values.payerName, values.attendeeRelation, values.attendeePhone, order.invoiceId,
     ],
   )
   return { pendingId, orderId: order.id, created: true }

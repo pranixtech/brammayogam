@@ -1,3 +1,4 @@
+import { InvoicePreview } from '../common/InvoicePreview'
 import UserId from '../common/UserId'
 import DateInput from './DateInput'
 import { useSearchParams } from 'react-router-dom'
@@ -14,7 +15,7 @@ const sources = { classes: 'Class registrations', deeksha: 'Deeksha', recordings
 const labels = { NONE: 'No method', REGISTERED: 'Received', LEGACY: 'Legacy submission', CREATED: 'Order created' }
 const display = value => labels[value] || value
 
-function PaymentRow({ item, programLabel }) {
+function PaymentRow({ item, programLabel, kind }) {
   return (
     <tr>
       <td data-label={item.source ? 'Source / Date' : 'ID / Date'}><div>
@@ -35,6 +36,7 @@ function PaymentRow({ item, programLabel }) {
         <strong>{formatPaymentAmount(item.fee_amount, item.currency)}</strong>
         {display(item.method)}
         {item.non_refundable && <small>Non-refundable</small>}
+        <InvoicePreview item={item} kind={kind} />
       </div></td>
       <td data-label="Status"><div>
         <span className={'admin-payment-status admin-payment-status--' + item.status.toLowerCase()}>{display(item.status)}</span>
@@ -161,7 +163,7 @@ export function AdminPayments() {
             <div className="admin-deeksha-table-wrap">
               <table className="admin-deeksha-table" aria-label={sources[kind] + ' payment history'}>
                 <thead><tr><th>{recordings ? 'Source' : 'ID'} / Date (IST)</th><th>Name / Contact</th><th>{programLabel}</th><th>Amount</th><th>Status</th><th>Transaction</th></tr></thead>
-                <tbody>{data.items.map(item => <PaymentRow key={item.submission_id || item.razorpay_order_id} item={item} programLabel={programLabel} />)}</tbody>
+                <tbody>{data.items.map(item => <PaymentRow kind={kind} key={item.submission_id || item.razorpay_order_id} item={item} programLabel={programLabel} />)}</tbody>
               </table>
             </div>
           ) : <p className="admin-empty-state">No records match these filters.</p>}

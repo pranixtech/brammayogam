@@ -62,6 +62,31 @@ function recordingHistorySql(bind) {
     WHERE r.kind = 'recording'`
 }
 
+// Only select invoice-facing fields for the signed-in customer. Include the
+// original order after settlement through its submission, never as a second bill.
+function invoiceRecords(kind, bind) {
+  const recordings = kind === 'recordings'
+  const records = recordings ? recordingHistorySql(bind) : historySql(kind === 'classes')
+  const orders = recordings ? 'recording_orders' : kind === 'classes' ? 'class_registration_payment_orders' : 'deeksha_payment_orders'
+  return `SELECT h.*, o.invoice_id FROM (${records}) h
+    LEFT JOIN ${orders} o ON o.${recordings ? 'order_id' : 'razorpay_order_id'}=h.razorpay_order_id`
+}
+
+export async function accountInvoices(userId) {
+  const params = [userId]
+  const bind = value => '$' + params.push(value)
+  const sources = ['classes', 'deeksha', 'recordings'].map(kind => `
+    SELECT '${kind}' AS kind, submission_id, full_name, payer_name, method, status,
+      fee_amount, currency, created_at, payment_verified_at, invoice_id, razorpay_payment_id,
+      razorpay_order_id, staff_receipt_id,
+      (SELECT json_agg(json_build_object('title', p->>'title')) FROM jsonb_array_elements(programs) p) AS programs
+    FROM (${invoiceRecords(kind, bind)}) invoices
+    WHERE user_id=$1 AND fee_amount>0 AND
+      (status='VERIFIED' OR (status='CREATED' AND invoice_id IS NOT NULL))`)
+  const { rows } = await pool.query(sources.join(' UNION ALL ') + ' ORDER BY created_at DESC', params)
+  return rows
+}
+
 export async function paymentHistory(query, page, dateFrom, dateTo) {
   const { kind, source = '', activity = 'all', search = '', program = '', status = '', method = '', currency = '', country = '',
     sortBy = 'createdAt', direction = 'desc' } = query
@@ -83,7 +108,7 @@ export async function paymentHistory(query, page, dateFrom, dateTo) {
   if (dateFrom) filters.push(`created_at >= (${bind(dateFrom)}::date::timestamp AT TIME ZONE 'Asia/Kolkata')`)
   if (dateTo) filters.push(`created_at < ((${bind(dateTo)}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')`)
   if (/^#\d+$/.test(search)) filters.push('submission_id = ' + bind(search.slice(1)))
-  else if (search) filters.push(`concat_ws(' ', submission_id, "registrationCode", full_name, payer_name, attendee_phone, email, phone,
+  else if (search) filters.push(`concat_ws(' ', submission_id, invoice_id, "registrationCode", full_name, payer_name, attendee_phone, email, phone,
     city, country, programs::text, method, status, payment_verified_by, staff_reference, razorpay_order_id, razorpay_payment_id) ILIKE ${bind('%' + search + '%')}`)
 
   // Classify the whole transaction once, even when it covers several programs.
@@ -92,7 +117,7 @@ export async function paymentHistory(query, page, dateFrom, dateTo) {
     deeksha: 'SELECT id::text AS id FROM deeksha_programs WHERE is_published',
     recordings: `SELECT v.id::text AS id FROM class_recordings v WHERE ${activeRecording}`,
   }[kind]
-  const records = kind === 'recordings' ? recordingHistorySql(bind) : historySql(kind === 'classes')
+  const records = invoiceRecords(kind, bind)
   const { rows: [result] } = await pool.query(`
     WITH records AS (${records}),
     active_programs AS (${activePrograms}),

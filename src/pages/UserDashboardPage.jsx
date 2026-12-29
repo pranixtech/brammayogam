@@ -1,3 +1,4 @@
+import { AccountInvoices } from '../components/common/InvoicePreview'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/min'
@@ -154,6 +155,7 @@ export function UserDashboardPage() {
         <div><span>Location</span><strong>{[user.city, getCountryName(user.country)].filter(Boolean).join(', ') || '—'}</strong></div>
       </section>
 
+      <AccountInvoices tamil={language === 'ta'} />
       <section className="user-dashboard__section">
         <div className="user-dashboard__section-heading">
           <div><p className="section-kicker">Classes</p><h2>Your class registrations</h2></div>

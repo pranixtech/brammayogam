@@ -688,6 +688,9 @@ export async function initializeDatabase() {
     ALTER TABLE class_registration_payment_orders ADD COLUMN IF NOT EXISTS payer_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE class_registration_payment_orders ADD COLUMN IF NOT EXISTS attendee_relation TEXT NOT NULL DEFAULT 'SELF';
     ALTER TABLE class_registration_payment_orders ADD COLUMN IF NOT EXISTS attendee_phone TEXT NOT NULL DEFAULT '';
+    ALTER TABLE recording_orders ADD COLUMN IF NOT EXISTS invoice_id TEXT;
+    ALTER TABLE class_registration_payment_orders ADD COLUMN IF NOT EXISTS invoice_id TEXT;
+    ALTER TABLE deeksha_payment_orders ADD COLUMN IF NOT EXISTS invoice_id TEXT;
     ALTER TABLE class_registration_payment_orders ALTER COLUMN user_id DROP NOT NULL;
     DO $migration$
     BEGIN

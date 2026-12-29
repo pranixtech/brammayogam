@@ -15,7 +15,7 @@ import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
 import { authenticateUser, optionallyAuthenticateUser } from '../middleware/authenticateUser.js'
 import { dispatchDeekshaPaymentWhatsAppConfirmation } from '../paymentWhatsApp.js'
 import {
-  createRazorpayOrder,
+  createInvoiceOrder,
   getRazorpayOrder,
   getRazorpayOrderPayments,
   razorpayIsConfigured,
@@ -215,14 +215,37 @@ async function deekshaPaymentFields(request) {
   }
 }
 
-router.post('/deeksha-submissions/payment-order', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
+async function deekshaCheckout(values) {
+  const db = await pool.connect()
   try {
-    if (!razorpayIsConfigured()) throw requestError('Razorpay payment is not configured. Please contact the administrator.', 503)
-    const values = await deekshaPaymentFields(request)
+    await db.query('BEGIN')
+    // Reuse a matching pending invoice across tabs. Only a signed-in owner
+    // can recover it this way. Guest retries rely on their private references.
+    if (values.userId) {
+      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['deeksha:' + values.userId])
+      await checkDeekshaAvailability(db, values.userId, values.phone, values.snapshot.map(p => p.id))
+      const { rows: [pending] } = await db.query(
+        `SELECT id, razorpay_order_id FROM deeksha_payment_orders
+          WHERE user_id=$1 AND status='CREATED' AND selected_programs=$2::jsonb
+            AND amount_paise=$3 AND currency=$4 AND invoice_id IS NOT NULL
+          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+        [values.userId, JSON.stringify(values.snapshot), values.amountPaise, values.currency])
+      if (pending) {
+        const order = await getRazorpayOrder(pending.razorpay_order_id)
+        if (order.id !== pending.razorpay_order_id || order.amount !== values.amountPaise ||
+          order.currency !== values.currency || !['created', 'attempted'].includes(order.status)) {
+          throw requestError('Check the previous payment before starting another checkout.', 409)
+        }
+        await db.query('COMMIT')
+        return { pendingId: pending.id, order, created: false }
+      }
+    }
     const pendingId = crypto.randomUUID()
-    const order = await createRazorpayOrder({
+    const order = await createInvoiceOrder({
       amount: values.amountPaise,
       currency: values.currency,
+      title: 'Deeksha programs', programs: values.snapshot,
+      customer: { name: values.fullName, email: values.email, phone: values.phone },
       receipt: `deeksha_${pendingId.replaceAll('-', '').slice(0, 24)}`,
       notes: {
         pending_deeksha_id: pendingId,
@@ -234,11 +257,11 @@ router.post('/deeksha-submissions/payment-order', optionallyAuthenticateUser, su
       throw requestError('Razorpay returned an invalid order. Please try again.', 502)
     }
 
-    await pool.query(
+    await db.query(
       `INSERT INTO deeksha_payment_orders
         (id, user_id, full_name, email, phone, city, country, message, selected_programs,
-         fee_amount, non_refundable, amount_paise, currency, razorpay_order_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14)`,
+         fee_amount, non_refundable, amount_paise, currency, razorpay_order_id, invoice_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15)`,
       [
         pendingId,
         values.userId,
@@ -253,11 +276,26 @@ router.post('/deeksha-submissions/payment-order', optionallyAuthenticateUser, su
         values.nonRefundable,
         values.amountPaise,
         values.currency,
-        order.id,
+        order.id, order.invoiceId,
       ],
     )
+    await db.query('COMMIT')
+    return { pendingId, order, created: true }
+  } catch (error) {
+    await db.query('ROLLBACK')
+    throw error
+  } finally {
+    db.release()
+  }
+}
+
+router.post('/deeksha-submissions/payment-order', optionallyAuthenticateUser, submissionLimiter, async (request, response, next) => {
+  try {
+    if (!razorpayIsConfigured()) throw requestError('Razorpay payment is not configured. Please contact the administrator.', 503)
+    const values = await deekshaPaymentFields(request)
+    const { pendingId, order, created } = await deekshaCheckout(values)
     response.set('Cache-Control', 'private, no-store')
-    return response.status(201).json({
+    return response.status(created ? 201 : 200).json({
       pendingDeekshaId: pendingId,
       keyId: config.razorpayKeyId,
       orderId: order.id,

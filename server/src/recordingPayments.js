@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { config } from './config.js'
 import { pool } from './db.js'
 import { priceRegistration, supportsCurrency } from './registrationCurrency.js'
-import { createRazorpayOrder, getRazorpayOrderPayments, validCheckoutSignature } from './razorpay.js'
+import { createInvoiceOrder, getRazorpayOrderPayments, validCheckoutSignature } from './razorpay.js'
 
 function reject(message, statusCode = 409) {
   throw Object.assign(new Error(message), { statusCode })
@@ -90,16 +90,18 @@ export async function startRecordingPayment(userId, accessId, body) {
     }
     let orderId = previous?.order_id
     if (!previous?.recording_id || previous.currency !== currency || previous.amount !== price) {
-      const order = await createRazorpayOrder({
+      const order = await createInvoiceOrder({
+        title: offer.title || 'Class recording #' + recordingId,
+        customer: { name: offer.full_name, email: offer.email, phone: offer.phone },
         amount: price, currency, receipt: 'rec_' + randomUUID(),
         notes: { purpose: 'class_recordings', class_id: classId, recording_id: recordingId, account_id: String(userId) },
       })
       if (!order.id || order.amount !== price || order.currency !== currency) reject('Invalid Razorpay order.', 502)
       orderId = order.id
       await db.query(
-        `INSERT INTO recording_orders (order_id, user_id, class_id, amount, currency, recording_id, recording_title)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [orderId, userId, classId, price, currency, recordingId, offer.title],
+        `INSERT INTO recording_orders (order_id, user_id, class_id, amount, currency, recording_id, recording_title, invoice_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [orderId, userId, classId, price, currency, recordingId, offer.title, order.invoiceId],
       )
     }
     // Waiting for the advisory lock, an exchange rate or the gateway can cross the deadline.

@@ -111,10 +111,15 @@ test('admin INR prices convert to the registered country and persist on both rec
       if (resource === 'payments') return Response.json({ items: order.payments || [] })
       return Response.json({ status: gatewayStatus, ...order })
     }
-    assert.equal(url, endpoint)
-    const order = { ...JSON.parse(options.body), id: 'order_' + (orders.size + 1) }
+    assert.equal(url, 'https://api.razorpay.com/v1/invoices')
+    const body = JSON.parse(options.body)
+    assert.equal(body.type, 'invoice')
+    assert.equal(body.sms_notify + body.email_notify, 0)
+    assert.ok(body.customer.name)
+    const amount = body.line_items.reduce((total, item) => total + item.amount * item.quantity, 0)
+    const order = { amount, currency: body.currency, id: 'order_' + (orders.size + 1) }
     orders.set(order.id, order)
-    return Response.json(order)
+    return Response.json({ id: 'inv_' + orders.size, order_id: order.id, amount, amount_due: amount, currency: order.currency, status: 'issued' })
   })
   const cookie = role => 'brahmam_' + role + '=' + jwt.sign({ role, id: '1' }, config.jwtSecret, {
     issuer: 'brahmam-foundation', audience: 'brahmam-' + role,
@@ -173,6 +178,20 @@ test('admin INR prices convert to the registered country and persist on both rec
     UNION ALL SELECT fee_amount, currency FROM deeksha_submissions ORDER BY currency`)
   assert.deepEqual(rows, [{ fee_amount: '9.00', currency: 'GBP' }, { fee_amount: '50.00', currency: 'MYR' }])
 
+  await t.test('paid previews use the original invoice and require ownership', async () => {
+    const url = origin + '/account/invoices'
+    assert.equal((await client(url)).status, 401)
+    const mine = await (await client(url, { headers: { cookie: cookie('user') } })).json()
+    assert.deepEqual(mine.map(row => row.invoice_id).sort(), ['inv_1', 'inv_2'])
+    assert.ok(mine.every(row => row.status === 'VERIFIED' && row.razorpay_payment_id))
+    assert.equal(orders.size, 2)
+    await db.query("INSERT INTO user_accounts(full_name) VALUES ('Other')")
+    const other = 'brahmam_user=' + jwt.sign({ id: '2' }, config.jwtSecret, {
+      issuer: 'brahmam-foundation', audience: 'brahmam-user',
+    })
+    assert.deepEqual(await (await client(url + '?userId=1', { headers: { cookie: other } })).json(), [])
+    await db.query('DELETE FROM user_accounts WHERE id=2')
+  })
   await t.test('registration date filters use Indian midnight for overseas customers', async () => {
     const path = origin + '/admin/registrations?dateFrom=2026-12-25&dateTo=2026-12-25'
     for (const [instant, count] of [
@@ -269,6 +288,17 @@ test('admin INR prices convert to the registered country and persist on both rec
   })
 
   gatewayStatus = 'created'
+  await t.test('two tabs use the same Deeksha invoice and payable order', async () => {
+    const id = await upload('deeksha-programs', 'program')
+    const before = orders.size
+    const checkout = () => post('/deeksha-submissions/payment-order',
+      { ...base, programIds: [id], expectedAmount: 5000 }, { 'X-Forwarded-For': '192.0.2.90' })
+    const responses = await Promise.all([checkout(), checkout()])
+    assert.deepEqual(responses.map(r => r.status).sort(), [200, 201])
+    const pair = await Promise.all(responses.map(r => r.json()))
+    assert.equal(pair[0].orderId, pair[1].orderId)
+    assert.equal(orders.size, before + 1)
+  })
   await t.test('concurrent checkouts share one order and keep separate family attendees', async () => {
     const headers = { 'X-Forwarded-For': '192.0.2.35' }
     const otherClass = await upload('upcoming-classes', 'upcomingClass')
