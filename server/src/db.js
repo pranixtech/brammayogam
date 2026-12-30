@@ -407,6 +407,26 @@ export async function initializeDatabase() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
+    CREATE TABLE IF NOT EXISTS personal_classes (
+      id BIGSERIAL PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      title TEXT NOT NULL,
+      country TEXT NOT NULL,
+      inr_paise INTEGER NOT NULL CHECK (inr_paise BETWEEN 100 AND 50000000),
+      expires_on DATE NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      user_id BIGINT REFERENCES user_accounts(id),
+      checkout_at TIMESTAMPTZ,
+      amount INTEGER CHECK (amount > 0),
+      currency TEXT,
+      fee_amount NUMERIC(12,3),
+      invoice_id TEXT UNIQUE,
+      razorpay_order_id TEXT UNIQUE,
+      razorpay_payment_id TEXT UNIQUE,
+      paid_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS personal_classes_user_idx ON personal_classes(user_id);
+
     ALTER TABLE donations ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
     ALTER TABLE class_registrations ADD COLUMN IF NOT EXISTS attended_at TIMESTAMPTZ;

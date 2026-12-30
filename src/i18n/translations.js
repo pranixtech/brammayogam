@@ -40,6 +40,7 @@ export const TRANSLATIONS = {
     brand: { name: 'Brahmam Foundation', tagline: 'The inward path', home: 'Brahmam Foundation home' },
     language: { label: 'Choose site language', english: 'English', tamil: 'தமிழ்' },
     navigation: {
+      personal: 'Personal Classes',
       recordings: 'Class Recordings',
       label: 'Main navigation', open: 'Open navigation', close: 'Close navigation',
       journey: 'The journey', bio: 'Bio', quotes: 'Quotes', contribution: 'Contribution', teachings: 'Teachings', yogam: 'Brahma Yogam',
@@ -195,6 +196,7 @@ export const TRANSLATIONS = {
       label: 'முதன்மை வழிசெலுத்தல்', open: 'வழிசெலுத்தலைத் திறக்கவும்', close: 'வழிசெலுத்தலை மூடவும்',
       journey: 'ஆன்மீகப் பயணம்', bio: 'வாழ்க்கை வரலாறு', quotes: 'பொன்மொழிகள்', contribution: 'பங்களிப்பு', teachings: 'போதனைகள்', yogam: 'பிரம்ம யோகம்',
       class: 'வரவிருக்கும் வகுப்புகள்', registration: 'வரவிருக்கும் வகுப்புகள்', appointment: 'சந்திப்பு', feedback: 'கருத்துப் பதிவு', deeksha: 'தீட்சை', book: 'நூல்',
+      personal: 'தனிப்பட்ட வகுப்புகள்',
       recordings: 'வகுப்புக் காணொளிகள்',
       gallery: 'காட்சியகம்', photos: 'புகைப்படங்கள்', videos: 'காணொளிகள்', purpose: 'எங்கள் நோக்கம்',
     },

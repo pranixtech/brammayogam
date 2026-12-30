@@ -9,6 +9,7 @@ export const NAVIGATION_ITEMS = [
   { id: 'teachings', href: '/#teachings' },
   { id: 'yogam', href: '/yogam' },
   { id: 'registration', href: '/registration' },
+  { id: 'personal', href: '/personal-classes' },
   { id: 'recordings', href: '/class-recordings' },
   { id: 'appointment', href: '/appointment' },
   { id: 'feedback', href: '/feedback' },

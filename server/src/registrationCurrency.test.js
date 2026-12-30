@@ -346,4 +346,46 @@ test('admin INR prices convert to the registered country and persist on both rec
     assert.equal((await (await post(endpoint, retry, headers)).json()).orderId, first.orderId)
     assert.notEqual((await (await post(endpoint, { ...retry, razorpayOrderId: 'order_wrong' }, headers)).json()).orderId, first.orderId)
   })
+
+  await t.test('personal codes reserve one checkout, lock local currency and reconcile paid orders', async () => {
+    const admin = { cookie: cookie('admin') }
+    const path = '/admin/personal-classes'
+    const details = { title: 'Private lesson', country: 'US', amount: '100', expiry: '2099-12-31' }
+    assert.equal((await post(path, details)).status, 401)
+    assert.equal((await post(path, { ...details, expiry: '2020-01-01' }, admin)).status, 400)
+    const { code } = await (await post(path, details, admin)).json()
+    const quote = () => post('/personal-classes/quote', { code })
+    const original = await (await quote()).json()
+    assert.equal(original.amount, 120)
+    assert.equal(original.currency, 'USD')
+    const edit = () => client(origin + path + '/' + original.id, { method: 'PATCH',
+      headers: { ...admin, 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: '200' }) })
+    assert.equal((await edit()).status, 204)
+    const checkout = data => post('/personal-classes/checkout', { ...data, code })
+    assert.equal((await checkout(original)).status, 409)
+    const current = await (await quote()).json()
+    assert.equal(current.amount, 240)
+    assert.equal((await checkout({ ...current, currency: 'INR' })).status, 409)
+    const before = orders.size
+    const results = await Promise.all([checkout(current), checkout(current)])
+    const order = await results.find(r => r.ok).json()
+    assert.equal((await (await checkout(current)).json()).orderId, order.orderId)
+    assert.equal((await edit()).status, 409)
+    const { rows: [other] } = await db.query("INSERT INTO user_accounts(full_name) VALUES ('Other') RETURNING id")
+    const stranger = 'brahmam_user=' + jwt.sign({ id: other.id }, config.jwtSecret,
+      { issuer: 'brahmam-foundation', audience: 'brahmam-user' })
+    assert.equal((await post('/personal-classes/quote', { code }, { cookie: stranger })).status, 404)
+    assert.equal((await post('/personal-classes/verify', { razorpay_order_id: order.orderId,
+      razorpay_payment_id: 'pay_personal', razorpay_signature: 'bad' })).status, 400)
+    await paidWebhook({ ...order, amount: 1 }, 'pay_wrong')
+    assert.equal((await (await quote()).json()).paid, false)
+    await paidWebhook(order, 'pay_personal')
+    await paidWebhook(order, 'pay_personal')
+    assert.equal((await (await checkout(current)).json()).paid, true)
+    assert.equal(orders.size, before + 1)
+    const mine = await (await client(origin + '/account/invoices', { headers: { cookie: cookie('user') } })).json()
+    assert.equal(mine.find(i => i.kind === 'personal').status, 'VERIFIED')
+    const listing = await (await client(origin + path, { headers: admin })).json()
+    assert.equal(listing[0].razorpay_payment_id, 'pay_personal')
+  })
 })

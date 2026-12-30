@@ -1,3 +1,4 @@
+import { capturePersonalPayment } from './personalClasses.js'
 import { paymentHistory } from '../paymentHistory.js'
 import { registerClassLinkRoutes } from './classLinks.js'
 import crypto from 'node:crypto'
@@ -669,6 +670,7 @@ router.post('/razorpay/webhook', async (request, response, next) => {
       return response.status(200).json({ ok: true })
     }
 
+    if (await capturePersonalPayment(payment)) return response.json({ ok: true })
     if (await captureRecordingPayment(pool, payment)) return response.json({ ok: true })
     const deekshaPendingResult = await pool.query(
       `SELECT id, amount_paise, currency FROM deeksha_payment_orders

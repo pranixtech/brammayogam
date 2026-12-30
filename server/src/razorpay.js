@@ -50,7 +50,7 @@ async function razorpayRequest(path, options = {}) {
 
 // An issued invoice owns the order used by Standard Checkout. Never create a
 // second payable order on timeout or expose a hosted payment link on a receipt.
-export async function createInvoiceOrder({ amount, currency, receipt, notes, customer, title, programs }) {
+export async function createInvoiceOrder({ amount, currency, receipt, notes, customer, title, programs, expireBy }) {
   if (!supportsCurrency(currency)) throw new Error('Unsupported payment currency.')
   const line = (name, value) => ({ name: name.trim().slice(0, 100), amount: value, quantity: 1, currency })
   let items = programs?.map(p => line(p.title, Math.round(p.feeAmount * currencyDivisors[currency])))
@@ -63,6 +63,7 @@ export async function createInvoiceOrder({ amount, currency, receipt, notes, cus
     method: 'POST',
     body: JSON.stringify({
       type: 'invoice', draft: 0, currency, receipt, notes, line_items: items,
+      ...(expireBy && { expire_by: expireBy }),
       customer: {
         name: String(customer.name || 'Customer').trim().slice(0, 50),
         ...(customer.email && { email: customer.email }),

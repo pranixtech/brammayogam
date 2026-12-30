@@ -1,3 +1,4 @@
+import { PersonalClassesPage } from '../pages/PersonalClassesPage'
 import { StaffPage } from '../pages/StaffPage'
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom'
@@ -28,6 +29,7 @@ import { privacyPolicy, refundPolicy, termsAndConditions } from '../data/legalPo
 import { useLanguage } from '../i18n/useLanguage'
 
 const PAGE_TITLE_KEYS = {
+  '/personal-classes': 'personal',
   '/class-recordings': 'recordings',
   '/class': 'class', '/registration': 'registration', '/appointment': 'appointment', '/feedback': 'feedback', '/deeksha': 'deeksha',
   '/book': 'book', '/photos': 'photos', '/videos': 'videos', '/yogam': 'yogam', '/bio': 'bio',
@@ -95,6 +97,7 @@ export default function App() {
           <Route path="/bio" element={<BioPage />} />
           <Route path="/class" element={<ComingSoonPage titleKey="class" action={{ href: '/registration', labelKey: 'comingSoon.register' }} />} />
           <Route path="/registration" element={<RegistrationPage />} />
+          <Route path="/personal-classes" element={<RequireUser><PersonalClassesPage /></RequireUser>} />
           <Route path="/class-recordings" element={<RequireUser googleOnly><ClassRecordingsPage /></RequireUser>} />
           <Route path="/appointment" element={<AppointmentPage />} />
           <Route path="/login" element={<UserAuthPage key="login" mode="login" />} />

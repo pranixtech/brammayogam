@@ -1,3 +1,4 @@
+import { AdminPersonalClasses } from './PersonalClassesPage'
 import { DashboardLayout } from '../components/common/DashboardLayout'
 import { StaffManager } from './StaffPage'
 import { AdminPayments } from '../components/admin/AdminPayments'
@@ -107,6 +108,7 @@ const ADMIN_ROUTES = [
   { id: 'donations', label: 'Donations', icon: '₹', element: <AdminDonationsManager /> },
   { id: 'bank-details', label: 'Bank Details', icon: '▣', element: <AdminBankDetailsManager /> },
   { id: 'classes', label: 'Upcoming Classes', icon: '◇', element: <AdminClassesManager /> },
+  { id: 'personal-classes', label: 'Personal Classes', icon: '◇', element: <AdminPersonalClasses /> },
   { id: 'class-recordings', label: 'Class Recordings', icon: '▶', element: <AdminClassRecordings /> },
   { id: 'registrations', label: 'Registrations', icon: '✓', element: <RegistrationsRoute /> },
   { id: 'staff', label: 'Staff', icon: '♧', element: <StaffManager /> },

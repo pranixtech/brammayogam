@@ -6,6 +6,7 @@ import { request } from '../../services/apiClient'
 import '../../styles/invoices.css'
 
 const services = {
+  personal: ['Personal class', 'தனிப்பட்ட வகுப்பு', 'PC'],
   classes: ['Online class', 'ஆன்லைன் வகுப்பு', 'CL'],
   deeksha: ['Deeksha', 'தீட்சை', 'DK'],
   recordings: ['Class recording', 'வகுப்புப் பதிவு', 'REC'],

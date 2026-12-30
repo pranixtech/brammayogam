@@ -1,0 +1,21 @@
+.personal { width: min(100%, 880px); margin-inline: auto; display: grid; gap: 20px; overflow-wrap: anywhere; color: #382419; }
+.personal-customer { width: min(92%, 540px); padding: clamp(52px, 9vw, 112px) 0; min-height: 60vh; align-content: start; }
+.personal h1 { font-size: clamp(26px, 4vw, 38px); }
+.personal h2 { font-size: 21px; }
+.personal-card { padding: clamp(18px, 4vw, 30px); border-radius: 16px; border: 1px solid #eadcca; background: #fffefa; box-shadow: 0 8px 28px #5833070a; min-width: 0; }
+.personal p { line-height: 1.6; margin: 12px 0; color: #675545; }
+.personal [role="alert"] { color: #a32326; }
+.personal label { display: grid; gap: 7px; font-size: 14px; font-weight: 650; min-width: 0; }
+.personal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px; margin: 20px 0; }
+.personal input, .personal select { min-width: 0; width: 100%; padding: 12px; border: 1px solid #d9c8b4; border-radius: 8px; background: white; color: inherit; font-size: 16px; }
+.personal-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.personal-row > :first-child { margin-right: auto; }
+.personal button { cursor: pointer; padding: 11px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #89521d; background: #784412; color: white; font-weight: 650; }
+.personal button:disabled { opacity: .6; cursor: default; }
+.personal code { font-size: 17px; letter-spacing: .04em; user-select: all; }
+.personal .personal-reset { color: #784412; background: transparent; border-color: transparent; }
+.personal form.personal-row, .personal-customer button { margin-top: 16px; }
+.personal-customer button { width: 100%; }
+.personal-tag { border-radius: 24px; padding: 6px 12px; font-size: 13px; color: #265345; background: #edf5ed; }
+.personal-total { display: grid; gap: 8px; padding: 16px; border-radius: 10px; background: #fff2d9; color: #75400e; font-size: 19px; }
+.personal-total strong { font-size: 26px; }

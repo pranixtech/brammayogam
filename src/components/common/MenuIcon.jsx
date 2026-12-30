@@ -23,6 +23,7 @@ const icons = {
     <rect x="3" y="5" width="18" height="16" rx="3" />
     <path d="M3 10h18M7.5 3v4m9-4v4M9 15.5l2 2 4-4" />
   </>],
+  personal: ['#8c511f', <path d="M12 3 2 8l10 5 10-5-10-5ZM5 10v6q7 7 14 0v-6m3-2v9" />],
   recordings: ['#b44242', <>
     <rect x="2" y="4" width="20" height="14" rx="3" fill="currentColor" fillOpacity=".09" />
     <path d="m10 8 5 3-5 3Z" strokeWidth="1.2" fill="currentColor" />

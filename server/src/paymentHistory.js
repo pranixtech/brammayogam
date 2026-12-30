@@ -87,6 +87,14 @@ export async function accountInvoices(userId) {
     FROM (${invoiceRecords(kind, bind)}) invoices
     WHERE user_id=$1 AND fee_amount>0 AND
       (status='VERIFIED' OR (status='CREATED' AND invoice_id IS NOT NULL))`)
+  sources.push(`
+    SELECT 'personal', NULL, u.full_name, u.full_name, 'RAZORPAY',
+      CASE WHEN p.paid_at IS NULL THEN 'CREATED' ELSE 'VERIFIED' END,
+      p.fee_amount, p.currency, p.checkout_at, p.paid_at, p.invoice_id,
+      p.razorpay_payment_id, p.razorpay_order_id, NULL, u.registration_code,
+      COALESCE(u.whatsapp_number, u.phone), u.email, json_build_array(json_build_object('title', p.title))
+    FROM personal_classes p JOIN user_accounts u ON u.id=p.user_id
+    WHERE p.user_id=$1 AND (p.invoice_id IS NOT NULL OR p.paid_at IS NOT NULL)`)
   const { rows } = await pool.query(sources.join(' UNION ALL ') + ' ORDER BY created_at DESC', params)
   return rows
 }
