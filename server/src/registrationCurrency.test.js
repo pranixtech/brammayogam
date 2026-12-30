@@ -388,4 +388,47 @@ test('admin INR prices convert to the registered country and persist on both rec
     const listing = await (await client(origin + path, { headers: admin })).json()
     assert.equal(listing[0].razorpay_payment_id, 'pay_personal')
   })
+
+  await t.test('guest personal checkout uses one private browser claim and the country on the code', async () => {
+    const admin = { cookie: cookie('admin') }
+    const path = '/admin/personal-classes'
+    const { code } = await (await post(path, { title: 'Guest lesson', country: 'US', amount: 100, expiry: '2099-12-31' }, admin)).json()
+    const quote = (cookie = '') => post('/personal-classes/quote', { guest: true, code }, { cookie })
+    const first = await quote()
+    assert.equal(first.status, 200)
+    const cookieHeader = first.headers.get('set-cookie')
+    assert.match(cookieHeader, /HttpOnly/)
+    const visitor = { cookie: cookieHeader.split(';')[0] }
+    const details = { ...await first.json(), guest: true, code, fullName: 'Guest One', city: 'Boston', country: 'US', phone: '+16175550123' }
+    const checkout = (body, headers = visitor) => post('/personal-classes/checkout', body, headers)
+    assert.equal((await checkout({ ...details, country: 'IN' })).status, 400)
+    assert.equal((await checkout({ ...details, phone: '' })).status, 400)
+    assert.equal((await checkout(details, { cookie: '' })).status, 409)
+    const before = orders.size
+    const order = await (await checkout(details)).json()
+    assert.equal(order.amount, 120)
+    assert.equal(order.currency, 'USD')
+    assert.equal((await quote()).status, 404)
+    assert.equal((await post('/personal-classes/quote', { code })).status, 404)
+    assert.equal((await checkout({ ...details, fullName: 'Someone else' })).status, 409)
+    assert.equal((await (await checkout(details)).json()).orderId, order.orderId)
+    assert.equal((await client(origin + path + '/' + details.id, { method: 'PATCH', headers: { ...admin,
+      'Content-Type': 'application/json' }, body: JSON.stringify({ amount: '200' }) })).status, 409)
+    const paymentId = 'pay_guestPersonal'
+    const proof = { guest: true, razorpay_order_id: order.orderId, razorpay_payment_id: paymentId,
+      razorpay_signature: createHmac('sha256', config.razorpayKeySecret).update(order.orderId + '|' + paymentId).digest('hex') }
+    orders.get(order.orderId).payments = [{ id: paymentId, order_id: order.orderId,
+      status: 'captured', currency: order.currency, amount: order.amount }]
+    const other = (await quote()).headers.get('set-cookie').split(';')[0]
+    assert.equal((await post('/personal-classes/verify', proof, { cookie: other })).status, 409)
+    assert.equal((await post('/personal-classes/verify', proof, visitor)).status, 200)
+    assert.equal((await (await quote(visitor.cookie)).json()).paid, true)
+    assert.equal(orders.size, before + 1)
+    const list = await (await client(origin + path, { headers: admin })).json()
+    assert.equal(list[0].guest, true)
+    assert.equal(list[0].user_id, null)
+    assert.equal(list[0].billing_phone, details.phone)
+    assert.equal(list[0].status, 'VERIFIED')
+    assert.equal(list[0].guest_key, undefined)
+  })
 })

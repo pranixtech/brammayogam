@@ -97,7 +97,7 @@ export default function App() {
           <Route path="/bio" element={<BioPage />} />
           <Route path="/class" element={<ComingSoonPage titleKey="class" action={{ href: '/registration', labelKey: 'comingSoon.register' }} />} />
           <Route path="/registration" element={<RegistrationPage />} />
-          <Route path="/personal-classes" element={<RequireUser><PersonalClassesPage /></RequireUser>} />
+          <Route path="/personal-classes" element={<PersonalClassesPage />} />
           <Route path="/class-recordings" element={<RequireUser googleOnly><ClassRecordingsPage /></RequireUser>} />
           <Route path="/appointment" element={<AppointmentPage />} />
           <Route path="/login" element={<UserAuthPage key="login" mode="login" />} />

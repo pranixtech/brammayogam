@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react'
+import { GuestFields } from '../components/common/GuestFields'
+import { RegistrationAccess } from '../components/common/RegistrationAccess'
+import { useRegistrationAccess } from '../hooks/useRegistrationAccess'
+import { guestDetails } from '../utils/guestCheckout'
 import { Link } from 'react-router-dom'
 import DateInput from '../components/admin/DateInput'
 import { InvoicePreview } from '../components/common/InvoicePreview'
@@ -26,7 +30,7 @@ function CodeCard({ row, refresh }) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const paid = row.status === 'VERIFIED'
-  const status = paid ? 'Paid' : row.expired ? 'Expired' : row.user_id ? 'Assigned' : 'Available'
+  const status = paid ? 'Paid' : row.expired ? 'Expired' : (row.user_id || row.guest) ? 'Assigned' : 'Available'
   async function save(event) {
     event.preventDefault()
     setBusy(true)
@@ -57,8 +61,8 @@ function CodeCard({ row, refresh }) {
       {editing && <form className="personal-row" onSubmit={save}>
         <Fee amount={row.inr_paise / 100} /><button disabled={busy}>Save amount</button>
       </form>}
-      {row.user_id && <>
-        <p>{row.full_name} · {row.registrationCode} · {row.billing_phone} · {row.billing_email}</p>
+      {(row.user_id || row.guest) && <>
+        <p>{row.full_name} · {row.registrationCode || 'Guest'} · {row.billing_phone} · {row.guest ? row.guest_city : row.billing_email}</p>
         {row.razorpay_order_id && <p>{money(row.fee_amount, row.currency)} · {row.razorpay_order_id} {row.razorpay_payment_id}</p>}
         <InvoicePreview kind="personal" item={{ ...row, programs: [{ title: row.title }], method: 'RAZORPAY' }} />
       </>}
@@ -97,7 +101,7 @@ export function AdminPersonalClasses() {
       <h1>Personal Classes</h1>
       <form className="personal-card" onSubmit={generate}>
         <h2>Generate an access code</h2>
-        <p>Share each code with one customer. The first account to start checkout reserves the code and locks the amount.</p>
+        <p>Share each code with one customer. The first customer to start checkout reserves the code and locks the amount.</p>
         <div className="personal-grid">
           <label>Class name<input name="title" maxLength={90} required defaultValue="Personal class" /></label>
           <Fee />
@@ -115,6 +119,16 @@ export function AdminPersonalClasses() {
 }
 
 export function PersonalClassesPage() {
+  const access = useRegistrationAccess('personal-classes', () => {})
+  return (
+    <RegistrationAccess access={access}>
+      <PersonalCheckout guest={access.guest} />
+    </RegistrationAccess>
+  )
+}
+
+function PersonalCheckout({ guest }) {
+  const [form, setForm] = useState({ fullName: '', city: '', country: '', phone: '' })
   const { t, language } = useLanguage()
   const ta = language === 'ta'
   const [code, setCode] = useState('')
@@ -126,24 +140,30 @@ export function PersonalClassesPage() {
     event.preventDefault()
     setBusy(true)
     setError('')
-    try { setQuote(await send(path + 'quote', { code })) }
+    try {
+      const result = await send(path + 'quote', { code, guest })
+      setQuote(result)
+      setForm(current => ({ ...current, country: result.country }))
+    }
     catch (err) { setError(ta && [404, 410].includes(err.status) ? 'குறியீடு தவறானது, காலாவதியானது அல்லது ஏற்கெனவே பயன்படுத்தப்பட்டது.' : err.message) }
     finally { setBusy(false) }
   }
 
-  async function pay() {
+  async function pay(event) {
+    event.preventDefault()
     setBusy(true)
     setError('')
     try {
+      const details = guest ? { ...guestDetails(form, t('access.invalid')), fullName: form.fullName } : {}
       await loadRazorpayCheckout()
-      const order = await send(path + 'checkout', { ...quote, code })
+      const order = await send(path + 'checkout', { ...quote, code, ...details })
       if (!order.paid) {
         const payment = await openRazorpayCheckout(order, quote.title, t('recordings.cancelled'))
-        await send(path + 'verify', payment)
+        await send(path + 'verify', { ...payment, guest })
       }
       setQuote({ ...quote, paid: true })
     } catch (err) {
-      setQuote(null)
+      if (err.status || err.message === t('recordings.cancelled')) setQuote(null)
       setError(err.message)
     } finally { setBusy(false) }
   }
@@ -165,11 +185,21 @@ export function PersonalClassesPage() {
             <span>INR · {money(quote.inrPaise / 100)}</span>
             {quote.currency !== 'INR' && <strong>{money(quote.feeAmount, quote.currency)}</strong>}
           </div>
-          {quote.paid ? <p role="status">{t('recordings.paid')} · <Link to="/dashboard">{ta ? 'எனது கணக்கு' : 'My account'}</Link></p> : <>
-            <p>{ta ? 'கட்டணம் செலுத்தத் தொடங்கியதும் இந்தக் குறியீடு உங்கள் கணக்கிற்கு மட்டும் ஒதுக்கப்படும்.' : 'Starting checkout reserves this code for your account only.'}</p>
-            <button disabled={busy} onClick={pay}>{t('recordings.buy')} · {money(quote.feeAmount, quote.currency)}</button>
-          </>}
-          <button className="personal-reset" disabled={busy} onClick={() => { setCode(''); setQuote(null) }}>
+          {quote.paid ? <p role="status">{t('recordings.paid')} · {guest
+            ? (ta ? 'உங்கள் பதிவு உறுதி செய்யப்பட்டது.' : 'Your personal class is confirmed.')
+            : <Link to="/dashboard">{ta ? 'எனது கணக்கு' : 'My account'}</Link>}</p> : <form onSubmit={pay}>
+            {guest ? <div className="personal-guest">
+              <h3>{t('access.guestTitle')}</h3>
+              <label>{t('forms.fullName')}
+                <input name="fullName" required maxLength={100} autoComplete="name" value={form.fullName}
+                  disabled={busy} onChange={e => setForm({ ...form, fullName: e.target.value })} />
+              </label>
+              <GuestFields form={form} setForm={setForm} fixedCountry disabled={busy} />
+              <p>{ta ? 'நாடு குறியீட்டின்படி தேர்வாகும். மீண்டும் பணம் செலுத்த முயற்சிக்க இதே உலாவியையும் விவரங்களையும் பயன்படுத்தவும்.' : 'The code sets your country. To retry, use this browser and the same guest details.'}</p>
+            </div> : <p>{ta ? 'கட்டணம் செலுத்தத் தொடங்கியதும் இந்தக் குறியீடு உங்கள் கணக்கிற்கு மட்டும் ஒதுக்கப்படும்.' : 'Starting checkout reserves this code for your account only.'}</p>}
+            <button disabled={busy}>{t('recordings.buy')} · {money(quote.feeAmount, quote.currency)}</button>
+          </form>}
+          <button className="personal-reset" disabled={busy} onClick={() => { setCode(''); setQuote(null); setError(''); setForm({ fullName: '', city: '', country: '', phone: '' }) }}>
             {ta ? 'வேறு குறியீடு' : 'Use another code'}
           </button>
         </>}

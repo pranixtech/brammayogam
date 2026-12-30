@@ -269,6 +269,7 @@ export function UserAuthPage({ mode, onGuest, onSignedIn }) {
                     <strong>{t('access.select')}</strong>
                     <Link to="/registration" state={{ guest: true }}>{t('navigation.registration')} →</Link>
                     <Link to="/deeksha" state={{ guest: true }}>{t('navigation.deeksha')} →</Link>
+                    <Link to="/personal-classes" state={{ guest: true }}>{t('navigation.personal')} →</Link>
                   </div>
                 )}
                 <p className="user-auth-form__privacy-note">{t('access.detail')}</p>

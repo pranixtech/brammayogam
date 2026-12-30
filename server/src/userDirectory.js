@@ -14,6 +14,10 @@ const directory = admin => `
       staff_receipt_id, payment_status IN ('VERIFIED','APPROVED') AS confirmed
     FROM class_registrations
     UNION ALL
+    SELECT user_id, COALESCE(guest_name,''), COALESCE(guest_phone,''), '', COALESCE(guest_city,''), country,
+      checkout_at, 'Personal class', title, NULL, paid_at IS NOT NULL
+    FROM personal_classes WHERE checkout_at IS NOT NULL
+    UNION ALL
     SELECT user_id, full_name, phone, email, city, country, created_at,
       'Deeksha', ${programNames}, staff_receipt_id, payment_status='VERIFIED'
     FROM deeksha_submissions

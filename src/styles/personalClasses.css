@@ -19,3 +19,4 @@
 .personal-tag { border-radius: 24px; padding: 6px 12px; font-size: 13px; color: #265345; background: #edf5ed; }
 .personal-total { display: grid; gap: 8px; padding: 16px; border-radius: 10px; background: #fff2d9; color: #75400e; font-size: 19px; }
 .personal-total strong { font-size: 26px; }
+.personal-guest { display: grid; gap: 14px; margin-top: 18px; grid-template-columns: minmax(0, 1fr); }

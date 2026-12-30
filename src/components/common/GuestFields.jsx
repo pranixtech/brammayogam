@@ -5,7 +5,7 @@ import { CITY_OPTIONS } from '../../data/cities'
 import { getCountryName, getCountryOptions } from '../../data/countries'
 import { useLanguage } from '../../i18n/useLanguage'
 
-export function GuestFields({ form, setForm, disabled, onSignIn }) {
+export function GuestFields({ form, setForm, disabled, onSignIn, fixedCountry = false }) {
   const { t, language } = useLanguage()
   const options = useMemo(() => getCountryOptions(language), [language])
   const dialingOptions = useMemo(() => getCountryOptions(language, getCountries()), [language])
@@ -36,7 +36,7 @@ export function GuestFields({ form, setForm, disabled, onSignIn }) {
       </label>
       <label>
         <span>{t('forms.country')}</span>
-        <select name="country" value={form.country} onChange={update} autoComplete="off" required disabled={disabled}>
+        <select name="country" value={form.country} onChange={update} autoComplete="off" required disabled={disabled || fixedCountry}>
           <option value="">{t('forms.selectCountry')}</option>
           {options.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
         </select>

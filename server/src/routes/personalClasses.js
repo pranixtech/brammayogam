@@ -1,10 +1,11 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { Router } from 'express'
-import rateLimit from 'express-rate-limit'
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { pool } from '../db.js'
 import { config } from '../config.js'
 import { authenticateAdmin } from '../middleware/authenticateAdmin.js'
-import { authenticateUser } from '../middleware/authenticateUser.js'
+import { guestContact, isGuestOrder } from '../guestRegistration.js'
+import { optionallyAuthenticateUser } from '../middleware/authenticateUser.js'
 import { registrationAmount } from '../registrationAmount.js'
 import { registrationQuote, supportsCurrency } from '../registrationCurrency.js'
 import { currencyForCountry } from '../countryCurrency.js'
@@ -28,8 +29,8 @@ router.get(admin, async (_req, res) => {
       p.expires_on < ${today} AS expired, p.checkout_at AS created_at, p.user_id,
       p.invoice_id, p.razorpay_order_id, p.razorpay_payment_id, p.paid_at AS payment_verified_at,
       CASE WHEN p.paid_at IS NULL THEN 'CREATED' ELSE 'VERIFIED' END AS status,
-      p.fee_amount, p.currency, u.full_name, u.registration_code AS "registrationCode",
-      u.email AS billing_email, COALESCE(u.whatsapp_number,u.phone) AS billing_phone
+      p.fee_amount, p.currency, COALESCE(u.full_name,p.guest_name) AS full_name, p.guest_city, p.guest_key IS NOT NULL AS guest, u.registration_code AS "registrationCode",
+      u.email AS billing_email, COALESCE(u.whatsapp_number,u.phone,p.guest_phone) AS billing_phone
     FROM personal_classes p LEFT JOIN user_accounts u ON u.id=p.user_id ORDER BY p.id DESC`)
   res.json(rows)
 })
@@ -61,7 +62,7 @@ router.patch(admin + '/:id', async (req, res) => {
   if (!rows.length) fail(unavailable)
   await price(paise, rows[0].country)
   const result = await pool.query(`UPDATE personal_classes SET inr_paise=$2
-    WHERE id=$1 AND user_id IS NULL AND expires_on >= ${today}`, [req.params.id, paise])
+    WHERE id=$1 AND user_id IS NULL AND guest_key IS NULL AND expires_on >= ${today}`, [req.params.id, paise])
   if (!result.rowCount) fail('This code has expired or checkout has started.', 409)
   res.sendStatus(204)
 })
@@ -74,11 +75,24 @@ async function price(paise, country) {
   return result
 }
 
-router.use('/personal-classes', authenticateUser,
-  rateLimit({ windowMs: 60000, limit: 30, keyGenerator: req => String(req.user.id),
+const guestCookie = 'brahmam_personal_guest'
+router.use('/personal-classes', optionallyAuthenticateUser,
+  rateLimit({ windowMs: 60000, limit: 30, keyGenerator: req => req.user?.id ? 'user:' + req.user.id : ipKeyGenerator(req.ip),
     message: { message: 'Please wait a minute before trying again.' } }),
-  (_req, res, next) => {
+  (req, res, next) => {
     res.set('Cache-Control', 'private, no-store')
+    req.guestKey = null
+    if (isGuestOrder(req)) {
+      // A code or a matching phone number alone cannot reopen an assigned checkout.
+      let token = req.cookies[guestCookie]
+      if (!/^[a-f0-9]{64}$/.test(token)) {
+        if (req.path !== '/quote') fail('Check the code again with cookies enabled.', 409)
+        token = randomBytes(32).toString('hex')
+        res.cookie(guestCookie, token, { path: '/api/personal-classes', httpOnly: true,
+          secure: config.cookieSecure, sameSite: 'lax', maxAge: 90 * 86400000 })
+      }
+      req.guestKey = createHash('sha256').update(token).digest('hex')
+    } else if (!req.user?.id) fail('Sign in or continue as guest.', 401)
     next()
   })
 
@@ -108,7 +122,8 @@ async function lookup(req) {
   const code = String(req.body.code ?? '').trim().toUpperCase()
   const { rows: [row] } = await pool.query(`SELECT *, expires_on::text AS expiry,
     expires_on < ${today} AS expired FROM personal_classes
-    WHERE code=$1 AND (user_id IS NULL OR user_id=$2)`, [code, req.user.id])
+    WHERE code=$1 AND ((user_id IS NULL AND guest_key IS NULL) OR user_id=$2 OR guest_key=$3)`,
+  [code, req.user?.id, req.guestKey])
   if (!row) fail(unavailable, 404)
   const paid = Boolean(row.razorpay_order_id && await reconcile(row))
   if (row.expired && !paid) fail(unavailable, 410)
@@ -128,15 +143,33 @@ router.post('/personal-classes/checkout', async (req, res) => {
   if (['id', 'amount', 'currency', 'inrPaise'].some(key => req.body[key] !== q[key])) {
     fail('The amount has changed. Check your code again.', 409)
   }
-  const { rows: [customer] } = await pool.query(`SELECT full_name AS name, email, COALESCE(whatsapp_number, phone) AS phone,
-    registration_code FROM user_accounts WHERE id=$1`, [req.user.id])
+  let customer
+  if (req.guestKey) {
+    const contact = guestContact(req.body)
+    const name = typeof req.body.fullName === 'string' ? req.body.fullName.trim() : ''
+    if (!name || name.length > 100) fail('Enter your full name.')
+    if (contact.country !== q.country) fail('The country must match the access code.')
+    customer = { name, phone: contact.phone, city: contact.city, registration_code: 'Guest' }
+    const { rows: [existing] } = await pool.query('SELECT guest_name, guest_phone, guest_city FROM personal_classes WHERE id=$1 AND guest_key=$2',
+      [q.id, req.guestKey])
+    if (existing && (existing.guest_phone !== customer.phone || existing.guest_name !== name || existing.guest_city !== contact.city)) {
+      fail('Use the original guest details to resume checkout.', 409)
+    }
+  } else {
+    const { rows } = await pool.query(`SELECT full_name AS name, email, COALESCE(whatsapp_number, phone) AS phone,
+      registration_code FROM user_accounts WHERE id=$1`, [req.user.id])
+    customer = rows[0]
+  }
   let orderId = q.orderId
   if (!orderId) {
     // Persist the claim before calling Razorpay. Concurrent requests cannot issue two invoices.
     const claim = await pool.query(`UPDATE personal_classes SET user_id=$2, checkout_at=now(),
-      amount=$4, currency=$5, fee_amount=$6 WHERE id=$1 AND (user_id IS NULL OR user_id=$2)
+      amount=$4, currency=$5, fee_amount=$6, guest_key=$7, guest_name=$8, guest_phone=$9, guest_city=$10
+      WHERE id=$1 AND ((user_id IS NULL AND guest_key IS NULL) OR user_id=$2 OR
+        (guest_key=$7 AND guest_name=$8 AND guest_phone=$9 AND guest_city=$10))
       AND inr_paise=$3 AND checkout_at IS NULL AND expires_on >= ${today}`,
-    [q.id, req.user.id, q.inrPaise, q.amount, q.currency, q.feeAmount])
+    [q.id, req.user?.id, q.inrPaise, q.amount, q.currency, q.feeAmount, req.guestKey,
+      req.guestKey ? customer.name : null, req.guestKey ? customer.phone : null, customer.city])
     if (!claim.rowCount) fail('Checkout changed. Check your code again.', 409)
     let order
     try {
@@ -162,8 +195,8 @@ router.post('/personal-classes/checkout', async (req, res) => {
 router.post('/personal-classes/verify', async (req, res) => {
   const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body
   if (!orderId || !paymentId || !validCheckoutSignature({ orderId, paymentId, signature })) fail('Invalid payment signature.')
-  const { rows: [row] } = await pool.query('SELECT * FROM personal_classes WHERE razorpay_order_id=$1 AND user_id=$2',
-    [orderId, req.user.id])
+  const { rows: [row] } = await pool.query('SELECT * FROM personal_classes WHERE razorpay_order_id=$1 AND (user_id=$2 OR guest_key=$3)',
+    [orderId, req.user?.id, req.guestKey])
   if (!row || !await reconcile(row, paymentId)) fail('Payment not confirmed. Check your code again.', 409)
   res.json({ paid: true })
 })

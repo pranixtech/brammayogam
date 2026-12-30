@@ -425,6 +425,11 @@ export async function initializeDatabase() {
       razorpay_payment_id TEXT UNIQUE,
       paid_at TIMESTAMPTZ
     );
+    ALTER TABLE personal_classes
+      ADD COLUMN IF NOT EXISTS guest_key TEXT,
+      ADD COLUMN IF NOT EXISTS guest_name TEXT,
+      ADD COLUMN IF NOT EXISTS guest_phone TEXT,
+      ADD COLUMN IF NOT EXISTS guest_city TEXT;
     CREATE INDEX IF NOT EXISTS personal_classes_user_idx ON personal_classes(user_id);
 
     ALTER TABLE donations ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES user_accounts(id) ON DELETE SET NULL;
