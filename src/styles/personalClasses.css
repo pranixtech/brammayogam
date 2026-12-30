@@ -20,3 +20,14 @@
 .personal-total { display: grid; gap: 8px; padding: 16px; border-radius: 10px; background: #fff2d9; color: #75400e; font-size: 19px; }
 .personal-total strong { font-size: 26px; }
 .personal-guest { display: grid; gap: 14px; margin-top: 18px; grid-template-columns: minmax(0, 1fr); }
+.personal-nav { display: flex; padding: 5px; border: 1px solid #eadcca; border-radius: 12px; background: #fffefa; }
+.personal-nav a { flex: 1; padding: 13px 6px; text-align: center; font-size: 15px; font-weight: 650; border-radius: 8px; color: #604838; text-decoration: none; }
+.personal-nav a[aria-current] { background: #382419; color: white; }
+.personal-filters { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 12px; }
+.personal-tag[data-paid="false"] { background: #fff1db; color: #784412; }
+.personal-references { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 16px 0 0; border-top: 1px solid #eadcca; padding-top: 14px; font-size: 14px; }
+.personal-references dt { color: #675545; }
+.personal-references dd { margin: 0; }
+@media (max-width: 600px) {
+  .personal-filters { grid-template-columns: minmax(0, 1fr); }
+}
